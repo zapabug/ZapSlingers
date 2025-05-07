@@ -6,7 +6,7 @@
 
 **1. Project Goal & Core Concept:**
 
-ZapSlingers is a 2-player, turn-based steampunk space artillery game. It features physics-based projectiles influenced by standard planets and unique gas giants, rendered on an HTML Canvas. The game emphasizes a physics-grounded steampunk aesthetic, utilizes Nostr for matchmaking and basic gameplay communication, and is designed with a mobile-first approach.
+ZapSlingers is a 2-player, turn-based steampunk space artillery game. It features physics-based projectiles influenced by standard planets and unique Sligger planets, rendered on an HTML Canvas. The game emphasizes a physics-grounded steampunk aesthetic, utilizes Nostr for matchmaking and basic gameplay communication, and is designed with a mobile-first approach.
 
 **2. Planning & Decision Summary (See @<documentation/docs/Planning.md> for full history):**
 
@@ -16,9 +16,9 @@ ZapSlingers is a 2-player, turn-based steampunk space artillery game. It feature
     *   Initial: Standard space artillery.
     *   Explored: Steampunk vs. Cyberpunk contrast.
     *   Explored: Steampunk Cosmic Pirates with whirlpools (Deemed too arcadey).
-    *   **Final Theme:** Steampunk Contraptions vs. Space Physics (Planets & Gas Giants).
+    *   **Final Theme:** Steampunk Contraptions vs. Space Physics (Planets & Sligger planets).
 *   **Key Mechanic Decisions:**
-    *   **Gas Giants:** Implemented as two overlapping physics bodies (larger attractive outer, smaller limited-range repulsive inner) to simulate complex gravity/repulsion without overly complex single-body physics. Spawn randomly like standard planets.
+    *   **Sligger planets:** Implemented as two overlapping physics bodies (larger attractive outer, smaller limited-range repulsive inner) to simulate complex gravity/repulsion without overly complex single-body physics. Spawn randomly like standard planets.
     *   **Boundaries:** Destructive by default, with a configurable setting (`gameSettings.ts`) to enable bouncing for sandbox/future modes.
     *   **Abilities:** Final names chosen: `ZapSplits` (Splitter), `Magnetar` (Gravity/Magnetic), `Gyro` (Plastic). HP (25) cost and usage limits (3 total/1 per type per match) remain.
     *   **UX:** No intro pop-up, no tooltips. Added explicit end-of-round score display (e.g., "1 - 0").
