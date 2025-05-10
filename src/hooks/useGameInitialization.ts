@@ -28,27 +28,15 @@ export interface UseGameInitializationReturn {
 export const generateInitialPositions = (settings: GameSettingsProfile): InitialGamePositions => {
     console.log("[generateInitialPositions] Generating new level layout with provided settings...");
 
-    // Destructure needed settings for clarity
+    // Destructure all required settings for use in this hook
     const {
-        VIRTUAL_WIDTH,
-        VIRTUAL_HEIGHT,
-        SHIP_RADIUS,
-        PLANET_MIN_RADIUS,
-        PLANET_MAX_RADIUS,
-        NUM_PLANETS,
-        // --- Orange Planet Settings ---
-        NUM_SLINGGER_PLANETS,
-        SLINGGER_PLANET_MAX_RADIUS,
-        SLINGGER_PLANET_CORE_RADIUS_FACTOR,
-        // SLINGGER_PLANET_MIN_SPAWN_DIST_FACTOR, // REMOVED - Not used in edge placement
-        // ---------------------------
-        GAME_VIEW_WIDTH_FACTOR,
-        GAME_VIEW_HEIGHT_FACTOR,
-        SHIP_ZONE_WIDTH_FACTOR,
-        PLANET_SPAWN_AREA_FACTOR,
-        MIN_SHIP_SEPARATION_FACTOR,
-        MIN_PLANET_SHIP_DISTANCE,
-        MIN_PLANET_PLANET_DISTANCE
+        VIRTUAL_WIDTH, VIRTUAL_HEIGHT, SHIP_RADIUS, NUM_PLANETS,
+        PLANET_MIN_RADIUS, PLANET_MAX_RADIUS,
+        MIN_SHIP_SEPARATION_FACTOR, MIN_PLANET_SHIP_DISTANCE, MIN_PLANET_PLANET_DISTANCE,
+        SHIP_ZONE_WIDTH_FACTOR, PLANET_SPAWN_AREA_FACTOR,
+        NUM_SLINGGERS,
+        SLINGGER_MAX_RADIUS,
+        SLINGGER_BORDER_PADDING, GAME_VIEW_WIDTH_FACTOR, GAME_VIEW_HEIGHT_FACTOR
     } = settings;
 
     // --- Calculate Initial View Bounds and Center ---
@@ -128,18 +116,18 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
     const maxAttemptsPlanets = 750;
     let normalPlanetsPlaced = 0;
     let orangePlanetsPlaced = 0;
-    const totalPlanetsToPlace = NUM_PLANETS + NUM_SLINGGER_PLANETS;
+    const totalPlanetsToPlace = NUM_PLANETS + NUM_SLINGGERS; // Changed from NUM_SLINGGER_PLANETS
 
     while (planets.length < totalPlanetsToPlace && attemptsPlanets < maxAttemptsPlanets) {
         attemptsPlanets++;
         
         // Determine if trying to place orange this attempt
-        const isOrangeCandidate = orangePlanetsPlaced < NUM_SLINGGER_PLANETS;
+        const isOrangeCandidate = orangePlanetsPlaced < NUM_SLINGGERS; // Changed from NUM_SLINGGER_PLANETS
         const isNormalCandidate = normalPlanetsPlaced < NUM_PLANETS;
         const attemptIsOrange = isOrangeCandidate && (!isNormalCandidate || Math.random() < 0.5);
         
         // Determine radius based on type
-        const maxRadius = attemptIsOrange ? SLINGGER_PLANET_MAX_RADIUS : PLANET_MAX_RADIUS;
+        const maxRadius = attemptIsOrange ? SLINGGER_MAX_RADIUS : PLANET_MAX_RADIUS;
         const minRadiusForAttempt = Math.min(PLANET_MIN_RADIUS, maxRadius);
         const radius = Math.random() * (maxRadius - minRadiusForAttempt) + minRadiusForAttempt;
         
@@ -147,13 +135,13 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
         let y: number = 0; 
         let placedSuccessfully = false;
         let isOrange = false; // Will be set true if orange placement succeeds
-        const edgePadding = 50; // Added padding from virtual edge and initial view edge
-
+        
         // Try placing Orange first if decided
         if (attemptIsOrange) {
             let orangeAttempts = 0;
             let foundOrangeSpot = false;
-            const planetEdgePadding = radius + edgePadding;
+            // Use SLINGGER_BORDER_PADDING for orange planets
+            // const planetEdgePadding = radius + SLINGGER_BORDER_PADDING; // This variable is no longer used directly
             
             // Calculate visible game area bounds (the inner box)
             const gameViewWidth = VIRTUAL_WIDTH * GAME_VIEW_WIDTH_FACTOR;
@@ -188,41 +176,100 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
                 // Second SLINGGER: pick the diagonal opposite corner
                 const usedCorner = Array.from(usedCorners)[0];
                 // Map corners to their diagonal opposites: 0->3, 1->2, 2->1, 3->0
-                chosenCorner = usedCorner < 2 ? usedCorner + 2 : usedCorner - 2;
+                chosenCorner = 3 - usedCorner; // Corrected logic for true diagonal placement
             }
 
             do {
                 let candidateX = 0;
                 let candidateY = 0;
+                let validSpawnZone = true; // Flag to check if the chosen corner allows valid spawn coordinates
+                let failureReason = ""; // For logging
+
+                // Revised calculation for spawn ranges to ensure planet body is outside gameView + extraPadding
+                let min_cx: number, max_cx: number, min_cy: number, max_cy: number;
 
                 switch(chosenCorner) {
-                    case 0: // Top-left corner
-                        candidateX = Math.random() * (gameViewMinX - planetEdgePadding - extraPadding) + planetEdgePadding;
-                        candidateY = Math.random() * (gameViewMinY - planetEdgePadding - extraPadding) + planetEdgePadding;
+                    case 0: // Top-left corner (of virtual space, outside gameView)
+                        min_cx = radius + SLINGGER_BORDER_PADDING; // Min x for center (padding from left virtual edge)
+                        max_cx = gameViewMinX - extraPadding - radius; // Max x for center (to be left of gameViewMinX - extraPadding)
+                        min_cy = radius + SLINGGER_BORDER_PADDING; // Min y for center (padding from top virtual edge)
+                        max_cy = gameViewMinY - extraPadding - radius; // Max y for center (to be above gameViewMinY - extraPadding)
                         break;
                     case 1: // Top-right corner
-                        candidateX = Math.random() * (VIRTUAL_WIDTH - gameViewMaxX - planetEdgePadding - extraPadding) + gameViewMaxX + extraPadding;
-                        candidateY = Math.random() * (gameViewMinY - planetEdgePadding - extraPadding) + planetEdgePadding;
+                        min_cx = gameViewMaxX + extraPadding + radius; // Min x for center (to be right of gameViewMaxX + extraPadding)
+                        max_cx = VIRTUAL_WIDTH - (radius + SLINGGER_BORDER_PADDING); // Max x for center (padding from right virtual edge)
+                        min_cy = radius + SLINGGER_BORDER_PADDING;
+                        max_cy = gameViewMinY - extraPadding - radius;
                         break;
                     case 2: // Bottom-left corner
-                        candidateX = Math.random() * (gameViewMinX - planetEdgePadding - extraPadding) + planetEdgePadding;
-                        candidateY = Math.random() * (VIRTUAL_HEIGHT - gameViewMaxY - planetEdgePadding - extraPadding) + gameViewMaxY + extraPadding;
+                        min_cx = radius + SLINGGER_BORDER_PADDING;
+                        max_cx = gameViewMinX - extraPadding - radius;
+                        min_cy = gameViewMaxY + extraPadding + radius; // Min y for center (to be below gameViewMaxY + extraPadding)
+                        max_cy = VIRTUAL_HEIGHT - (radius + SLINGGER_BORDER_PADDING); // Max y for center (padding from bottom virtual edge)
                         break;
                     case 3: // Bottom-right corner
-                        candidateX = Math.random() * (VIRTUAL_WIDTH - gameViewMaxX - planetEdgePadding - extraPadding) + gameViewMaxX + extraPadding;
-                        candidateY = Math.random() * (VIRTUAL_HEIGHT - gameViewMaxY - planetEdgePadding - extraPadding) + gameViewMaxY + extraPadding;
+                        min_cx = gameViewMaxX + extraPadding + radius;
+                        max_cx = VIRTUAL_WIDTH - (radius + SLINGGER_BORDER_PADDING);
+                        min_cy = gameViewMaxY + extraPadding + radius;
+                        max_cy = VIRTUAL_HEIGHT - (radius + SLINGGER_BORDER_PADDING);
+                        break;
+                    default: // Should not happen
+                        validSpawnZone = false;
+                        min_cx = 0; max_cx = 0; min_cy = 0; max_cy = 0; // Initialize to prevent TS errors
+                        failureReason = "invalid_chosen_corner";
                         break;
                 }
+
+                if (!validSpawnZone || max_cx < min_cx || max_cy < min_cy) {
+                    orangeAttempts++; // Increment attempts if the chosen corner provides no valid space
+                    if (!failureReason) failureReason = "invalid_spawn_zone_dimensions";
+                    console.log(`[SlingerDebug] Attempt ${orangeAttempts}: Corner ${chosenCorner}, Radius ${radius.toFixed(0)}, Reason: ${failureReason}. MinCX ${min_cx?.toFixed(0)}, MaxCX ${max_cx?.toFixed(0)}, MinCY ${min_cy?.toFixed(0)}, MaxCY ${max_cy?.toFixed(0)}`);
+                    continue; // Retry with a new attempt (might pick a different corner if first SLINGGER)
+                }
+
+                candidateX = Math.random() * (max_cx - min_cx) + min_cx;
+                candidateY = Math.random() * (max_cy - min_cy) + min_cy;
                 
                 // Check collision for this specific spot
                 const candidatePos = { x: candidateX, y: candidateY };
                 let collision = false;
-                // Ensure not too close to ships
-                for (const ship of ships) { if (calculateDistance(candidatePos, ship) < radius + SHIP_RADIUS + MIN_PLANET_SHIP_DISTANCE) { collision = true; break; } }
-                if (collision) { orangeAttempts++; continue; }
+                failureReason = ""; // Reset failure reason for this attempt
+
+                // New: Check Y-axis proximity to ships
+                const Y_AXIS_TOLERANCE = SHIP_RADIUS; // Define tolerance
+                if (Math.abs(candidateY - ships[0].y) < Y_AXIS_TOLERANCE || 
+                    Math.abs(candidateY - ships[1].y) < Y_AXIS_TOLERANCE) {
+                    collision = true;
+                    failureReason = "y_axis_ship_conflict";
+                }
+
+                // Ensure not too close to ships (distance check)
+                if (!collision) {
+                    for (const ship of ships) { 
+                        if (calculateDistance(candidatePos, ship) < radius + SHIP_RADIUS + MIN_PLANET_SHIP_DISTANCE) { 
+                            collision = true; 
+                            failureReason = "ship_distance_conflict";
+                            break; 
+                        } 
+                    }
+                }
                 // Check collision with other planets
-                for (const existingPlanet of planets) { const existingRadius = existingPlanet.plugin?.Zapslingers?.radius || PLANET_MIN_RADIUS; if (calculateDistance(candidatePos, existingPlanet.position) < radius + existingRadius + MIN_PLANET_PLANET_DISTANCE) { collision = true; break; } }
-                if (collision) { orangeAttempts++; continue; }
+                if (!collision) {
+                    for (const existingPlanet of planets) { 
+                        const existingRadius = existingPlanet.plugin?.Zapslingers?.radius || PLANET_MIN_RADIUS; 
+                        if (calculateDistance(candidatePos, existingPlanet.position) < radius + existingRadius + MIN_PLANET_PLANET_DISTANCE) { 
+                            collision = true; 
+                            failureReason = "planet_distance_conflict";
+                            break; 
+                        } 
+                    }
+                }
+                
+                if (collision) { 
+                    orangeAttempts++; 
+                    console.log(`[SlingerDebug] Attempt ${orangeAttempts}: Corner ${chosenCorner}, Pos (${candidateX.toFixed(0)},${candidateY.toFixed(0)}), Radius ${radius.toFixed(0)}, Reason: ${failureReason}`);
+                    continue; 
+                }
                 
                 // Spot is valid
                 x = candidateX;
@@ -267,16 +314,15 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
         // Create planet body based on type (isOrange flag is now reliable)
         let planetBody: Matter.Body;
         if (isOrange) {
-            const coreRadius = radius * SLINGGER_PLANET_CORE_RADIUS_FACTOR;
             planetBody = Bodies.circle(x, y, radius, {
                 isStatic: true,
                 label: 'slingger-planet',
                 friction: 0.5,
                 restitution: 0.5,
-                plugin: { Zapslingers: { radius: radius, coreRadius: coreRadius } }
+                plugin: { Zapslingers: { radius: radius } }
             });
             orangePlanetsPlaced++;
-            console.log(`Placed Orange Planet ${orangePlanetsPlaced}/${NUM_SLINGGER_PLANETS} at (${x.toFixed(0)}, ${y.toFixed(0)})`);
+            console.log(`Placed Orange Planet ${orangePlanetsPlaced}/${NUM_SLINGGERS} at (${x.toFixed(0)}, ${y.toFixed(0)})`);
         } else {
             const grayValue = Math.floor(Math.random() * (160 - 80 + 1)) + 80;
             const grayHex = grayValue.toString(16).padStart(2, '0');

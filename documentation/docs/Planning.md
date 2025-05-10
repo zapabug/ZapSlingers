@@ -226,3 +226,44 @@
     6. Verified build success after refactoring.
 **Decisions:** `GameScreen.tsx` fully refactored to delegate state management and core logic to `useGameLogic`. Build errors resolved.
 **Steps Explained:** Detailed the process of removing local state, integrating `useGameLogic`, correcting prop passing to children, fixing imports, and cleaning up unused code in `GameScreen.tsx`. Confirmed build success.
+
+## Interaction 26: SLINGGER Planet Mechanics Refinement & PROJECTILE_MASS Fix (Current Date Placeholder)
+**User Input:** Series of refinements for SLINGGER planet behavior and projectile physics consistency.
+**VibeStorm Response:** Iteratively updated SLINGGER planet mechanics and projectile mass handling:
+    1.  **SLINGGER Planet Core Concept Evolution:**
+        *   Initial: Separate repulsive inner core (`SLINGGER_CORE_RADIUS_FACTOR`).
+        *   Intermediate: Projectiles pass through SLINGGER body, core repels.
+        *   **Final:** SLINGGER's visible body *is* the core. Contact with the surface destroys the projectile. Repulsive force is active *inside* this visible body.
+    2.  **Settings Changes (`gameSettings.ts`):**
+        *   `SLINGGER_CORE_RADIUS_FACTOR` removed from interface and configurations.
+        *   SLINGGER repulsion now solely governed by `SLINGGER_REPULSION_CONSTANT` and `SLINGGER_ATTRACTION_FACTOR` (for external gravity).
+    3.  **Physics Updates (`useMatterPhysics.ts`):
+        *   `handleCollisions`: Reverted to ensure projectiles are destroyed upon collision with `slingger-planet` bodies.
+        *   `updateProjectilesAndApplyGravity`: Repulsion logic confirmed to be active when a projectile is *inside* the SLINGGER's main radius. `SLINGGER_CORE_RADIUS_FACTOR` removed from destructuring.
+    4.  **Visual Updates (`GameRenderer.tsx`):
+        *   An "equilibrium ring" is drawn around SLINGGER planets. This visualizes the theoretical distance where the SLINGGER's external gravitational pull balances its internal repulsive force. Given that the surface is destructive, this ring serves as an indicator of the high-force zone near the planet.
+    5.  **`PROJECTILE_MASS` Fix (`useMatterPhysics.ts`):
+        *   `fireProjectile`: Projectile `density` is now correctly calculated using `PROJECTILE_MASS` and `STANDARD_PROJECTILE_RADIUS` from settings, ensuring the `PROJECTILE_MASS` setting has the intended effect on physics.
+        *   `updateProjectilesAndApplyGravity`: `PROJECTILE_MASS` (the setting) removed from destructuring, as `projectileBody.mass` (Matter.js calculated mass) is used and now correctly reflects the setting.
+**Decisions:** SLINGGER planets are now destructive on surface contact, with repulsion acting internally. `SLINGGER_CORE_RADIUS_FACTOR` is removed. A visual equilibrium ring is added. `PROJECTILE_MASS` setting now correctly influences projectile physics. Updated relevant documentation.
+**Steps Explained:** Detailed changes to `gameSettings.ts` (removal of `SLINGGER_CORE_RADIUS_FACTOR`), `useGameInitialization.ts` (removal of `coreRadius` from SLINGGER plugin data), `useMatterPhysics.ts` (collision handling reverted, repulsion logic confirmed, `PROJECTILE_MASS` usage fixed), and `GameRenderer.tsx` (addition of equilibrium ring).
+
+## Interaction 27: SLINGGER Placement, Camera/Viewport, and Asset Path Corrections ({{CURRENT_DATE_TIME}})
+**User Input:** Series of requests to refine SLINGGER planet placement (diagonal, outside inner border, avoid ship Y-axis), adjust camera to be centered on the main game view but zoom out dynamically for projectiles with padding, and correct image asset paths.
+**VibeStorm Response:** Iteratively updated SLINGGER placement and camera/viewport logic:
+    1.  **SLINGGER Planet Placement (`useGameInitialization.ts`):**
+        *   Corrected logic for selecting the second SLINGGER's corner to ensure true diagonal placement (`chosenCorner = 3 - usedCorner`).
+        *   Revised SLINGGER spawn range calculations to ensure the planet's body is correctly outside the `gameView` boundaries, considering `SLINGGER_BORDER_PADDING` and an `extraPadding` factor.
+        *   Added a check to prevent SLINGGERs from being placed too close to the Y-axis of either ship (`Y_AXIS_TOLERANCE`).
+    2.  **Camera/Viewport (`useDynamicViewport.ts`):**
+        *   Modified `updateTargetViewport` to always center on the main game area (defined by `gameViewWidthFactor`, `gameViewHeightFactor`).
+        *   Implemented logic for the camera to dynamically zoom out (expand `requiredWidth`/`requiredHeight`) to encompass active projectiles while maintaining the fixed center.
+        *   `VIEWPORT_PADDING` (for when projectiles expand view) was increased, finally settling at `200` (user direct edit).
+        *   Removed `MAX_ZOOM_FACTOR` as its functionality is now implicitly handled by ensuring the view is at least the size of the fixed game area.
+    3.  **Asset Path Correction (`GameRenderer.tsx`):**
+        *   Updated image loading paths to `/icons/...` from `/images/...` after user provided correct directory structure (`public/icons/`).
+        *   Ensured drawing functions for background and ships are only called if the respective images have loaded.
+    4.  **Documentation (`layout.md`):**
+        *   Updated to clarify that visual assets are located in `public/icons/`.
+**Decisions:** SLINGGER planet placement refined for accuracy and game view constraints. Camera behavior updated to a centered, dynamic zoom model with adjustable padding. Asset paths corrected for proper loading. `layout.md` updated.
+**Steps Explained:** Detailed changes to `useGameInitialization.ts` (SLINGGER positioning logic), `useDynamicViewport.ts` (camera centering, dynamic zoom bounds, padding), `GameRenderer.tsx` (image paths, conditional drawing), and `layout.md` (asset location clarification).

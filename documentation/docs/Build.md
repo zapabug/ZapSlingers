@@ -12,9 +12,9 @@
 
 **2. Features:**
    **Current Implementation (Local Zapslingers Core + Basic Sync):**
-   - **Rendering:** 2D rendering on HTML Canvas via `GameRenderer.tsx`. Uses `useGameAssets` for loading. Adaptive camera/viewport implemented (`useDynamicViewport`).
+   - **Rendering:** 2D rendering on HTML Canvas via `GameRenderer.tsx`. Uses direct new Image() for current assets. Adaptive camera/viewport implemented (`useDynamicViewport`) - **behavior updated to center on main game view and dynamically zoom out with padding (200 units) for projectiles.**
    - **Physics (`useMatterPhysics`):** `matter-js` engine running. Encapsulated within `useGameLogic`. Tuned planetary gravity implemented. Basic projectile-planet/boundary collisions handled. Projectile timeout functional.
-   - **Level Setup (`useGameInitialization`):** Random initial placement of ships/planets respecting distance constraints. Encapsulated within `useGameLogic`.
+   - **Level Setup (`useGameInitialization`):** Random initial placement of ships/planets respecting distance constraints. **SLINGGER planet placement logic refined for true diagonal positioning, correct placement outside game view, and Y-axis avoidance from ships.** Encapsulated within `useGameLogic`.
    - **Controls & Firing:** Aiming (rotation/power via UI/keyboard) and firing implemented via `GameScreen`/`PracticeScreen` -> `useGameLogic` -> `GameRenderer`.
    - **Aiming Aids (`useShotTracers`):** Historical shot traces and active projectile trails rendered. State managed via `useGameLogic`.
    - **Zapslingers Rules (Partial):** Basic HP system (as resource), ability selection UI/logic functional. Standard projectile hits trigger round win callback. **Core game logic managed by `useGameLogic` hook.**
@@ -47,7 +47,7 @@
    - **Backend Service:** Required for NUT-18 (Wagering - Phase 2 goal, originally planned). **Current focus is Cashu.**
    - **eCash Wallet Requirement:** Users need Cashu-compatible wallets. Agent/Bot needs wallet connection for facilitating stakes/payouts.
 
-**4. File Structure:** *(Refer to `layout.md` for the most up-to-date structure)*
+**4. File Structure:** *(Refer to `layout.md` for the most up-to-date structure - **Note: layout.md updated to show assets in public/icons/**)*
 
 **5. Setup Commands:**
    ```bash
@@ -110,11 +110,14 @@
    - UX (Target): Sci-Fi 2D (Canvas), Final Controls Layout, Mobile-First PWA. - *Confirmed Target*
    - PWA Strategy: Adopted `vite-plugin-pwa`. - *Configured*
    - Lobby Flow: Dedicated `LobbyScreen` with `LobbyPlayground` (for testing). - *Done*.
-   - Viewport & Positioning: Implemented wider virtual viewport, random placement, adaptive camera zoom. - *Done*.
+   - Viewport & Positioning: Implemented wider virtual viewport, random placement, adaptive camera zoom. - **Behavior refined to center on main game view, dynamically zoom out with padding (200 units) for projectiles. `MAX_ZOOM_FACTOR` removed.**
    - Gravity Tuning: Implemented effectiveRadius calculation. - *Done*.
    - HP/Ability Logic: Basic resource management and selection UI implemented. - *Done*
    - Practice Mode Logic: Implemented best-of-3 rounds, scoring, HP tie-breaker, alternating start via `useGameLogic`. - ***Status: Refactored, needs testing.***.
    - **Multiplayer Sync (Basic):** Fire actions synchronized via `kind:30079` using manual NDK calls within `useGameLogic`. `GameScreen` uses this hook. - *Refactored*. Build successful.
+   - **SLINGGER Planet Placement:** Logic significantly refined for true diagonal placement outside game view borders, and to avoid ship Y-axes.
+     - **Diagnostic Note:** Successful slinger placement is critically dependent on `virtualDimensions` being significantly larger than `gameViewDimensions` in `gameSettings.ts`. If `gameViewDimensions` approach or exceed `virtualDimensions`, the calculated spawn zones become invalid (e.g., negative width/height), preventing placement. Additionally, the `VIEWPORT_PADDING` (used as `extraPadding`) and `slingerBorderPadding` must allow sufficient space for the slinger's diameter; for instance, with `gameViewMinY = (virtualHeight - gameViewHeight) / 2`, the condition `radius < (gameViewMinY - extraPadding - slingerBorderPadding) / 2` must hold for top/bottom placements.
+   - **Asset Paths:** Corrected image asset paths to use `/icons/` (from `public/icons/`) in `GameRenderer.tsx`. `layout.md` updated to reflect this asset location.
 
 **8. Comments & Education:**
    - `@nostr-dev-kit/ndk` provides a comprehensive toolkit...
@@ -149,6 +152,8 @@
 **9. Next Steps:**
    - **Integration & Testing (Current Focus):**
      - **Practice Mode:** Test functionality after `useGameLogic` refactor.
+     - **Camera/Viewport:** Thoroughly test new centered dynamic zoom behavior with `VIEWPORT_PADDING = 200`.
+     - **SLINGGER Placement:** Verify refined placement logic over multiple generations.
      - **Visuals:** Render actual sprites/assets in `GameRenderer`. - *Immediate Next*
      - **Nostr Login:** Testing complete. Both NIP-07 and NIP-46 (QR/Deeplink) flows are functional using `useAuth` and the Applesauce wrapper.
      - **Matchmaking:** Implement full challenge accept/reject flow in `ChallengeHandler`/`LobbyScreen`.

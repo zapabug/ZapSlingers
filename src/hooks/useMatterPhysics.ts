@@ -111,8 +111,11 @@ export const useMatterPhysics = ({
             let shouldRemove = false;
 
             if (otherBody.label === 'planet') {
-                console.log(`[Collision] Proj ${projectile.id} hit planet ${otherBody.id}`);
+                console.log(`[Collision] Proj ${projectile.id} hit regular planet ${otherBody.id}`);
                 shouldRemove = true;
+            } else if (otherBody.label === 'slingger-planet') {
+                console.log(`[Collision] Proj ${projectile.id} hit SLINGGER planet ${otherBody.id} - Now DESTROYED.`);
+                shouldRemove = true; // Projectile IS NOW DESTROYED by SLINGGER planet body collision
             } else if (otherBody.label.startsWith('ship-')) {
                 const hitPlayerIndex = parseInt(otherBody.label.split('-')[1], 10) as 0 | 1;
                 if (firedByPlayerIndex === undefined) {
@@ -151,9 +154,8 @@ export const useMatterPhysics = ({
         GRAVITY_AOE_BONUS_FACTOR,
         VIRTUAL_WIDTH, 
         GRAVITY_CONSTANT,
-        // --- Orange Planet Settings ---
-        SLINGGER_PLANET_REPULSION_CONSTANT, // Need this
-        // ---------------------------
+        SLINGGER_REPULSION_CONSTANT,
+        SLINGGER_ATTRACTION_FACTOR, 
         PLASTIC_GRAVITY_FACTOR,
         SHIP_GRAVITY_RANGE_FACTOR,
         SHIP_RADIUS,
@@ -254,28 +256,33 @@ export const useMatterPhysics = ({
           if (projectileBody.custom?.abilityType === 'plastic') {
               attractiveForceMagnitude *= PLASTIC_GRAVITY_FACTOR;
           }
+
+          // If it's a SLINGGER planet, apply its specific attraction factor
+          if (staticBody.label === 'slingger-planet') {
+              attractiveForceMagnitude *= SLINGGER_ATTRACTION_FACTOR;
+          }
           
           const attractiveForce = Vector.mult(Vector.normalise(distanceVector), attractiveForceMagnitude);
           netForce = Vector.add(netForce, attractiveForce); // Add attraction to net force
 
-          // --- Add Repulsion if Orange Planet Core is Hit ---
+          // --- Add Repulsion if projectile is INSIDE the SLINGGER Planet's Body ---
           if (staticBody.label === 'slingger-planet') {
-              const coreRadius = staticBody.plugin?.Zapslingers?.coreRadius;
-              const distance = Vector.magnitude(distanceVector); // Need actual distance now
+              const distance = Vector.magnitude(distanceVector); // Actual distance
               
-              if (coreRadius && distance <= coreRadius) {
-                  // Prevent extreme force at very close range
-                  const safeDistance = Math.max(distance, coreRadius * 0.5);
+              if (planetRadius && distance <= planetRadius) {
+                  // Repulsion is active if projectile is within the SLINGGER's main radius
+                  // Prevent extreme force at very close range or center
+                  const safeDistance = Math.max(distance, 0.01); // Use a very small minimum, or consider planetRadius * 0.1 ?
 
-                  // Use 1/distance^3 for a sharper, more dramatic kick
-                  const repulsiveForceMagnitude =
-                      (SLINGGER_PLANET_REPULSION_CONSTANT * projectileBody.mass * coreRadius) / Math.pow(safeDistance, 3);
+                  // Apply strong repulsion using the SLINGGER's main radius in the formula
+                  const repulsionForceMagnitude =
+                      (SLINGGER_REPULSION_CONSTANT * projectileBody.mass * planetRadius) / Math.pow(safeDistance, 3);
 
-                  const repulsiveForce = Vector.mult(Vector.normalise(distanceVector), -repulsiveForceMagnitude);
-                  netForce = Vector.add(netForce, repulsiveForce);
+                  const repulsiveForce = Vector.mult(Vector.normalise(distanceVector), -repulsionForceMagnitude);
+                  netForce = Vector.add(netForce, repulsiveForce); // Add repulsion to net force
 
                   // Optional: Log for tuning
-                   console.log(`SLINGGER repulsion: dist=${distance.toFixed(2)}, force=${repulsiveForceMagnitude.toExponential(2)}`);
+                   console.log(`SLINGGER repulsion: dist=${distance.toFixed(2)}, planetRadius=${planetRadius.toFixed(2)}, force=${repulsionForceMagnitude.toExponential(2)}`);
               }
           } 
 
@@ -439,10 +446,10 @@ export const useMatterPhysics = ({
     if (!engine || !shipBody || !localSettings) return;
 
     // Add logging to verify settings
-    console.log('[Physics] Settings:', {
+    console.log('[Physics] Settings for fireProjectile:', {
         SHIP_RADIUS: localSettings.SHIP_RADIUS,
         STANDARD_PROJECTILE_RADIUS: localSettings.STANDARD_PROJECTILE_RADIUS,
-        SPLITTER_FRAGMENT_RADIUS: localSettings.SPLITTER_FRAGMENT_RADIUS
+        PROJECTILE_MASS: localSettings.PROJECTILE_MASS // Log PROJECTILE_MASS
     });
 
     // Destructure settings needed here
@@ -453,18 +460,17 @@ export const useMatterPhysics = ({
         GRAVITY_FRICTION_AIR,
         STANDARD_PROJECTILE_RADIUS,
         PROJECTILE_SPEED,
-        AIM_POWER_RATIO
+        AIM_POWER_RATIO,
+        PROJECTILE_MASS // Added PROJECTILE_MASS for density calculation
     } = localSettings;
 
     const angle = shipBody.angle;
     const speed = PROJECTILE_SPEED + power * AIM_POWER_RATIO;
     const velocity = Vector.mult(Vector.rotate({ x: 1, y: 0 }, angle), speed);
 
-    // Use SHIP_RADIUS from settings
     const startOffset = Vector.mult(Vector.rotate({ x: 1, y: 0 }, angle), SHIP_RADIUS * 1.1);
     const startPosition = Vector.add(shipBody.position, startOffset);
 
-    // Determine frictionAir based on ability type using settings
     let frictionAir = DEFAULT_FRICTION_AIR;
     if (abilityType === 'plastic') {
         frictionAir = PLASTIC_FRICTION_AIR;
@@ -472,12 +478,17 @@ export const useMatterPhysics = ({
         frictionAir = GRAVITY_FRICTION_AIR;
     }
 
-    // Use STANDARD_PROJECTILE_RADIUS from settings
-    const projectile: ProjectileBody = Bodies.circle(startPosition.x, startPosition.y, STANDARD_PROJECTILE_RADIUS, {
+    // Calculate density based on PROJECTILE_MASS and STANDARD_PROJECTILE_RADIUS
+    // Area of circle = PI * r^2. For 2D density, it's mass / area.
+    const projectileRadius = STANDARD_PROJECTILE_RADIUS;
+    const projectileArea = Math.PI * Math.pow(projectileRadius, 2);
+    const density = PROJECTILE_MASS / projectileArea;
+
+    const projectile: ProjectileBody = Bodies.circle(startPosition.x, startPosition.y, projectileRadius, {
         label: `projectile-${playerIndex}-${Date.now()}`,
         frictionAir: frictionAir,
         restitution: 0.6,
-        density: 0.05, 
+        density: density, // Use calculated density
         collisionFilter: { group: -1 }
     }) as ProjectileBody;
 

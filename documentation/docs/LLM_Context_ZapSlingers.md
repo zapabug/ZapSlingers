@@ -1,12 +1,17 @@
+---
+title: LLM Context Dump - Zapslingers Project
+description: Overview and context for LLM and developer onboarding.
+---
+
 # LLM Context Dump: Zapslingers Project
 
-**Date:** YYYY-MM-DD HH:MM
+**Date:** {{CURRENT_DATE_TIME}}
 
 **Objective:** Provide a comprehensive context package for the Zapslingers project, suitable for onboarding an LLM or developer.
 
 **1. Project Goal & Core Concept:**
 
-Zapslingers is a 2-player, turn-based steampunk space artillery game. It features physics-based projectiles influenced by standard planets and unique SLINGER planets, rendered on an HTML Canvas. The game emphasizes a physics-grounded steampunk aesthetic, utilizes Nostr for matchmaking and basic gameplay communication, and is designed with a mobile-first approach.
+Zapslingers is a 2-player, turn-based steampunk space artillery game. It features physics-based projectiles influenced by standard planets and unique **SLINGGER** planets, rendered on an HTML Canvas. **SLINGGER planets have a destructive surface and an internal repulsive force, with their gravitational attraction modified by `SLINGGER_ATTRACTION_FACTOR`. A visual "equilibrium ring" is drawn to indicate a theoretical balance point of forces.** The game emphasizes a physics-grounded steampunk aesthetic, utilizes Nostr for matchmaking and basic gameplay communication, and is designed with a mobile-first approach. The camera is centered on the main game view ("inner dashed border") and dynamically zooms out with padding to keep projectiles in view.
 
 **2. Planning & Decision Summary (See @<documentation/docs/Planning.md> for full history):**
 
@@ -16,12 +21,15 @@ Zapslingers is a 2-player, turn-based steampunk space artillery game. It feature
     *   Initial: Standard space artillery.
     *   Explored: Steampunk vs. Cyberpunk contrast.
     *   Explored: Steampunk Cosmic Pirates with whirlpools (Deemed too arcadey).
-    *   **Final Theme:** Steampunk Contraptions vs. Space Physics (Planets & SLINGER planets).
+    *   **Final Theme:** Steampunk Contraptions vs. Space Physics (Planets & SLINGGER planets).
 *   **Key Mechanic Decisions:**
-    *   **SLINGER planets:** Implemented as two overlapping physics bodies (larger attractive outer, smaller limited-range repulsive inner) to simulate complex gravity/repulsion without overly complex single-body physics. Spawn randomly like standard planets.
+    *   **SLINGGER planets:** The visible body is destructive upon projectile impact. An internal repulsive force (`SLINGGER_REPULSION_CONSTANT`) acts on projectiles within its radius. External gravity is modified by `SLINGGER_ATTRACTION_FACTOR`. `SLINGGER_CORE_RADIUS_FACTOR` has been removed. A visual ring indicates a theoretical force equilibrium point. **Placement logic refined for true diagonal positioning outside game view, avoiding ship Y-axes.**
+    *   **PROJECTILE_MASS Setting:** Now correctly used to calculate projectile density, ensuring the setting accurately affects physics.
     *   **Boundaries:** Destructive by default, with a configurable setting (`gameSettings.ts`) to enable bouncing for sandbox/future modes.
     *   **Abilities:** Final names chosen: `ZapSplits` (Splitter), `Magnetar` (Gravity/Magnetic), `Gyro` (Plastic). HP (25) cost and usage limits (3 total/1 per type per match) remain.
     *   **UX:** No intro pop-up, no tooltips. Added explicit end-of-round score display (e.g., "1 - 0").
+    *   **Camera/Viewport:** Centered on the main game area (inner border), dynamically zooms out with padding (currently 200 units) to keep projectiles visible.
+    *   **Asset Paths:** Confirmed visual assets (icons, backgrounds) are served from `public/icons/`.
 
 **3. Final Low-Level Design (LLD):**
 
@@ -35,7 +43,7 @@ To provide full context, ensure the system processes the following links along w
 *   @<documentation/docs/Planning.md> : Complete history of the brainstorming and decision-making process.
 *   @<documentation/docs/Gameplay.md> : Describes the original core game mechanics, rules, and systems.
 *   @<documentation/docs/Gamemodes.md> : Outlines the different game modes/screens.
-*   @<documentation/docs/layout.md> : **Crucial** for understanding the existing project structure, key components, and custom hooks.
+*   @<documentation/docs/layout.md> : **Crucial** for understanding the existing project structure, key components, and custom hooks (also clarifies asset locations in `public/icons/`).
 
 **(Optional but potentially helpful):**
 
@@ -47,7 +55,7 @@ To provide full context, ensure the system processes the following links along w
 1.  Start with this `LLM_Context_Zapslingers.md` overview.
 2.  Refer to @<documentation/docs/Build.md> for the detailed **target LLD**.
 3.  Consult @<documentation/docs/Planning.md> to understand the rationale behind decisions.
-4.  Use @<documentation/docs/layout.md> to understand the existing code structure and component responsibilities.
+4.  Use @<documentation/docs/layout.md> to understand the existing code structure, component responsibilities, and confirmed asset locations in `public/icons/`.
 5.  Use @<documentation/docs/Gameplay.md> and @<documentation/docs/Gamemodes.md> for foundational rules and mode descriptions.
 6.  Implement features according to the LLD, placing code within the structure outlined in @<documentation/docs/layout.md>. Modify hooks like `useMatterPhysics` and `useGameInitialization` as specified in the LLD.
 

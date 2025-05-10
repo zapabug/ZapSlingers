@@ -8,7 +8,7 @@ This document provides an overview of the Zapslingers project structure, key com
 src/
 ├── App.css             # Main application styles
 ├── App.tsx             # Main application component, routing, global state (Uses useAuth)
-├── assets/             # Static assets (images, fonts - if any)
+├── assets/             # Static assets (e.g., fonts). Note: Visual assets like icons and backgrounds are in public/icons/
 ├── components/
 │   ├── ChallengeHandler.tsx # Handles Nostr DM challenge logic (Uses manual NDK subscribe/publish)
 │   ├── game/
@@ -65,15 +65,4 @@ src/
 ## Key Components & Responsibilities
 
 *   **`App.tsx`**:
-    *   Top-level component managing UI routing and global state via the `useAuth` hook.
-    *   Retrieves NDK instance, auth status, and current user from `useAuth`.
-    *   Renders different screens (`Login`, `Lobby`, `Practice`, `Game`) based on state.
-    *   Passes necessary props (`ndk`, `currentUser`) down to child components.
-*   **`main.tsx`**:
-    *   Creates the global NDK singleton instance (`ndkInstance`) with explicit relays.
-    *   Renders the root `App` component.
-*   **`src/config/gameSettings.ts`**:
-    *   Defines the `GameSettingsProfile` interface and exports settings profiles (main, practice, custom).
-*   **`src/components/screens/GameScreen.tsx`**: Main container for the multiplayer game view. Uses `useGameLogic` to manage state and passes necessary props (`physicsHandles`, `shotTracerHandlers`, `settings`, `aimStates`, player state, etc.) to `GameRenderer`, `PlayerHUD`, and `ActionButtons`.
-*   **`src/components/screens/PracticeScreen.tsx`**: Container for the single-player practice mode. Uses `useGameLogic` with practice settings.
-*   **`src/hooks/useGameLogic.ts`**: Central hook managing the game lifecycle, player states, turn logic, rounds, scoring, aiming, ability usage, hit detection. Initializes physics and level via other hooks (`useMatterPhysics`, `useGameInitialization`, `useShotTracers`). Handles basic Nostr synchronization for fire actions in multiplayer mode.
+    *   Top-level component managing UI routing and global state via the `

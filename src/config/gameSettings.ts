@@ -44,20 +44,14 @@ export interface GameSettingsProfile {
     MAX_ABILITIES_PER_TYPE: number;      // Max uses per ability type per player per match
     MAX_HP: number;                      // Maximum HP for each player
     MAX_ROUNDS: number;                  // Maximum number of rounds per match
-    // SLINGGER Settings (May vary per profile)
-    NUM_SLINGGERS: number;                // Number of Slinger objects to spawn
-    SLINGGER_MAX_RADIUS: number;          // Maximum radius for Slinger objects
-    SLINGGER_CORE_RADIUS_FACTOR: number;  // Fraction of Slinger radius that is the repulsive core
-    SLINGGER_REPULSION_CONSTANT: number;  // (Deprecated) Repulsion constant for Slinger core (not used)
-    SLINGGER_MIN_SPAWN_DIST_FACTOR: number; // Minimum distance from edge for Slinger spawn (as a fraction of world size)
-    SLINGGER_ATTRACTION_FACTOR: number;   // Multiplier for Slinger gravity outside the core
-    SLINGGER_REPULSION_FACTOR: number;    // Multiplier for Slinger repulsion inside the core
-    SLINGGER_BORDER_PADDING: number;      // Minimum distance from world border for Slinger placement
-    // SLINGGER Planet Settings
-    NUM_SLINGGER_PLANETS: number;            // Number of special Slinger planets to spawn
-    SLINGGER_PLANET_MAX_RADIUS: number;      // Maximum radius for Slinger planets
-    SLINGGER_PLANET_CORE_RADIUS_FACTOR: number; // Fraction of Slinger planet radius that is the repulsive core
-    SLINGGER_PLANET_REPULSION_CONSTANT: number; // Repulsion constant for Slinger planet core
+    // SLINGGER Settings (Consolidated - May vary per profile)
+    NUM_SLINGGERS: number;                // Number of SLINGGER objects to spawn
+    SLINGGER_MAX_RADIUS: number;          // Maximum radius for SLINGGER objects
+    SLINGGER_REPULSION_CONSTANT: number;  // Repulsion constant for SLINGGER core
+    SLINGGER_MIN_SPAWN_DIST_FACTOR: number; // Minimum distance from edge for SLINGGER spawn (as a fraction of world size)
+    SLINGGER_ATTRACTION_FACTOR: number;   // Multiplier for SLINGGER gravity outside the core
+    SLINGGER_REPULSION_FACTOR: number;    // Multiplier for SLINGGER repulsion inside the core (NOTE: May be redundant if REPULSION_CONSTANT is the primary control)
+    SLINGGER_BORDER_PADDING: number;      // Minimum distance from world border for SLINGGER placement
     // Available Abilities
     AVAILABLE_ABILITIES: AbilityType[];      // List of available abilities for players
     // Projectile Physics
@@ -70,8 +64,8 @@ export interface GameSettingsProfile {
 // Shared fundamental physics, sizes, core rules
 const basePhysicsAndCore = {
     // Virtual World Dimensions
-    VIRTUAL_WIDTH: 3200,
-    VIRTUAL_HEIGHT: 1600,
+    VIRTUAL_WIDTH: 3600,
+    VIRTUAL_HEIGHT: 1800,
     // Object Sizes
     SHIP_RADIUS: 63,
     STANDARD_PROJECTILE_RADIUS: 12,
@@ -79,13 +73,13 @@ const basePhysicsAndCore = {
     // Physics Parameters (Core)
     GRAVITY_CONSTANT: 1,
     GRAVITY_AOE_BONUS_FACTOR: 0.3,
-    DEFAULT_FRICTION_AIR: 0.002,
+    DEFAULT_FRICTION_AIR: 0.0002,
     // Ability-Specific Physics
     PLASTIC_GRAVITY_FACTOR: 0.85,
-    PLASTIC_FRICTION_AIR: 0.0025,
+    PLASTIC_FRICTION_AIR: 0.00025,
     SHIP_GRAVITY_RANGE_FACTOR: 4,
     SHIP_GRAVITY_CONSTANT: 1,
-    GRAVITY_FRICTION_AIR: 0.0025,
+    GRAVITY_FRICTION_AIR: 0.00,
     // Core Gameplay Rules
     ABILITY_COST_HP: 25,
     MAX_HP: 100,
@@ -102,7 +96,7 @@ const standardLevelGeneration = {
     PLANET_MIN_RADIUS: 163,
     PLANET_MAX_RADIUS: 435,
     // Level Generation Parameters
-    NUM_PLANETS: 4,
+    NUM_PLANETS: 3,
     // Placement Zone Factors
     GAME_VIEW_WIDTH_FACTOR: 1,
     GAME_VIEW_HEIGHT_FACTOR: 1,
@@ -112,20 +106,14 @@ const standardLevelGeneration = {
     MIN_SHIP_SEPARATION_FACTOR: 0.98,
     MIN_PLANET_SHIP_DISTANCE: 200,
     MIN_PLANET_PLANET_DISTANCE: 150,
-    // SLINGGER Settings
+    // SLINGGER Settings (Consolidated)
     NUM_SLINGGERS: 2,                      // How many SLINGGERs to spawn
-    SLINGGER_MAX_RADIUS: 160,              // Max size for SLINGGERs
-    SLINGGER_CORE_RADIUS_FACTOR: 0.1,      // Core is 30% of the SLINGGER's radius
-    SLINGGER_MIN_SPAWN_DIST_FACTOR: 0.8,   // Min distance factor from edge
-    SLINGGER_ATTRACTION_FACTOR: 1,         // Default: Same attraction as normal planets
-    SLINGGER_REPULSION_FACTOR: 3,          // Default: 3x attraction force as repulsion
-    SLINGGER_BORDER_PADDING: 75,           // Default padding from virtual border and initial view edge
-    SLINGGER_REPULSION_CONSTANT: 1.6,      // Base repulsion constant for SLINGGER core
-    // SLINGGER Planet Settings
-    NUM_SLINGGER_PLANETS: 2,               // Number of SLINGGER planets to spawn
-    SLINGGER_PLANET_MAX_RADIUS: 200,       // Max size for SLINGGER planets
-    SLINGGER_PLANET_CORE_RADIUS_FACTOR: 0.4, // Core is 40% of the SLINGGER planet's radius
-    SLINGGER_PLANET_REPULSION_CONSTANT: 0.5, // Constant for SLINGGER planet repulsion force
+    SLINGGER_MAX_RADIUS: 200,              // Max size for SLINGGERs
+    SLINGGER_REPULSION_CONSTANT: 1.6,      // Constant for SLINGGER repulsion force
+    SLINGGER_MIN_SPAWN_DIST_FACTOR: 0.6,   // Min distance factor from edge
+    SLINGGER_ATTRACTION_FACTOR: 0.5,       // Default: Same attraction as normal planets
+    SLINGGER_REPULSION_FACTOR: 9,          // Default: Factor for repulsion (NOTE: Review if still needed)
+    SLINGGER_BORDER_PADDING: 75,           // Default padding from virtual border
 };
 
 
@@ -149,13 +137,17 @@ export const gameSettings: GameSettingsProfile = {
     MAX_ROUNDS: 5,
     MAX_ABILITIES_TOTAL: 3,
     MAX_ABILITIES_PER_TYPE: 1,
+    // Ensure SLINGGER settings are correctly inherited or defined if specific values are needed
+    // For example, if practice had specific SLINGGER values, they'd be here.
+    // By default, they inherit all from standardLevelGeneration.
 };
 
 // --- Sandbox Settings Profile ---
 // For testing/development, potentially different generation and unlimited rules
 export const sandboxSettings: GameSettingsProfile = {
     ...basePhysicsAndCore,
-    // Sandbox-specific level generation (initially copied from standard, but independent)
+    ...standardLevelGeneration, // Inherit base SLINGGER settings
+    // Sandbox-specific level generation overrides (if any)
     PLANET_MIN_RADIUS: 100,
     PLANET_MAX_RADIUS: 300,
     NUM_PLANETS: 4,
@@ -166,20 +158,12 @@ export const sandboxSettings: GameSettingsProfile = {
     MIN_SHIP_SEPARATION_FACTOR: 0.97,
     MIN_PLANET_SHIP_DISTANCE: 150,
     MIN_PLANET_PLANET_DISTANCE: 75,
-    // SLINGGER Settings
-    NUM_SLINGGERS: 2,                      // Explicitly include for sandbox tuning
-    SLINGGER_MAX_RADIUS: 160,              // Explicitly include for sandbox tuning
-    SLINGGER_CORE_RADIUS_FACTOR: 0.3,      // Explicitly include for sandbox tuning
-    SLINGGER_REPULSION_CONSTANT: 1.6,      // Deprecated? Explicitly include for sandbox tuning
-    SLINGGER_MIN_SPAWN_DIST_FACTOR: 0.8,   // Explicitly include for sandbox tuning
-    SLINGGER_ATTRACTION_FACTOR: 1,         // Explicitly include for sandbox tuning
-    SLINGGER_REPULSION_FACTOR: 3,          // Explicitly include for sandbox tuning
-    SLINGGER_BORDER_PADDING: 75,           // Explicitly include for sandbox tuning (match default or set specific)
-    // SLINGGER Planet Settings
-    NUM_SLINGGER_PLANETS: 2,              // Include SLINGGER planets in sandbox mode
-    SLINGGER_PLANET_MAX_RADIUS: 200,      // Max size for SLINGGER planets
-    SLINGGER_PLANET_CORE_RADIUS_FACTOR: 0.4, // Core is 40% of the SLINGGER planet's radius
-    SLINGGER_PLANET_REPULSION_CONSTANT: 0.5, // Constant for SLINGGER planet repulsion force
+    // Sandbox can override specific SLINGGER settings if needed:
+    // Example: Overriding SLINGGER_REPULSION_CONSTANT or SLINGGER_BORDER_PADDING
+    // NUM_SLINGGERS: 3, 
+    // SLINGGER_CORE_RADIUS_FACTOR: 0.5,
+    // SLINGGER_REPULSION_CONSTANT: 2.0, 
+    // SLINGGER_BORDER_PADDING: 100,
     // Sandbox-specific rules (unlimited/high values for testing)
     MAX_ROUNDS: 999,
     MAX_ABILITIES_TOTAL: 999,

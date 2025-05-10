@@ -161,3 +161,20 @@ VibeStorm Questions: None. LLD Generation.
 VibeStorm Response: Confirmed final UX decisions: no intro, no tooltips, but add end-of-round score display. Stated LLD generation would commence. Generated LLD for Zapslingers (Steampunk Space theme) incorporating all decisions (Gas Giant implementation, ability names, boundary toggle, score display, etc.) and added it to `Build.md`.
 Decisions: Finalized UX: No intro, no tooltips, add end-of-round score display. Generated LLD 1.
 Steps Explained: Summarized the final UX choices. Confirmed LLD generation based on all accumulated decisions throughout the planning process. Logged LLD to `Build.md`. 
+
+## Sprint X - Current Focus (Post Slinger Placement Debugging)
+
+### Game Logic & Mechanics
+- **Diagnose Slinger Placement Failure (In Progress -> Resolved Diagnosis):**
+  - **Finding:** Slingers are not appearing due to `invalid_spawn_zone_dimensions` being calculated in `useGameInitialization.ts`.
+  - **Root Cause:** The console logs (MinCX/MaxCX, MinCY/MaxCY) indicate that `gameViewDimensions` (width/height) in `gameSettings.ts` are likely larger than or too close to `virtualDimensions`. This results in negative or zero-sized spawn areas when trying to place slingers outside the game view but within the virtual world.
+  - **Secondary Constraint:** Even with correct `virtualDimensions` vs `gameViewDimensions`, the combination of `VIEWPORT_PADDING` (as `extraPadding`), `slingerBorderPadding`, and `slingerRadius` can make the Y-dimension of spawn zones too small, especially for larger slingers (constraint found: `radius < 162.5` for typical settings like virtual 3600x1800, game view 1200x600, padding 200+75).
+  - **Action:** Advise user to check and adjust `gameSettings.ts` to ensure `virtualDimensions` are substantially larger than `gameViewDimensions`. Also, review padding values (`VIEWPORT_PADDING`, `slingerBorderPadding`) and `slingerPlanetRadiusRange` if issues persist for larger slingers after the primary fix.
+- **Verify Slinger Rendering:** Once placement is fixed, ensure they render correctly.
+- **Refine Planet Placement:** Ensure all planets (regular and slingers) are placed without issues and according to design.
+
+### UI & UX
+- **PWA Icon Error:**
+  - **Finding:** Console error `Error while trying to use the following icon from the Manifest: https://localhost:5173/images/icon-192.png (Download error or resource isn't a valid image)`.
+  - **Root Cause:** Mismatch between the icon path in the PWA manifest and the actual location/validity of the icon file. `Build.md` suggests icons are in `public/icons/`.
+  - **Action:** Advise user to check their PWA manifest file (e.g., `manifest.json` or Vite PWA plugin config) and ensure icon paths correctly point to `/icons/icon-192.png` (if file is `public/icons/icon-192.png`) and that the file is valid. 

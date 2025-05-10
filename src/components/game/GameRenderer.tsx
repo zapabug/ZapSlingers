@@ -155,6 +155,44 @@ const drawPlanet = (ctx: CanvasRenderingContext2D, body: Matter.Body, settings: 
         gradient.addColorStop(0.7, brightOrange);
         gradient.addColorStop(1, baseOrange); 
 
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, 2 * Math.PI);
+        ctx.fillStyle = gradient; // Use the gradient
+        ctx.fill();
+
+        // --- Draw Equilibrium Ring for SLINGGER Planets ---
+        const { 
+            GRAVITY_CONSTANT, 
+            GRAVITY_AOE_BONUS_FACTOR, 
+            VIRTUAL_WIDTH, 
+            SLINGGER_REPULSION_CONSTANT, 
+            SLINGGER_ATTRACTION_FACTOR 
+        } = settings;
+
+        if (GRAVITY_CONSTANT > 0 && SLINGGER_ATTRACTION_FACTOR > 0) {
+            const R_slingger = radius; // Actual radius of the SLINGGER
+            const R_eff_slingger_attraction = R_slingger * (1 + GRAVITY_AOE_BONUS_FACTOR * (R_slingger / VIRTUAL_WIDTH));
+            
+            const numerator = SLINGGER_REPULSION_CONSTANT * R_slingger;
+            const denominator = GRAVITY_CONSTANT * R_eff_slingger_attraction * SLINGGER_ATTRACTION_FACTOR;
+
+            if (denominator > 0) {
+                const d_eq = numerator / denominator;
+
+                // Only draw the ring if it's outside the planet itself and a sensible size
+                if (d_eq > R_slingger && d_eq < VIRTUAL_WIDTH * 2) { // Added a max sensible size check
+                    ctx.beginPath();
+                    ctx.arc(x, y, d_eq, 0, 2 * Math.PI);
+                    ctx.strokeStyle = 'rgba(255, 255, 100, 0.5)'; // Semi-transparent yellow
+                    ctx.lineWidth = 2 / ctx.getTransform().a; // Adjust line width based on current scale
+                    ctx.setLineDash([5, 5]); // Dashed line style
+                    ctx.stroke();
+                    ctx.setLineDash([]); // Reset line dash
+                }
+            }
+        }
+        // --- End Equilibrium Ring ---
+
     } else {
         // Default planet: Subtle gray radial gradient for 3D effect
         const centerGray = '#A0A0A0'; // Lighter gray
@@ -247,65 +285,22 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
 
   const { lastShotTraces } = shotTracerHandlers;
 
+  const allBodies = physicsHandles ? physicsHandles.getAllBodies() : [];
   const viewport = useDynamicViewport({
-      engine: physicsHandles?.engine ?? null,
-      bodies: physicsHandles?.getDynamicBodies ? physicsHandles.getDynamicBodies() : [],
-      virtualWidth: settings.VIRTUAL_WIDTH,
-      virtualHeight: settings.VIRTUAL_HEIGHT,
-      designAspectRatio: settings.VIRTUAL_WIDTH / settings.VIRTUAL_HEIGHT,
-      canvasSize,
+    engine: physicsHandles?.engine || null,
+    bodies: allBodies, // Pass all bodies for dynamic zooming
+    virtualWidth: settings.VIRTUAL_WIDTH,
+    virtualHeight: settings.VIRTUAL_HEIGHT,
+    designAspectRatio: settings.VIRTUAL_WIDTH / settings.VIRTUAL_HEIGHT, // Or a dedicated setting if aspect ratio differs
+    canvasSize,
+    gameViewWidthFactor: settings.GAME_VIEW_WIDTH_FACTOR,
+    gameViewHeightFactor: settings.GAME_VIEW_HEIGHT_FACTOR,
   });
 
   const latestTracesRef = useRef(lastShotTraces);
   useEffect(() => {
     latestTracesRef.current = lastShotTraces;
   }, [lastShotTraces]);
-
-  // Effects for background image and resize
-  useEffect(() => { 
-      const baseUrl = import.meta.env.BASE_URL;
-      console.log('Base URL:', baseUrl);
-
-      // Load background
-      const bgImg = new Image();
-      bgImg.onload = () => {
-        console.log('Background image loaded successfully');
-        setBackgroundImage(bgImg);
-      };
-      bgImg.onerror = (e) => {
-        console.error("Failed to load background image:", e);
-        console.error("Attempted to load from:", bgImg.src);
-      };
-      bgImg.src = `${baseUrl}icons/backdrop.png`;
-      console.log('Attempting to load background from:', bgImg.src);
-
-      // Load blue ship
-      const blueShip = new Image();
-      blueShip.onload = () => {
-        console.log('Blue ship image loaded successfully');
-        setBlueShipImage(blueShip);
-      };
-      blueShip.onerror = (e) => {
-        console.error("Failed to load blue ship image:", e);
-        console.error("Attempted to load from:", blueShip.src);
-      };
-      blueShip.src = `${baseUrl}icons/spaceship_small_blue.png`;
-      console.log('Attempting to load blue ship from:', blueShip.src);
-
-      // Load red ship
-      const redShip = new Image();
-      redShip.onload = () => {
-        console.log('Red ship image loaded successfully');
-        setRedShipImage(redShip);
-      };
-      redShip.onerror = (e) => {
-        console.error("Failed to load red ship image:", e);
-        console.error("Attempted to load from:", redShip.src);
-      };
-      redShip.src = `${baseUrl}icons/spaceship_small_red.png`;
-      console.log('Attempting to load red ship from:', redShip.src);
-
-  }, []); // Run only once on mount
 
   // Re-implement Resize Handling
   useEffect(() => {
@@ -342,6 +337,30 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
     };
 }, []); // Run only once on mount
 
+  // Effects for background image and ship images loading (Reverted to original method)
+  useEffect(() => { 
+    // const baseUrl = import.meta.env.BASE_URL || ''; // Files in public are served from root
+
+    // Load background
+    const bgImg = new Image();
+    bgImg.onload = () => setBackgroundImage(bgImg);
+    bgImg.onerror = (e) => console.error("Failed to load background image:", e, bgImg.src);
+    bgImg.src = '/icons/backdrop.png'; // Corrected path from public root
+
+    // Load blue ship
+    const blueShip = new Image();
+    blueShip.onload = () => setBlueShipImage(blueShip);
+    blueShip.onerror = (e) => console.error("Failed to load blue ship image:", e, blueShip.src);
+    blueShip.src = '/icons/spaceship_small_blue.png'; // Corrected path from public root
+
+    // Load red ship
+    const redShip = new Image();
+    redShip.onload = () => setRedShipImage(redShip);
+    redShip.onerror = (e) => console.error("Failed to load red ship image:", e, redShip.src);
+    redShip.src = '/icons/spaceship_small_red.png'; // Corrected path from public root
+
+  }, []); // Run only once on mount
+
   // --- Render Loop ---
   useEffect(() => {
     let animationFrameId: number;
@@ -366,7 +385,9 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
         ctx.scale(viewport.scale, viewport.scale);
 
         // Draw Background and Border first
-        drawBackground(ctx, backgroundImage);
+        if (backgroundImage) {
+            drawBackground(ctx, backgroundImage);
+        }
         drawBorder(ctx, viewport.scale, settings);
         drawInnerBorder(ctx, viewport.scale, settings);
 
@@ -378,7 +399,9 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
             if (body.label === 'planet' || body.label === 'slingger-planet') {
                  drawPlanet(ctx, body, settings);
             } else if (body.label.startsWith('ship-')) {
-                drawShip(ctx, body, blueShipImage, redShipImage, settings); 
+                if (blueShipImage && redShipImage) {
+                    drawShip(ctx, body, blueShipImage, redShipImage, settings); 
+                }
                 
                 // Aiming indicator based on settings.SHIP_RADIUS and aim power
                 const playerIndex = parseInt(body.label.split('-')[1], 10) as 0 | 1;

@@ -25,8 +25,8 @@ export default defineConfig({
         'icons/icon-512.png'
       ],
       manifest: {
-        name: 'ZapSliggers',
-        short_name: 'ZapSliggers',
+        name: 'ZapSlinggers',
+        short_name: 'ZapSlinggers',
         description: 'A 2D Nostr space artillery game with eCash wagering.',
         theme_color: '#111827', // Approx bg-gray-900
         background_color: '#111827', // Approx bg-gray-900
@@ -56,5 +56,5 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src')
     }
   }
-  // base: '/ZapSliggers/' // Removed for local development
+  // base: '/ZapSlinggers/' // Removed for local development
 })
