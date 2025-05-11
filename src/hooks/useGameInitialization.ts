@@ -152,7 +152,7 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
             const gameViewMaxY = gameViewMinY + gameViewHeight;
 
             // Extra padding to ensure planets are well outside the view
-            const extraPadding = Math.max(gameViewWidth, gameViewHeight) * 0.2; // 20% of the larger dimension
+            const extraPadding = Math.max(gameViewWidth, gameViewHeight) * 0.05; // 20% of the larger dimension
 
             // Track diagonal corners for SLINGGER placement
             const usedCorners = new Set<number>();
