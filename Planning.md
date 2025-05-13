@@ -178,3 +178,19 @@ Steps Explained: Summarized the final UX choices. Confirmed LLD generation based
   - **Finding:** Console error `Error while trying to use the following icon from the Manifest: https://localhost:5173/images/icon-192.png (Download error or resource isn't a valid image)`.
   - **Root Cause:** Mismatch between the icon path in the PWA manifest and the actual location/validity of the icon file. `Build.md` suggests icons are in `public/icons/`.
   - **Action:** Advise user to check their PWA manifest file (e.g., `manifest.json` or Vite PWA plugin config) and ensure icon paths correctly point to `/icons/icon-192.png` (if file is `public/icons/icon-192.png`) and that the file is valid. 
+
+## Sprint Y - Post Name & Asset Path Corrections
+
+### Game Logic & Mechanics
+- **SLINGER Planet Placement (Padding Adjustment):**
+  - **Issue:** SLINGER planets were failing to spawn due to "invalid_spawn_zone_dimensions".
+  - **Action:** Reduced `extraPadding` in `useGameInitialization.ts` from `0.2` to `0.05` of the larger game view dimension to provide more valid spawn space for SLINGER planets outside the main game view.
+- **Ship Starting Positions (Separation):**
+  - **Issue:** Ships were reported as spawning too close together.
+  - **Guidance:** Advised user to increase the `MIN_SHIP_SEPARATION_FACTOR` in `gameSettings.ts` to enforce a larger minimum distance between starting ship positions.
+
+### Build & Configuration
+- **Image Loading (404 Errors in Local Dev):
+  - **Issue:** Images (backdrop, ships) were failing to load with 404 errors during local development.
+  - **Root Cause:** The `base: '/ZapSlinggers/'` setting in `vite.config.ts`, intended for GitHub Pages deployment, was causing incorrect asset paths locally.
+  - **Action:** Commented out the `base` setting in `vite.config.ts` for local development. Noted it should be uncommented for deployment. 

@@ -103,6 +103,10 @@
 *   Visuals: Focus on Steampunk ship sprites and appropriate planet/gas giant/projectile visuals later (`useGameAssets`, `GameRenderer`).
 *   Future: Refine Nostr sync, implement Sudden Death, add NUT-18 wagering, add moons/other hazards (potentially via Sandbox first).
 
+**Build Configuration Notes (Recent):**
+*   **`vite.config.ts` `base` path:** For local development, ensure `base: '/ZapSlinggers/'` is commented out. Uncomment it when building for GitHub Pages deployment to the `/ZapSlinggers/` subdirectory to ensure correct asset pathing.
+*   **Ship Separation:** To adjust the minimum distance between starting ship positions, modify the `MIN_SHIP_SEPARATION_FACTOR` value in `src/config/gameSettings.ts`. Increasing this value will make ships spawn further apart.
+
 **Next Steps (Post-LLD):**
 1.  Review and refine the implementation plan based on this LLD.
 2.  Implement/Update `useMatterPhysics` with Gas Giant dual-force logic (using two bodies) and boundary toggle logic.

@@ -4,7 +4,8 @@ import Matter from 'matter-js';
 // --- Constants ---
 const ZOOM_LERP_FACTOR = 0.08; // Controls how smoothly the camera transitions (lower = smoother)
 const MAX_VIEW_FACTOR = 1.5;   // Maximum view size multiplier (how much it can zoom out)
-const VIEWPORT_PADDING = 200;  // Padding around objects when projectiles expand the view - Increased from 100
+const VIEWPORT_PADDING = 200;  // Padding around objects when projectiles expand the view
+const RESTING_VIEW_SCREEN_PADDING = 50; // Ensures fixedGameView is visible with this much padding at rest
 
 // Props for the dynamic viewport hook that manages camera and scaling
 interface UseDynamicViewportProps {
@@ -61,7 +62,6 @@ export const useDynamicViewport = ({
     const updateTargetViewport = useCallback(() => {
         if (!engine) return;
 
-        // Calculate the dimensions and bounds of the fixed game view (inner dashed border)
         const fixedGameViewWidth = virtualWidth * gameViewWidthFactor;
         const fixedGameViewHeight = virtualHeight * gameViewHeightFactor;
         const fixedViewMinX = (virtualWidth - fixedGameViewWidth) / 2;
@@ -69,61 +69,72 @@ export const useDynamicViewport = ({
         const fixedViewMinY = (virtualHeight - fixedGameViewHeight) / 2;
         const fixedViewMaxY = fixedViewMinY + fixedGameViewHeight;
 
-        // The camera will always target the center of this fixed game view
-        targetCenterXRef.current = (fixedViewMinX + fixedViewMaxX) / 2;
+        targetCenterXRef.current = (fixedViewMinX + fixedViewMaxX) / 2; // Center remains on the fixed game view
         targetCenterYRef.current = (fixedViewMinY + fixedViewMaxY) / 2;
 
-        // Start with the bounds of the fixed game view
-        let dynamicMinX = fixedViewMinX;
-        let dynamicMaxX = fixedViewMaxX;
-        let dynamicMinY = fixedViewMinY;
-        let dynamicMaxY = fixedViewMaxY;
+        let desiredContentWidth, desiredContentHeight;
 
         const activeProjectiles = bodies.filter(body => body.label.startsWith('projectile-'));
 
-        let requiredWidth;
-        let requiredHeight;
-
         if (activeProjectiles.length > 0) {
+            let contentMinX = fixedViewMinX;
+            let contentMaxX = fixedViewMaxX;
+            let contentMinY = fixedViewMinY;
+            let contentMaxY = fixedViewMaxY;
+
             activeProjectiles.forEach(proj => {
-                dynamicMinX = Math.min(dynamicMinX, proj.bounds.min.x);
-                dynamicMaxX = Math.max(dynamicMaxX, proj.bounds.max.x);
-                dynamicMinY = Math.min(dynamicMinY, proj.bounds.min.y);
-                dynamicMaxY = Math.max(dynamicMaxY, proj.bounds.max.y);
+                contentMinX = Math.min(contentMinX, proj.bounds.min.x);
+                contentMaxX = Math.max(contentMaxX, proj.bounds.max.x);
+                contentMinY = Math.min(contentMinY, proj.bounds.min.y);
+                contentMaxY = Math.max(contentMaxY, proj.bounds.max.y);
             });
-            // Calculate required dimensions to include projectiles, adding padding
-            requiredWidth = (dynamicMaxX - dynamicMinX) + 2 * VIEWPORT_PADDING;
-            requiredHeight = (dynamicMaxY - dynamicMinY) + 2 * VIEWPORT_PADDING;
+            
+            const projectilesAndFixedViewWidth = contentMaxX - contentMinX;
+            const projectilesAndFixedViewHeight = contentMaxY - contentMinY;
+
+            desiredContentWidth = projectilesAndFixedViewWidth + 2 * VIEWPORT_PADDING;
+            desiredContentHeight = projectilesAndFixedViewHeight + 2 * VIEWPORT_PADDING;
         } else {
-            // No projectiles, view is exactly the fixed game view (no padding)
-            requiredWidth = fixedGameViewWidth;
-            requiredHeight = fixedGameViewHeight;
+            // No projectiles: camera shows the fixedGameView + a screen padding
+            desiredContentWidth = fixedGameViewWidth + 2 * RESTING_VIEW_SCREEN_PADDING;
+            desiredContentHeight = fixedGameViewHeight + 2 * RESTING_VIEW_SCREEN_PADDING;
         }
         
-        // Adjust for aspect ratio
-        if (requiredWidth / requiredHeight > designAspectRatio) {
-            requiredHeight = requiredWidth / designAspectRatio;
+        // Calculate target viewport (targetW, targetH) that contains desiredContentWidth/Height
+        // and strictly adheres to designAspectRatio.
+        let targetW, targetH;
+        if (desiredContentWidth / desiredContentHeight > designAspectRatio) {
+            // Desired content is wider than designAR (or has a larger aspect ratio).
+            // Fit to desiredContentWidth, calculate height based on designAspectRatio.
+            targetW = desiredContentWidth;
+            targetH = desiredContentWidth / designAspectRatio;
         } else {
-            requiredWidth = requiredHeight * designAspectRatio;
+            // Desired content is taller or same AR as designAR (or has a smaller aspect ratio).
+            // Fit to desiredContentHeight, calculate width based on designAspectRatio.
+            targetH = desiredContentHeight;
+            targetW = desiredContentHeight * designAspectRatio;
+        }
+        
+        // Clamping by MAX_VIEW_FACTOR, preserving aspect ratio for targetW, targetH
+        const maxAllowedW = virtualWidth * MAX_VIEW_FACTOR;
+        const maxAllowedH = virtualHeight * MAX_VIEW_FACTOR;
+
+        let scaleToFitMaxView = 1.0;
+        if (targetW > maxAllowedW) {
+            scaleToFitMaxView = Math.min(scaleToFitMaxView, maxAllowedW / targetW);
+        }
+        if (targetH > maxAllowedH) {
+            scaleToFitMaxView = Math.min(scaleToFitMaxView, maxAllowedH / targetH);
         }
 
-        // Clamp zoom:
-        // Ensure the view is at least as large as the fixed game view
-        requiredWidth = Math.max(requiredWidth, fixedGameViewWidth);
-        requiredHeight = Math.max(requiredHeight, fixedGameViewHeight);
-
-        // Prevent zooming out too much (MAX_VIEW_FACTOR)
-        requiredWidth = Math.min(requiredWidth, virtualWidth * MAX_VIEW_FACTOR);
-        requiredHeight = Math.min(requiredHeight, virtualHeight * MAX_VIEW_FACTOR);
+        // Apply the calculated scale (if any clamping is needed)
+        targetW *= scaleToFitMaxView;
+        targetH *= scaleToFitMaxView;
         
-        // The MAX_ZOOM_FACTOR logic was here, but it's now implicitly handled by ensuring
-        // the view is at least fixedGameViewWidth/Height.
+        targetVirtualWidthRef.current = targetW;
+        targetVirtualHeightRef.current = targetH;
 
-        // Set target dimension refs
-        targetVirtualWidthRef.current = requiredWidth;
-        targetVirtualHeightRef.current = requiredHeight;
-
-    }, [engine, bodies, virtualWidth, virtualHeight, designAspectRatio, gameViewWidthFactor, gameViewHeightFactor]); 
+    }, [engine, bodies, virtualWidth, virtualHeight, designAspectRatio, gameViewWidthFactor, gameViewHeightFactor, VIEWPORT_PADDING]);
 
     useEffect(() => {
         let animationFrameId: number;
@@ -132,22 +143,38 @@ export const useDynamicViewport = ({
             currentVirtualHeightRef.current += (targetVirtualHeightRef.current - currentVirtualHeightRef.current) * ZOOM_LERP_FACTOR;
             currentCenterXRef.current += (targetCenterXRef.current - currentCenterXRef.current) * ZOOM_LERP_FACTOR;
             currentCenterYRef.current += (targetCenterYRef.current - currentCenterYRef.current) * ZOOM_LERP_FACTOR;
-            if (canvasSize.width > 0 && canvasSize.height > 0) {
-                const scaleX = canvasSize.width / currentVirtualWidthRef.current; 
-                const finalScale = scaleX; // Always fit width, force landscape
-                const viewWidth = currentVirtualWidthRef.current * finalScale; 
-                const viewHeight = currentVirtualHeightRef.current * finalScale;
-                const finalOffsetX = (canvasSize.width - viewWidth) / 2 - (currentCenterXRef.current - currentVirtualWidthRef.current / 2) * finalScale;
-                const finalOffsetY = (canvasSize.height - viewHeight) / 2 - (currentCenterYRef.current - currentVirtualHeightRef.current / 2) * finalScale;
+
+            if (canvasSize.width > 0 && canvasSize.height > 0 && currentVirtualWidthRef.current > 0 && currentVirtualHeightRef.current > 0) {
+                const virtualViewAspectRatio = currentVirtualWidthRef.current / currentVirtualHeightRef.current;
+                const canvasAspectRatio = canvasSize.width / canvasSize.height;
+
+                let finalScale;
+                if (virtualViewAspectRatio > canvasAspectRatio) {
+                    // Virtual view is wider relative to its height than the canvas is. Fit to width.
+                    finalScale = canvasSize.width / currentVirtualWidthRef.current;
+                } else {
+                    // Virtual view is taller relative to its width than the canvas is (or aspect ratios are equal). Fit to height.
+                    finalScale = canvasSize.height / currentVirtualHeightRef.current;
+                }
+                
+                // Actual dimensions on screen after scaling
+                const viewWidthOnScreen = currentVirtualWidthRef.current * finalScale; 
+                const viewHeightOnScreen = currentVirtualHeightRef.current * finalScale;
+
+                // Offset to center the scaled content on the canvas,
+                // and then adjust for the virtual camera's position relative to the top-left of its own view.
+                const finalOffsetX = (canvasSize.width - viewWidthOnScreen) / 2 - (currentCenterXRef.current - currentVirtualWidthRef.current / 2) * finalScale;
+                const finalOffsetY = (canvasSize.height - viewHeightOnScreen) / 2 - (currentCenterYRef.current - currentVirtualHeightRef.current / 2) * finalScale;
+                
                 setViewport({ scale: finalScale, offsetX: finalOffsetX, offsetY: finalOffsetY });
             } else {
-                 setViewport({ scale: 1, offsetX: 0, offsetY: 0 });
+                 setViewport({ scale: 1, offsetX: 0, offsetY: 0 }); // Default if canvas/virtual size is invalid
             }
             animationFrameId = requestAnimationFrame(lerpAndUpdate);
         };
         lerpAndUpdate();
         return () => cancelAnimationFrame(animationFrameId);
-    }, [canvasSize, targetVirtualWidthRef, targetVirtualHeightRef, targetCenterXRef, targetCenterYRef]); 
+    }, [canvasSize, targetVirtualWidthRef, targetVirtualHeightRef, targetCenterXRef, targetCenterYRef]); // Basic dependencies, ZOOM_LERP_FACTOR is a const
 
     useEffect(() => {
         updateTargetViewport(); 

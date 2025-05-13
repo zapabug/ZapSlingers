@@ -96,14 +96,14 @@ const standardLevelGeneration = {
     PLANET_MIN_RADIUS: 163,
     PLANET_MAX_RADIUS: 435,
     // Level Generation Parameters
-    NUM_PLANETS: 3,
+    NUM_PLANETS: 0,
     // Placement Zone Factors
-    GAME_VIEW_WIDTH_FACTOR: 1,
-    GAME_VIEW_HEIGHT_FACTOR: 1,
+    GAME_VIEW_WIDTH_FACTOR: 0.625, // Ensures gameViewMinX >= 675 for VIRTUAL_WIDTH 3600
+    GAME_VIEW_HEIGHT_FACTOR: 0.25,  // Ensures gameViewMinY >= 675 for VIRTUAL_HEIGHT 1800
     SHIP_ZONE_WIDTH_FACTOR: 0.2,
     PLANET_SPAWN_AREA_FACTOR: 0.9,
     // Minimum Distance Constraints
-    MIN_SHIP_SEPARATION_FACTOR: 0.98,
+    MIN_SHIP_SEPARATION_FACTOR: 0.95,
     MIN_PLANET_SHIP_DISTANCE: 200,
     MIN_PLANET_PLANET_DISTANCE: 150,
     // SLINGGER Settings (Consolidated)
