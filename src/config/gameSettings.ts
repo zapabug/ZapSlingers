@@ -44,10 +44,11 @@ export interface GameSettingsProfile {
     MAX_ABILITIES_PER_TYPE: number;      // Max uses per ability type per player per match
     MAX_HP: number;                      // Maximum HP for each player
     MAX_ROUNDS: number;                  // Maximum number of rounds per match
-    // SLINGGER Settings (Consolidated - May vary per profile)
+    // SLINGGER Settings (Consolidated)
     NUM_SLINGGERS: number;                // Number of SLINGGER objects to spawn
     SLINGGER_MAX_RADIUS: number;          // Maximum radius for SLINGGER objects
     SLINGGER_REPULSION_CONSTANT: number;  // Repulsion constant for SLINGGER core
+    SLINGGER_REPULSION_AOE_FACTOR: number; // Multiplier for the Slinger's physical radius to determine the start of its repulsive force field and visual ring.
     SLINGGER_MIN_SPAWN_DIST_FACTOR: number; // Minimum distance from edge for SLINGGER spawn (as a fraction of world size)
     SLINGGER_ATTRACTION_FACTOR: number;   // Multiplier for SLINGGER gravity outside the core
     SLINGGER_REPULSION_FACTOR: number;    // Multiplier for SLINGGER repulsion inside the core (NOTE: May be redundant if REPULSION_CONSTANT is the primary control)
@@ -108,11 +109,12 @@ const standardLevelGeneration = {
     MIN_PLANET_PLANET_DISTANCE: 250,
     // SLINGGER Settings (Consolidated)
     NUM_SLINGGERS: 2,                      // How many SLINGGERs to spawn
-    SLINGGER_MAX_RADIUS: 200,              // Max size for SLINGGERs
-    SLINGGER_REPULSION_CONSTANT: 1.6,      // Constant for SLINGGER repulsion force
-    SLINGGER_MIN_SPAWN_DIST_FACTOR: 0.2,   // Min distance factor from edge
-    SLINGGER_ATTRACTION_FACTOR: 1,       // Default: Same attraction as normal planets
-    SLINGGER_REPULSION_FACTOR: 9,          // Default: Factor for repulsion (NOTE: Review if still needed)
+    SLINGGER_MAX_RADIUS: 200,              // Max physical radius of SLINGGER objects. The visual ring indicating the start of the repulsive field is drawn at SLINGGER_REPULSION_AOE_FACTOR * this radius.
+    SLINGGER_REPULSION_CONSTANT: 275,      // Constant for SLINGGER repulsion force. Controls the strength of the outward push if a projectile enters the Slinger's repulsive field.
+    SLINGGER_REPULSION_AOE_FACTOR: 2,    // Default: Repulsive field starts at 1.3x the Slinger's physical radius.
+    SLINGGER_MIN_SPAWN_DIST_FACTOR: 0.25,   // Min distance factor from edge
+    SLINGGER_ATTRACTION_FACTOR: 1,       // Multiplies the Slinger's general gravitational pull, which counteracts the repulsion.
+    SLINGGER_REPULSION_FACTOR: 9,          // (NOTE: Currently UNUSED in useMatterPhysics.ts; SLINGGER_REPULSION_CONSTANT is the effective control for repulsion strength).
     SLINGGER_BORDER_PADDING: 75,           // Default padding from virtual border
 };
 

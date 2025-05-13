@@ -155,32 +155,26 @@ const drawPlanet = (ctx: CanvasRenderingContext2D, body: Matter.Body, settings: 
         // --- Draw Equilibrium Ring for SLINGGER Planets ---
         const { 
             GRAVITY_CONSTANT, 
-            GRAVITY_AOE_BONUS_FACTOR, 
             VIRTUAL_WIDTH, 
-            SLINGGER_REPULSION_CONSTANT, 
-            SLINGGER_ATTRACTION_FACTOR 
+            SLINGGER_ATTRACTION_FACTOR, 
+            SLINGGER_REPULSION_AOE_FACTOR
         } = settings;
 
-        if (GRAVITY_CONSTANT > 0 && SLINGGER_ATTRACTION_FACTOR > 0) {
-            const R_slingger = radius; // Actual radius of the SLINGGER
-            const R_eff_slingger_attraction = R_slingger * (1 + GRAVITY_AOE_BONUS_FACTOR * (R_slingger / VIRTUAL_WIDTH));
+        if (GRAVITY_CONSTANT > 0 && SLINGGER_ATTRACTION_FACTOR > 0 && SLINGGER_REPULSION_AOE_FACTOR > 0) {
+            const R_slingger = radius; // Actual physical radius of the SLINGGER planet body
             
-            const numerator = SLINGGER_REPULSION_CONSTANT * R_slingger;
-            const denominator = GRAVITY_CONSTANT * R_eff_slingger_attraction * SLINGGER_ATTRACTION_FACTOR;
+            // The visual ring now represents the start of the extended repulsion zone
+            const d_eq = R_slingger * SLINGGER_REPULSION_AOE_FACTOR;
 
-            if (denominator > 0) {
-                const d_eq = numerator / denominator;
-
-                // Only draw the ring if it's outside the planet itself and a sensible size
-                if (d_eq > R_slingger && d_eq < VIRTUAL_WIDTH * 2) { // Added a max sensible size check
-                    ctx.beginPath();
-                    ctx.arc(x, y, d_eq, 0, 2 * Math.PI);
-                    ctx.strokeStyle = 'rgba(255, 255, 100, 0.5)'; // Semi-transparent yellow
-                    ctx.lineWidth = 2 / ctx.getTransform().a; // Adjust line width based on current scale
-                    ctx.setLineDash([5, 5]); // Dashed line style
-                    ctx.stroke();
-                    ctx.setLineDash([]); // Reset line dash
-                }
+            // Only draw the ring if its calculated radius is positive and a sensible size
+            if (d_eq > 0 && d_eq < VIRTUAL_WIDTH * 2) { 
+                ctx.beginPath();
+                ctx.arc(x, y, d_eq, 0, 2 * Math.PI);
+                ctx.strokeStyle = 'rgba(255, 165, 0, 0.6)'; // Changed to a more orange-yellow, slightly more opaque
+                ctx.lineWidth = 2 / ctx.getTransform().a; // Adjust line width based on current scale
+                ctx.setLineDash([8, 4]); // Adjusted dash style for potential differentiation
+                ctx.stroke();
+                ctx.setLineDash([]); // Reset line dash
             }
         }
         // --- End Equilibrium Ring ---

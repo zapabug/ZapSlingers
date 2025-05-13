@@ -18,7 +18,7 @@ Zapslingers is a 2-player, turn-based steampunk space artillery game. It feature
     *   Explored: Steampunk Cosmic Pirates with whirlpools (Deemed too arcadey).
     *   **Final Theme:** Steampunk Contraptions vs. Space Physics (Planets & SLINGER planets).
 *   **Key Mechanic Decisions:**
-    *   **SLINGER planets:** Implemented as two overlapping physics bodies (larger attractive outer, smaller limited-range repulsive inner) to simulate complex gravity/repulsion. **Spawn randomly across the entire map** (unlike centrally placed normal planets) and have a **limited maximum interaction range**.
+    *   **SLINGER planets:** Implemented as **single Matter.js bodies**. They are placed with their **edges touching the corners of the logical `gameView`**, diagonally opposite each other. Their unique force mechanics consist of a general attractive force (tunable via `SLINGGER_ATTRACTION_FACTOR`) and a strong, conditional repulsive force (scaled by `SLINGGER_REPULSION_CONSTANT`) that activates if a projectile's center enters the Slinger's main physical radius.
     *   **Boundaries:** Destructive by default, with a configurable setting (`gameSettings.ts`) to enable bouncing for sandbox/future modes.
     *   **Abilities:** Final names chosen: `ZapSplits` (Splitter), `Magnetar` (Gravity/Magnetic), `Gyro` (Plastic). HP (25) cost and usage limits (3 total/1 per type per match) remain.
     *   **UX:** No intro pop-up, no tooltips. Added explicit end-of-round score display (e.g., "1 - 0").

@@ -145,28 +145,63 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
             const gameViewMinY = (VIRTUAL_HEIGHT - gameViewHeight) / 2;
             const gameViewMaxY = gameViewMinY + gameViewHeight;
 
+            // Determine Slinger corner targets based on Blue Ship's Y position
+            const blueShipMidPointY = shipMinY + (shipMaxY - shipMinY) / 2;
+            let slinger0Target: { x: number, y: number, cornerName: string };
+            let slinger1Target: { x: number, y: number, cornerName: string };
+
+            if (ships[0].y < blueShipMidPointY) { // Blue ship in upper half
+                console.log("[InitDebug] Blue ship in upper half. Slingers: BL, TR");
+                slinger0Target = { 
+                    x: gameViewMinX - radiusForAttempt, 
+                    y: gameViewMaxY + radiusForAttempt, 
+                    cornerName: "Bottom-Left"
+                };
+                slinger1Target = { 
+                    x: gameViewMaxX + radiusForAttempt, 
+                    y: gameViewMinY - radiusForAttempt, 
+                    cornerName: "Top-Right"
+                };
+            } else { // Blue ship in lower half
+                console.log("[InitDebug] Blue ship in lower half. Slingers: TL, BR");
+                slinger0Target = { 
+                    x: gameViewMinX - radiusForAttempt, 
+                    y: gameViewMinY - radiusForAttempt, 
+                    cornerName: "Top-Left"
+                };
+                slinger1Target = { 
+                    x: gameViewMaxX + radiusForAttempt, 
+                    y: gameViewMaxY + radiusForAttempt, 
+                    cornerName: "Bottom-Right"
+                };
+            }
+
             let candidateX = 0;
             let candidateY = 0;
+            let targetCornerName = "";
             let useCornerPlacement = false;
 
             if (orangePlanetsPlaced === 0 && NUM_SLINGGERS >= 1) {
-                // First slingger: outside Bottom-Left corner of gameView
-                candidateX = gameViewMinX - radiusForAttempt;
-                candidateY = gameViewMaxY + radiusForAttempt;
+                candidateX = slinger0Target.x;
+                candidateY = slinger0Target.y;
+                targetCornerName = slinger0Target.cornerName;
                 useCornerPlacement = true;
             } else if (orangePlanetsPlaced === 1 && NUM_SLINGGERS >= 2) {
-                // Second slingger: outside Top-Right corner of gameView
-                candidateX = gameViewMaxX + radiusForAttempt;
-                candidateY = gameViewMinY - radiusForAttempt;
+                candidateX = slinger1Target.x;
+                candidateY = slinger1Target.y;
+                targetCornerName = slinger1Target.cornerName;
                 useCornerPlacement = true;
             }
 
             if (useCornerPlacement) {
                 // Collision check for this candidate corner position
                 let collision = false;
+                console.log(`[InitDebug] Attempting Slinger ${orangePlanetsPlaced + 1} at dynamic corner (${targetCornerName}): X=${candidateX.toFixed(2)}, Y=${candidateY.toFixed(2)}, R=${radiusForAttempt.toFixed(2)}`);
                 for (const p of planets) {
                     const dist = calculateDistance({ x: candidateX, y: candidateY }, p.position);
-                    if (dist < radiusForAttempt + (p.plugin?.Zapslingers?.radius || PLANET_MIN_RADIUS) + MIN_PLANET_PLANET_DISTANCE) {
+                    const requiredDist = radiusForAttempt + (p.plugin?.Zapslingers?.radius || PLANET_MIN_RADIUS) + MIN_PLANET_PLANET_DISTANCE;
+                    if (dist < requiredDist) {
+                        console.log(`[InitDebug] Slinger corner collision with planet ${p.id} (label: ${p.label}): dist=${dist.toFixed(2)}, required=${requiredDist.toFixed(2)}`);
                         collision = true;
                         break;
                     }
@@ -174,7 +209,9 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
                 if (!collision) {
                     for (const s of ships) {
                         const dist = calculateDistance({ x: candidateX, y: candidateY }, s);
-                        if (dist < radiusForAttempt + SHIP_RADIUS + MIN_PLANET_SHIP_DISTANCE) {
+                        const requiredDist = radiusForAttempt + SHIP_RADIUS + MIN_PLANET_SHIP_DISTANCE;
+                        if (dist < requiredDist) {
+                            console.log(`[InitDebug] Slinger corner collision with ship: dist=${dist.toFixed(2)}, required=${requiredDist.toFixed(2)}`);
                             collision = true;
                             break;
                         }
@@ -184,8 +221,10 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
                     x = candidateX;
                     y = candidateY;
                     placedSuccessfully = true;
+                    console.log(`[InitDebug] Slinger ${orangePlanetsPlaced + 1} PLACED at corner.`);
                 } else {
                     isOrangePlanetForThisAttempt = false; // Failed to place orange at corner due to collision
+                    console.log(`[InitDebug] Slinger ${orangePlanetsPlaced + 1} FAILED corner placement due to collision. Will retry placement phase.`);
                                                // The loop will try again, potentially as normal or another orange attempt
                 }
             } else {
@@ -195,6 +234,7 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
                  // It might become a normal planet or a randomly placed orange planet if that logic existed.
                  // For now, if it's an orange candidate but not fitting corner logic, treat as non-orange for THIS PLACEMENT pass.
                 isOrangePlanetForThisAttempt = false;
+                console.log(`[InitDebug] Slinger attempt ${orangePlanetsPlaced + 1} not using corner placement this pass.`);
             }
         }
         

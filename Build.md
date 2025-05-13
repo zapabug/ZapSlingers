@@ -1,6 +1,6 @@
 # Vibe Coding Build Log
 
-## LLD 1: YYYY-MM-DD HH:MM
+## LLD 1: 2024-05-14 00:24
 
 **Project:** Zapslingers
 
@@ -16,7 +16,9 @@
 5.  **Resolution Phase:**
     *   `useMatterPhysics` simulates projectile path, applying forces:
         *   **Standard Planets:** Attractive gravity.
-        *   **SLINGER planets (Implemented as 2 overlapping bodies):** Larger body applies standard attraction. Smaller (1/3 size, orange) inner body applies strong, limited-range repulsion.
+        *   **SLINGER planets (Single Bodies):** These are single Matter.js bodies. Their unique behavior is due to:
+            *   A general attractive force, tunable via `SLINGGER_ATTRACTION_FACTOR` (from `gameSettings.ts`).
+            *   A strong, conditional repulsive force that activates if a projectile's center enters the Slinger's extended repulsive field. This field starts at `SlingerPhysicalRadius * SLINGGER_REPULSION_AOE_FACTOR` (a configurable setting, e.g., 1.3x physical radius). The repulsion strength is scaled by `SLINGGER_REPULSION_CONSTANT`.
         *   **Boundaries:** Destructive on impact (Default). Configurable toggle (`gameSettings.ts`) for bouncing boundaries (for sandbox/future modes).
     *   Collision Detection (`useMatterPhysics` events handled by `useGameLogic`):
         *   Hit Opponent (Standard Shot): Round win.
@@ -33,7 +35,7 @@
 **Key Features:**
 *   2-Player PvP via Nostr challenges (`kind:4`) and action sync (`kind:30079`).
 *   Physics-based artillery combat on HTML Canvas (`matter-js`).
-*   Unique slinger mechanics (attractive outer body + short-range repulsive inner core).
+*   Unique slinger mechanics: Single Slinger bodies with modified general attraction and a strong, conditional repulsive force that activates within an extended, configurable AoE (e.g., `1.3x` physical radius, tunable via `SLINGGER_REPULSION_AOE_FACTOR`).
 *   Standard planets with attractive gravity.
 *   HP system as resource for 3 distinct abilities: `ZapSplits`, `Magnetar`, `Gyro`.
 *   Best of 3 rounds format.
@@ -69,8 +71,8 @@
         *   `ChallengeHandler.tsx`: Nostr challenge logic.
     *   `hooks/`: Custom Hooks
         *   `useGameLogic.ts`: Core state machine, integrates other hooks.
-        *   `useMatterPhysics.ts`: Physics engine, collision logic, **slinger dual-force logic, boundary destruction/bounce logic.**
-        *   `useGameInitialization.ts`: Level generation, **spawning slinger pairs, SLINGER planets (edges at gameView corners), tiered regular planet placement.**
+        *   `useMatterPhysics.ts`: Physics engine, collision logic, **slinger force logic (modified attraction + conditional repulsion in extended AoE), boundary destruction/bounce logic.**
+        *   `useGameInitialization.ts`: Level generation, **SLINGER planet placement (single bodies, edges at gameView corners, dynamically chosen based on Blue Ship Y-pos), tiered regular planet placement.**
         *   `useShotTracers.ts`: Projectile path history.
         *   `useDynamicViewport.ts`: Camera control (conditional lerp, `VIEWPORT_PADDING: 400`, `updateTargetViewport` interval: `50ms`, `MAX_VIEW_FACTOR` tested at `3.0`).
         *   `useAuth.ts`: Authentication and NDK management.
@@ -95,7 +97,7 @@
 *   Intuitive mobile controls (Joystick/Slider).
 
 **Build Decisions & Implementation Notes:**
-*   SLINGER planets implemented as two overlapping bodies (attractive outer, limited-range repulsive inner) in `useMatterPhysics` and `useGameInitialization`. **Note: Slingers are now single bodies, placed with edges at gameView corners.**
+*   SLINGER planets are implemented as **single Matter.js bodies**. They are placed with their **edges at gameView corners (dynamically chosen based on Blue Ship Y-pos)**. Their unique force profile consists of a modified general attraction (`SLINGGER_ATTRACTION_FACTOR`) and a strong repulsive force (`SLINGGER_REPULSION_CONSTANT`) that activates if a projectile enters an extended field defined by `SlingerPhysicalRadius * SLINGGER_REPULSION_AOE_FACTOR` (configurable in `gameSettings.ts`).
 *   Boundaries are destructive by default; add toggle in `gameSettings.ts` and logic in `useMatterPhysics`.
 *   Abilities named: `ZapSplits`, `Magnetar`, `Gyro`.
 *   Core game state managed centrally by `useGameLogic`.
@@ -105,9 +107,9 @@
 
 **Next Steps (Post-LLD):**
 1.  Review and refine the implementation plan based on this LLD.
-2.  Implement/Update `useMatterPhysics` with slinger dual-force logic (using two bodies) and boundary toggle logic. **Note: slinger implementation details may need review if distinct from SLINGER planets.**
-3.  Implement/Update `useGameInitialization` to spawn slinger pairs correctly. **Further update: Handle new SLINGER placement (edges at gameView corners) and tiered regular planet placement.**
+2.  Verify `useMatterPhysics` correctly implements the single-body Slinger force logic (modified attraction, conditional repulsion in extended AoE with `SLINGGER_REPULSION_AOE_FACTOR`) and the boundary toggle logic. Test with significantly higher `SLINGGER_REPULSION_CONSTANT` values (e.g., 300-1000+) to achieve noticeable repulsion.
+3.  Verify `useGameInitialization` correctly places single SLINGER planets (dynamically based on Blue Ship Y-pos) and handles tiered regular planet placement. Monitor console for placement success/failure logs.
 4.  Implement the `EndOfRoundScoreDisplay.tsx` component and integrate it with `useGameLogic` state.
-5.  Update ability names in `ActionButtons` and related logic.
+5.  Update ability names in `ActionButtons` and related logic if not already done.
 6.  Begin testing core mechanics in `PracticeScreen` and `DeveloperSandboxScreen`.
-7.  Refine Nostr synchronization (`useGameLogic`) for multiplayer stability. 
+7.  Refine Nostr synchronization (`useGameLogic`) for multiplayer stability.

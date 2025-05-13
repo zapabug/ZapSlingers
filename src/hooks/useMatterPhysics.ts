@@ -156,6 +156,7 @@ export const useMatterPhysics = ({
         GRAVITY_CONSTANT,
         SLINGGER_REPULSION_CONSTANT,
         SLINGGER_ATTRACTION_FACTOR, 
+        SLINGGER_REPULSION_AOE_FACTOR,
         PLASTIC_GRAVITY_FACTOR,
         SHIP_GRAVITY_RANGE_FACTOR,
         SHIP_RADIUS,
@@ -265,24 +266,32 @@ export const useMatterPhysics = ({
           const attractiveForce = Vector.mult(Vector.normalise(distanceVector), attractiveForceMagnitude);
           netForce = Vector.add(netForce, attractiveForce); // Add attraction to net force
 
-          // --- Add Repulsion if projectile is INSIDE the SLINGGER Planet's Body ---
+          // --- Add Repulsion for SLINGGER Planets (Extended Field) ---
           if (staticBody.label === 'slingger-planet') {
               const distance = Vector.magnitude(distanceVector); // Actual distance
-              
-              if (planetRadius && distance <= planetRadius) {
-                  // Repulsion is active if projectile is within the SLINGGER's main radius
-                  // Prevent extreme force at very close range or center
-                  const safeDistance = Math.max(distance, 0.01); // Use a very small minimum, or consider planetRadius * 0.1 ?
+              const repulsionZoneRadius = planetRadius * SLINGGER_REPULSION_AOE_FACTOR;
 
-                  // Apply strong repulsion using the SLINGGER's main radius in the formula
+              // Check if projectile is within this extended repulsion zone
+              if (planetRadius && distance <= repulsionZoneRadius) {
+                  // Repulsion is active if projectile is within the SLINGGER's extended field.
+                  // Prevent extreme force at very close range or center of the *physical* planet.
+                  // We use 'distance' here which is distance to center.
+                  // The force will naturally be weaker at distance == repulsionZoneRadius
+                  // and stronger as distance approaches 0 (or planetRadius if it hits).
+                  const safeDistance = Math.max(distance, 0.01); // Avoid division by zero if somehow at exact center.
+
+                  // Apply strong repulsion. The formula uses planetRadius (the physical body size)
+                  // as a factor in its strength, but it's applied based on 'safeDistance'
+                  // from the center, within the 'repulsionZoneRadius'.
                   const repulsionForceMagnitude =
                       (SLINGGER_REPULSION_CONSTANT * projectileBody.mass * planetRadius) / Math.pow(safeDistance, 3);
 
                   const repulsiveForce = Vector.mult(Vector.normalise(distanceVector), -repulsionForceMagnitude);
-                  netForce = Vector.add(netForce, repulsiveForce); // Add repulsion to net force
+                  // We *add* this to the netForce. If attraction is also present, they will counteract.
+                  netForce = Vector.add(netForce, repulsiveForce);
 
                   // Optional: Log for tuning
-                   console.log(`SLINGGER repulsion: dist=${distance.toFixed(2)}, planetRadius=${planetRadius.toFixed(2)}, force=${repulsionForceMagnitude.toExponential(2)}`);
+                  console.log(`[PhysicsDebug] SLINGER Repulsion ACTIVE on Proj: ${projectileBody.id}. Dist: ${distance.toFixed(2)}, PhysRadius: ${planetRadius.toFixed(2)}, RepZoneRadius: ${repulsionZoneRadius.toFixed(2)}, RepForceMag: ${repulsionForceMagnitude.toExponential(2)}`);
               }
           } 
 

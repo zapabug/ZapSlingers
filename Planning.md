@@ -162,6 +162,18 @@ VibeStorm Response: Confirmed final UX decisions: no intro, no tooltips, but add
 Decisions: Finalized UX: No intro, no tooltips, add end-of-round score display. Generated LLD 1.
 Steps Explained: Summarized the final UX choices. Confirmed LLD generation based on all accumulated decisions throughout the planning process. Logged LLD to `Build.md`. 
 
+## Interaction X: 2024-05-14 00:24
+User Input: Series of inputs related to Slinger planet repulsion AoE, visual ring representation, configurable AoE factor, Slinger placement simplification, and repulsion force tuning.
+VibeStorm Questions: (Implicitly through iterations) How should the Slinger repulsion field be defined and visualized? How can Slinger placement be made more robust/deterministic? Why is the repulsion not effective at current settings?
+VibeStorm Response: Acknowledged misunderstanding of initial Slinger repulsion (internal vs. external field). Collaboratively refined Slinger mechanics:
+    1.  **Repulsive Field:** Implemented an extended repulsive force field for Slingers, starting at `physical_radius * SLINGGER_REPULSION_AOE_FACTOR`.
+    2.  **Visual Ring:** Updated `GameRenderer.tsx` to draw a ring at this configurable AoE boundary.
+    3.  **Configurable AoE:** Added `SLINGGER_REPULSION_AOE_FACTOR` to `gameSettings.ts` (default 1.3) for direct tweaking of the repulsion field's start.
+    4.  **Slinger Placement Refactor:** Modified `useGameInitialization.ts` to place Slingers in diagonally opposite corners relative to the `gameView`. The specific pair of corners is now determined by the Blue Ship's initial Y-position to improve determinism and potentially reduce placement collisions. Added extensive logging for placement diagnostics.
+    5.  **Repulsion Force Tuning:** Added logging to `useMatterPhysics.ts` for active Slinger repulsion. Analyzed why a `SLINGGER_REPULSION_CONSTANT` of 50 was ineffective, concluding that the Slinger's attractive force was dominant at the edge of the repulsion AoE. Advised significantly increasing `SLINGGER_REPULSION_CONSTANT` (e.g., 300-1000+) to achieve noticeable projectile diversion.
+Decisions: Slinger repulsion field now extends beyond physical radius, controlled by `SLINGGER_REPULSION_AOE_FACTOR`. Visual ring updated. Slinger placement now dynamic based on Blue Ship Y-pos. Active repulsion is logged. User advised to significantly increase `SLINGGER_REPULSION_CONSTANT` for desired effect.
+Steps Explained: Modified `gameSettings.ts`, `useMatterPhysics.ts`, `GameRenderer.tsx`, and `useGameInitialization.ts` to implement these changes. Explained force calculations showing attraction overpowering repulsion with low constants.
+
 ## Sprint X - Current Focus (Post Slinger Placement Debugging)
 
 ### Game Logic & Mechanics
