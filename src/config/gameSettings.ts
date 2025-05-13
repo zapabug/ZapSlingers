@@ -72,14 +72,14 @@ const basePhysicsAndCore = {
     SPLITTER_FRAGMENT_RADIUS: 4,
     // Physics Parameters (Core)
     GRAVITY_CONSTANT: 1,
-    GRAVITY_AOE_BONUS_FACTOR: 0.3,
-    DEFAULT_FRICTION_AIR: 0.0002,
+    GRAVITY_AOE_BONUS_FACTOR: 0.5,
+    DEFAULT_FRICTION_AIR: 0.00025,
     // Ability-Specific Physics
     PLASTIC_GRAVITY_FACTOR: 0.85,
     PLASTIC_FRICTION_AIR: 0.00025,
     SHIP_GRAVITY_RANGE_FACTOR: 4,
     SHIP_GRAVITY_CONSTANT: 1,
-    GRAVITY_FRICTION_AIR: 0.00,
+    GRAVITY_FRICTION_AIR: 0.0002,
     // Core Gameplay Rules
     ABILITY_COST_HP: 25,
     MAX_HP: 100,
@@ -100,18 +100,18 @@ const standardLevelGeneration = {
     // Placement Zone Factors
     GAME_VIEW_WIDTH_FACTOR: 1,
     GAME_VIEW_HEIGHT_FACTOR: 1,
-    SHIP_ZONE_WIDTH_FACTOR: 0.2,
-    PLANET_SPAWN_AREA_FACTOR: 1,
+    SHIP_ZONE_WIDTH_FACTOR: 0.1,
+    PLANET_SPAWN_AREA_FACTOR: 0.9,
     // Minimum Distance Constraints
     MIN_SHIP_SEPARATION_FACTOR: 0.98,
     MIN_PLANET_SHIP_DISTANCE: 200,
     MIN_PLANET_PLANET_DISTANCE: 150,
     // SLINGGER Settings (Consolidated)
-    NUM_SLINGGERS: 2,                      // How many SLINGGERs to spawn
+    NUM_SLINGGERS: 0,                      // How many SLINGGERs to spawn
     SLINGGER_MAX_RADIUS: 200,              // Max size for SLINGGERs
     SLINGGER_REPULSION_CONSTANT: 1.6,      // Constant for SLINGGER repulsion force
-    SLINGGER_MIN_SPAWN_DIST_FACTOR: 0.6,   // Min distance factor from edge
-    SLINGGER_ATTRACTION_FACTOR: 0.5,       // Default: Same attraction as normal planets
+    SLINGGER_MIN_SPAWN_DIST_FACTOR: 0.2,   // Min distance factor from edge
+    SLINGGER_ATTRACTION_FACTOR: 1,       // Default: Same attraction as normal planets
     SLINGGER_REPULSION_FACTOR: 9,          // Default: Factor for repulsion (NOTE: Review if still needed)
     SLINGGER_BORDER_PADDING: 75,           // Default padding from virtual border
 };
@@ -150,7 +150,7 @@ export const sandboxSettings: GameSettingsProfile = {
     // Sandbox-specific level generation overrides (if any)
     PLANET_MIN_RADIUS: 100,
     PLANET_MAX_RADIUS: 300,
-    NUM_PLANETS: 4,
+    NUM_PLANETS: 2,
     GAME_VIEW_WIDTH_FACTOR: 0.8,
     GAME_VIEW_HEIGHT_FACTOR: 0.8,
     SHIP_ZONE_WIDTH_FACTOR: 0.1,
@@ -160,7 +160,7 @@ export const sandboxSettings: GameSettingsProfile = {
     MIN_PLANET_PLANET_DISTANCE: 75,
     // Sandbox can override specific SLINGGER settings if needed:
     // Example: Overriding SLINGGER_REPULSION_CONSTANT or SLINGGER_BORDER_PADDING
-    // NUM_SLINGGERS: 3, 
+    NUM_SLINGGERS: 2, 
     // SLINGGER_CORE_RADIUS_FACTOR: 0.5,
     // SLINGGER_REPULSION_CONSTANT: 2.0, 
     // SLINGGER_BORDER_PADDING: 100,

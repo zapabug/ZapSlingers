@@ -216,36 +216,80 @@ export function useGameLogic({
     }, [mode, currentRound, score, onGameEnd, MAX_ROUNDS, MAX_HP, regenerateLevel, playerStatesRef]);
 
     const handlePlayerHit = useCallback((hitPlayerIndex: 0 | 1, firingPlayerIndex: 0 | 1, projectileType: AbilityType | 'standard') => {
-        console.log(`[useGameLogic] handlePlayerHit: P${firingPlayerIndex} (Type: ${projectileType}) hit P${hitPlayerIndex}`);
-        const currentStates = playerStatesRef.current;
-        const hitPlayerState = currentStates[hitPlayerIndex];
+        console.log(`[useGameLogic] handlePlayerHit: P${firingPlayerIndex} (Type: ${projectileType}) hit P${hitPlayerIndex}.`);
 
-        let winningPlayer: 0 | 1 | null = null;
+        let determinedWinningPlayer: 0 | 1 | null = null;
+        const ABILITY_USED_VULNERABILITY_THRESHOLD = 2;
+        
+        const currentStates = playerStatesRef.current; // Use ref for up-to-date read
+        const hitPlayerOriginalState = currentStates[hitPlayerIndex];
+        let finalHpForHitPlayer = hitPlayerOriginalState.hp;
+        let hpDidChange = false;
 
+        // 1. Handle Self-Hit
         if (hitPlayerIndex === firingPlayerIndex) {
-            winningPlayer = firingPlayerIndex === 0 ? 1 : 0; // Opponent wins on self-hit
-            console.log("Self-hit detected.");
-        } else if (projectileType === 'standard') {
-            winningPlayer = firingPlayerIndex; // Standard shot wins round
-            console.log("Standard hit detected.");
-        } else { // Ability hit
-            if (hitPlayerState.isVulnerable) {
-                winningPlayer = firingPlayerIndex; // Ability hit on vulnerable player wins round
-                console.log("Vulnerable hit detected.");
-            } else {
-                // Ability hit on non-vulnerable player does nothing *yet* (no HP loss implemented)
-                console.log(`[useGameLogic] Ability hit on non-vulnerable P${hitPlayerIndex}. No round change.`);
-                 // Important: If HP loss IS implemented later, a non-vulnerable hit should NOT trigger handleRoundCompletion
-                return; // Explicitly return early, no round completion
+            determinedWinningPlayer = firingPlayerIndex === 0 ? 1 : 0;
+            console.log(`[useGameLogic] Self-hit by P${firingPlayerIndex}. P${determinedWinningPlayer} wins round.`);
+            // HP for self-hit player does not change due to this event's damage
+        } else {
+            // 2. Calculate HP Damage for Non-Self-Hits
+            let damageToApply = 0;
+            if (projectileType === 'standard') {
+                damageToApply = MAX_HP; // Standard projectile does full MAX_HP damage
+                console.log(`[useGameLogic] P${hitPlayerIndex} targeted by standard shot from P${firingPlayerIndex}. HP before: ${hitPlayerOriginalState.hp}. Damage: ${damageToApply}`);
+            } else { // Ability Hit
+                damageToApply = MAX_HP * 0.5; // Ability projectile does 50% MAX_HP damage
+                console.log(`[useGameLogic] P${hitPlayerIndex} targeted by ability shot from P${firingPlayerIndex}. HP before: ${hitPlayerOriginalState.hp}. Damage: ${damageToApply}`);
+            }
+            
+            const hpAfterDamage = Math.max(0, hitPlayerOriginalState.hp - damageToApply);
+
+            if (hpAfterDamage !== hitPlayerOriginalState.hp) {
+                finalHpForHitPlayer = hpAfterDamage;
+                hpDidChange = true;
+                console.log(`[useGameLogic] P${hitPlayerIndex} HP updated: ${hitPlayerOriginalState.hp} -> ${finalHpForHitPlayer}`);
+            }
+
+            // 3. Determine Round Winner for Non-Self-Hits (based on HP after damage AND vulnerability)
+            if (finalHpForHitPlayer <= 0) {
+                determinedWinningPlayer = firingPlayerIndex;
+                console.log(`[useGameLogic] P${hitPlayerIndex} HP depleted by P${firingPlayerIndex}. P${determinedWinningPlayer} wins round.`);
+            } else if (projectileType !== 'standard') { // Ability hit that didn't deplete HP
+                // Vulnerability is based on the player's state *before* this hit
+                const hitPlayerWasVulnerable = hitPlayerOriginalState.usedAbilities.size >= ABILITY_USED_VULNERABILITY_THRESHOLD;
+                if (hitPlayerWasVulnerable) {
+                    determinedWinningPlayer = firingPlayerIndex;
+                    console.log(`[useGameLogic] P${hitPlayerIndex} was vulnerable (used ${hitPlayerOriginalState.usedAbilities.size} abilities) and hit by ability from P${firingPlayerIndex}. P${determinedWinningPlayer} wins round.`);
+                } else {
+                    console.log(`[useGameLogic] P${hitPlayerIndex} hit by ability from P${firingPlayerIndex}. Not vulnerable and HP > 0. No round change solely from this hit.`);
+                }
+            } else { // Standard hit that didn't deplete HP
+                 console.log(`[useGameLogic] P${hitPlayerIndex} hit by standard shot from P${firingPlayerIndex}. HP > 0. No round change solely from this hit.`);
             }
         }
 
-        // If a winner was determined by the hit logic above, complete the round
-        if (winningPlayer !== null) {
-            handleRoundCompletion(winningPlayer);
+        // 4. Update Player State if HP changed
+        if (hpDidChange) {
+            setPlayerStates(prevPlayerStates => {
+                // Create a new state tuple for the update
+                const newStatesTuple: [PlayerState, PlayerState] = [
+                    { ...prevPlayerStates[0], usedAbilities: new Set(prevPlayerStates[0].usedAbilities) },
+                    { ...prevPlayerStates[1], usedAbilities: new Set(prevPlayerStates[1].usedAbilities) }
+                ];
+                
+                // Update the HP of the correct player in the new tuple
+                newStatesTuple[hitPlayerIndex].hp = finalHpForHitPlayer;
+                
+                return newStatesTuple;
+            });
         }
 
-    }, [handleRoundCompletion, playerStatesRef]); // Depends on stable callback and ref
+        // 5. Complete Round if a winner was determined
+        if (determinedWinningPlayer !== null) {
+            handleRoundCompletion(determinedWinningPlayer);
+        }
+
+    }, [handleRoundCompletion, setPlayerStates, MAX_HP, playerStatesRef]);
 
     const handleProjectileResolved = useCallback((path: ProjectilePathData, firedByPlayerIndex: 0 | 1) => {
         console.log(`[useGameLogic ${mode}] handleProjectileResolved: P${firedByPlayerIndex}'s shot resolved. Current Player Before Switch Attempt: ${currentPlayerIndex}`); // Updated Log
@@ -273,7 +317,7 @@ export function useGameLogic({
         // Always add historical trace - REMOVED INCORRECT CALL
         // shotTracerHandlers.addHistoricalTrace(path, firedByPlayerIndex);
 
-    }, [mode, ndk, matchId, opponentPubkey, localPlayerPubkey, shotTracerHandlers, currentPlayerIndex]);
+    }, [mode, ndk, matchId, opponentPubkey, localPlayerPubkey, currentPlayerIndex]);
 
     // --- Initialize Physics Engine (Pass settings) ---
     const physicsHandles = useMatterPhysics({
@@ -454,7 +498,7 @@ export function useGameLogic({
 
     }, [
         mode, myPlayerIndex, currentPlayerIndex, playerStates, selectedAbility,
-        MAX_ABILITIES_TOTAL, MAX_ABILITIES_PER_TYPE, ABILITY_COST_HP, settings // Added settings to deps
+        MAX_ABILITIES_TOTAL, MAX_ABILITIES_PER_TYPE, ABILITY_COST_HP
     ]);
 
     const handleFire = useCallback(() => {
