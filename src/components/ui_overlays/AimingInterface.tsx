@@ -106,7 +106,7 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
   }, [isDragging, handleWindowDragMove, handleWindowDragEnd]);
 
   return (
-    <div className="flex flex-col items-center space-y-3">
+    <div className="flex flex-col items-center space-y-1">
       <div
         ref={joystickRef}
         className="w-28 h-28 bg-gray-800/50 rounded-full relative cursor-grab flex items-center justify-center touch-none"
@@ -116,7 +116,7 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
         <div 
           ref={knobRef}
           className={`
-            w-10 h-10 bg-purple-500 rounded-full 
+            w-7 h-7 bg-purple-500 rounded-full 
             shadow-lg shadow-purple-500/50 ring-2 ring-purple-400/30 
             pointer-events-none transition-transform duration-100 ease-linear
             ${isDragging ? 'opacity-100' : 'opacity-40'}
@@ -127,7 +127,7 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
 
       <div 
         ref={powerBarRef} 
-        className="w-40 h-5 bg-gradient-to-r from-red-800 via-red-600 to-red-500 rounded-lg cursor-pointer relative overflow-hidden mt-2"
+        className="w-40 h-9 bg-gray-800/70 rounded-lg cursor-pointer relative overflow-hidden mt-2 mb-0.5"
         onClick={handlePowerClickOrTouch}
         onTouchStart={handlePowerClickOrTouch}
         onTouchMove={handlePowerClickOrTouch}
