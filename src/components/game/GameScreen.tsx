@@ -45,6 +45,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
         physicsHandles,
         shotTracerHandlers,
         settings,
+        currentPlayerIndex,
     } = useGameLogic({
         settings: gameSettings,
         mode: 'multiplayer',
@@ -135,6 +136,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                             shotTracerHandlers={shotTracerHandlers}
                             settings={settings}
                             aimStates={aimStates}
+                            currentPlayerIndex={currentPlayerIndex}
                         />
                     )}
                     {(!levelData || !physicsHandles) && (

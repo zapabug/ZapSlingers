@@ -36,8 +36,58 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
         SHIP_ZONE_WIDTH_FACTOR, PLANET_SPAWN_AREA_FACTOR,
         NUM_SLINGGERS,
         SLINGGER_MAX_RADIUS,
-        SLINGGER_BORDER_PADDING, GAME_VIEW_WIDTH_FACTOR, GAME_VIEW_HEIGHT_FACTOR
+        SLINGGER_PLACEMENT_OFFSET,
+        GAME_VIEW_WIDTH_FACTOR, GAME_VIEW_HEIGHT_FACTOR
     } = settings;
+
+    // --- isOverlapping Helper Function (defined inside generateInitialPositions to have access to settings) ---
+    const isOverlapping = (
+        candidatePosition: { x: number; y: number },
+        candidateRadius: number,
+        currentShips: Array<{ x: number; y: number }>,
+        currentPlanets: Matter.Body[],
+    ): boolean => {
+        // Check collision with ships
+        for (const ship of currentShips) {
+            if (calculateDistance(candidatePosition, ship) < candidateRadius + SHIP_RADIUS + MIN_PLANET_SHIP_DISTANCE) {
+                return true;
+            }
+        }
+        // Check collision with other planets
+        for (const existingPlanet of currentPlanets) {
+            const existingRadius = existingPlanet.plugin?.Zapslingers?.radius || PLANET_MIN_RADIUS;
+            if (calculateDistance(candidatePosition, existingPlanet.position) < candidateRadius + existingRadius + MIN_PLANET_PLANET_DISTANCE) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // --- Helper: Check Y-axis conflict for Slinger ---
+    const isSlingerYAxisConflict = (
+        slingerY: number,
+        s1Pos: { y: number },
+        s2Pos: { y: number },
+        yTolerance: number
+    ): boolean => {
+        if (Math.abs(slingerY - s1Pos.y) < yTolerance || Math.abs(slingerY - s2Pos.y) < yTolerance) {
+            return true;
+        }
+        return false;
+    };
+
+    // --- Helper: Check distance conflict for Slinger ---
+    const isSlingerTooCloseToShips = (
+        slingerPos: { x: number; y: number },
+        s1Pos: { x: number; y: number },
+        s2Pos: { x: number; y: number },
+        minDist: number
+    ): boolean => {
+        if (calculateDistance(slingerPos, s1Pos) < minDist || calculateDistance(slingerPos, s2Pos) < minDist) {
+            return true;
+        }
+        return false;
+    };
 
     // --- Calculate Initial View Bounds and Center ---
     const initialViewWidth = VIRTUAL_WIDTH * GAME_VIEW_WIDTH_FACTOR;
@@ -107,7 +157,7 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
     const planetSpawnAreaHeight = initialViewHeight * PLANET_SPAWN_AREA_FACTOR;
     const planetSpawnMinX = initialViewMinX + (initialViewWidth - planetSpawnAreaWidth) / 2;
     const planetSpawnMaxX = planetSpawnMinX + planetSpawnAreaWidth;
-    const planetSpawnMinY = initialViewMinY + (initialViewHeight - planetSpawnAreaHeight) / 1.5;
+    const planetSpawnMinY = initialViewMinY + (initialViewHeight - planetSpawnAreaHeight) / 2;
     const planetSpawnMaxY = planetSpawnMinY + planetSpawnAreaHeight;
 
     // --- Generate Planets (Normal + Orange) ---
@@ -116,7 +166,9 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
     const maxAttemptsPlanets = 750;
     let normalPlanetsPlaced = 0;
     let orangePlanetsPlaced = 0;
-    const totalPlanetsToPlace = NUM_PLANETS + NUM_SLINGGERS; // Changed from NUM_SLINGGER_PLANETS
+    const totalPlanetsToPlace = NUM_PLANETS + NUM_SLINGGERS;
+
+    let firstSlingerInitialCorner: number = -1; // To store the corner of the first Slinger
 
     while (planets.length < totalPlanetsToPlace && attemptsPlanets < maxAttemptsPlanets) {
         attemptsPlanets++;
@@ -136,14 +188,8 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
         let placedSuccessfully = false;
         let isOrange = false; // Will be set true if orange placement succeeds
         
-        // Try placing Orange first if decided
+        // Try placing Orange (SLINGER) first if decided
         if (attemptIsOrange) {
-            let orangeAttempts = 0;
-            let foundOrangeSpot = false;
-            // Use SLINGGER_BORDER_PADDING for orange planets
-            // const planetEdgePadding = radius + SLINGGER_BORDER_PADDING; // This variable is no longer used directly
-            
-            // Calculate visible game area bounds (the inner box)
             const gameViewWidth = VIRTUAL_WIDTH * GAME_VIEW_WIDTH_FACTOR;
             const gameViewHeight = VIRTUAL_HEIGHT * GAME_VIEW_HEIGHT_FACTOR;
             const gameViewMinX = (VIRTUAL_WIDTH - gameViewWidth) / 2;
@@ -151,193 +197,174 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
             const gameViewMinY = (VIRTUAL_HEIGHT - gameViewHeight) / 2;
             const gameViewMaxY = gameViewMinY + gameViewHeight;
 
-            // Extra padding to ensure planets are well outside the view
-            const extraPadding = Math.max(gameViewWidth, gameViewHeight) * 0.2; // 20% of the larger dimension
+            const slingerRadius = radius; // Radius for the current Slinger candidate
+            const placementOffset = slingerRadius + (SLINGGER_PLACEMENT_OFFSET || 15);
+            
+            let cornerToPlaceSlingerAt: number = -1;
+            let fallbackToRandomDiagonal = false;
 
-            // Track diagonal corners for SLINGGER placement
-            const usedCorners = new Set<number>();
-            planets.forEach(planet => {
-                if (planet.label === 'slingger-planet') {
-                    const pos = planet.position;
-                    // Check which corner this planet is in
-                    if (pos.x < gameViewMinX && pos.y < gameViewMinY) usedCorners.add(0); // Top-left
-                    if (pos.x > gameViewMaxX && pos.y < gameViewMinY) usedCorners.add(1); // Top-right
-                    if (pos.x < gameViewMinX && pos.y > gameViewMaxY) usedCorners.add(2); // Bottom-left
-                    if (pos.x > gameViewMaxX && pos.y > gameViewMaxY) usedCorners.add(3); // Bottom-right
+            if (NUM_SLINGGERS === 2) {
+                const ship1Pos = ships[0];
+                const ship2Pos = ships[1];
+                const yTolerance = SHIP_RADIUS * 1.5; // Example tolerance
+                const minDistFromShips = 600;
+
+                // Determine preferred diagonal pair based on ship Y positions
+                // Pair A: TL (0) & BR (3). Pair B: TR (1) & BL (2).
+                const preferredCorners = (ship1Pos.y < ship2Pos.y) ? [1, 2] : [0, 3]; // TR & BL or TL & BR
+
+                const checkPairValidity = (pair: [number, number]): boolean => {
+                    const pos1 = {
+                        x: pair[0] === 0 || pair[0] === 2 ? gameViewMinX - placementOffset : gameViewMaxX + placementOffset,
+                        y: pair[0] === 0 || pair[0] === 1 ? gameViewMinY - placementOffset : gameViewMaxY + placementOffset
+                    };
+                    const pos2 = {
+                        x: pair[1] === 0 || pair[1] === 2 ? gameViewMinX - placementOffset : gameViewMaxX + placementOffset,
+                        y: pair[1] === 0 || pair[1] === 1 ? gameViewMinY - placementOffset : gameViewMaxY + placementOffset
+                    };
+
+                    if (isSlingerYAxisConflict(pos1.y, ship1Pos, ship2Pos, yTolerance) ||
+                        isSlingerYAxisConflict(pos2.y, ship1Pos, ship2Pos, yTolerance)) {
+                        console.log(`[SlingerDebug] Pair ${pair.join('&')} failed Y-axis check.`);
+                        return false;
+                    }
+                    if (NUM_PLANETS > 2) {
+                        if (isSlingerTooCloseToShips(pos1, ship1Pos, ship2Pos, minDistFromShips) ||
+                            isSlingerTooCloseToShips(pos2, ship1Pos, ship2Pos, minDistFromShips)) {
+                            console.log(`[SlingerDebug] Pair ${pair.join('&')} failed distance check (NUM_PLANETS > 2).`);
+                            return false;
+                        }
+                    }
+                    return true; // Pair is valid
+                };
+
+                if (checkPairValidity(preferredCorners as [number, number])) {
+                    if (orangePlanetsPlaced === 0) cornerToPlaceSlingerAt = preferredCorners[0];
+                    else cornerToPlaceSlingerAt = preferredCorners[1];
+                } else {
+                    // Preferred pair failed, try the other diagonal pair
+                    const otherCorners = (preferredCorners[0] === 0) ? [1, 2] : [0, 3];
+                    if (checkPairValidity(otherCorners as [number, number])) {
+                        console.log('[SlingerDebug] Preferred pair failed, using other valid pair: ' + otherCorners.join('&'));
+                        if (orangePlanetsPlaced === 0) cornerToPlaceSlingerAt = otherCorners[0];
+                        else cornerToPlaceSlingerAt = otherCorners[1];
+                    } else {
+                        console.warn("[SlingerDebug] Both diagonal pairs failed constraints. Reverting to simple random diagonal placement.");
+                        fallbackToRandomDiagonal = true;
+                    }
                 }
-            });
+                
+                // If a valid pair was chosen (not falling back), and it's the first slinger,
+                // store its corner so the second slinger can be its diagonal partner from that *same chosen pair*.
+                if (!fallbackToRandomDiagonal && orangePlanetsPlaced === 0) {
+                    firstSlingerInitialCorner = cornerToPlaceSlingerAt; 
+                } else if (!fallbackToRandomDiagonal && orangePlanetsPlaced === 1) {
+                    // If a valid pair was chosen and this is the second slinger,
+                    // cornerToPlaceSlingerAt is already correctly set to be the partner of firstSlingerInitialCorner
+                    // from within the checkPairValidity logic section.
+                    // No explicit action needed here to change cornerToPlaceSlingerAt further for this case.
+                }
 
-            // Choose corners for diagonal placement
-            let chosenCorner: number;
-            if (orangePlanetsPlaced === 0) {
-                // First SLINGGER: randomly choose any corner
-                chosenCorner = Math.floor(Math.random() * 4);
-            } else {
-                // Second SLINGGER: pick the diagonal opposite corner
-                const usedCorner = Array.from(usedCorners)[0];
-                // Map corners to their diagonal opposites: 0->3, 1->2, 2->1, 3->0
-                chosenCorner = 3 - usedCorner; // Corrected logic for true diagonal placement
+            }
+            
+            // Fallback or other NUM_SLINGGERS cases
+            if (fallbackToRandomDiagonal || NUM_SLINGGERS !== 2) {
+                 if (NUM_SLINGGERS === 2 && orangePlanetsPlaced === 0) { // First of two for fallback
+                    cornerToPlaceSlingerAt = Math.floor(Math.random() * 4);
+                    firstSlingerInitialCorner = cornerToPlaceSlingerAt;
+                } else if (NUM_SLINGGERS === 2 && orangePlanetsPlaced === 1) { // Second of two for fallback
+                    cornerToPlaceSlingerAt = 3 - firstSlingerInitialCorner;
+                } else if (NUM_SLINGGERS === 4) {
+                    cornerToPlaceSlingerAt = orangePlanetsPlaced;
+                } else if (NUM_SLINGGERS === 1) {
+                    cornerToPlaceSlingerAt = Math.floor(Math.random() * 4);
+                } else {
+                    cornerToPlaceSlingerAt = orangePlanetsPlaced % 4;
+                    if (NUM_SLINGGERS === 3) {
+                        console.warn("[SlingerDebug] NUM_SLINGGERS is 3. Placing at corners 0, 1, 2 sequentially.");
+                    }
+                }
             }
 
-            do {
-                let candidateX = 0;
-                let candidateY = 0;
-                let validSpawnZone = true; // Flag to check if the chosen corner allows valid spawn coordinates
-                let failureReason = ""; // For logging
+            // Determine target x, y based on the chosen cornerToPlaceSlingerAt
+            // This switch statement MUST use the final cornerToPlaceSlingerAt
+            switch (cornerToPlaceSlingerAt) {
+                case 0: // Top-Left of gameView
+                    x = gameViewMinX - placementOffset;
+                    y = gameViewMinY - placementOffset;
+                    break;
+                case 1: // Top-Right of gameView
+                    x = gameViewMaxX + placementOffset;
+                    y = gameViewMinY - placementOffset;
+                    break;
+                case 2: // Bottom-Left of gameView
+                    x = gameViewMinX - placementOffset;
+                    y = gameViewMaxY + placementOffset;
+                    break;
+                case 3: // Bottom-Right of gameView
+                    x = gameViewMaxX + placementOffset;
+                    y = gameViewMaxY + placementOffset;
+                    break;
+                default: // Should ideally not happen with the logic above
+                    console.error("[SlingerPlacement] Invalid corner index determined: ", cornerToPlaceSlingerAt);
+                    x = VIRTUAL_WIDTH / 2; y = VIRTUAL_HEIGHT / 2; // Fallback to center
+            }
 
-                // Revised calculation for spawn ranges to ensure planet body is outside gameView + extraPadding
-                let min_cx: number, max_cx: number, min_cy: number, max_cy: number;
-
-                switch(chosenCorner) {
-                    case 0: // Top-left corner (of virtual space, outside gameView)
-                        min_cx = radius + SLINGGER_BORDER_PADDING; // Min x for center (padding from left virtual edge)
-                        max_cx = gameViewMinX - extraPadding - radius; // Max x for center (to be left of gameViewMinX - extraPadding)
-                        min_cy = radius + SLINGGER_BORDER_PADDING; // Min y for center (padding from top virtual edge)
-                        max_cy = gameViewMinY - extraPadding - radius; // Max y for center (to be above gameViewMinY - extraPadding)
-                        break;
-                    case 1: // Top-right corner
-                        min_cx = gameViewMaxX + extraPadding + radius; // Min x for center (to be right of gameViewMaxX + extraPadding)
-                        max_cx = VIRTUAL_WIDTH - (radius + SLINGGER_BORDER_PADDING); // Max x for center (padding from right virtual edge)
-                        min_cy = radius + SLINGGER_BORDER_PADDING;
-                        max_cy = gameViewMinY - extraPadding - radius;
-                        break;
-                    case 2: // Bottom-left corner
-                        min_cx = radius + SLINGGER_BORDER_PADDING;
-                        max_cx = gameViewMinX - extraPadding - radius;
-                        min_cy = gameViewMaxY + extraPadding + radius; // Min y for center (to be below gameViewMaxY + extraPadding)
-                        max_cy = VIRTUAL_HEIGHT - (radius + SLINGGER_BORDER_PADDING); // Max y for center (padding from bottom virtual edge)
-                        break;
-                    case 3: // Bottom-right corner
-                        min_cx = gameViewMaxX + extraPadding + radius;
-                        max_cx = VIRTUAL_WIDTH - (radius + SLINGGER_BORDER_PADDING);
-                        min_cy = gameViewMaxY + extraPadding + radius;
-                        max_cy = VIRTUAL_HEIGHT - (radius + SLINGGER_BORDER_PADDING);
-                        break;
-                    default: // Should not happen
-                        validSpawnZone = false;
-                        min_cx = 0; max_cx = 0; min_cy = 0; max_cy = 0; // Initialize to prevent TS errors
-                        failureReason = "invalid_chosen_corner";
-                        break;
-                }
-
-                if (!validSpawnZone || max_cx < min_cx || max_cy < min_cy) {
-                    orangeAttempts++; // Increment attempts if the chosen corner provides no valid space
-                    if (!failureReason) failureReason = "invalid_spawn_zone_dimensions";
-                    console.log(`[SlingerDebug] Attempt ${orangeAttempts}: Corner ${chosenCorner}, Radius ${radius.toFixed(0)}, Reason: ${failureReason}. MinCX ${min_cx?.toFixed(0)}, MaxCX ${max_cx?.toFixed(0)}, MinCY ${min_cy?.toFixed(0)}, MaxCY ${max_cy?.toFixed(0)}`);
-                    continue; // Retry with a new attempt (might pick a different corner if first SLINGGER)
-                }
-
-                candidateX = Math.random() * (max_cx - min_cx) + min_cx;
-                candidateY = Math.random() * (max_cy - min_cy) + min_cy;
-                
-                // Check collision for this specific spot
-                const candidatePos = { x: candidateX, y: candidateY };
-                let collision = false;
-                failureReason = ""; // Reset failure reason for this attempt
-
-                // New: Check Y-axis proximity to ships
-                const Y_AXIS_TOLERANCE = SHIP_RADIUS; // Define tolerance
-                if (Math.abs(candidateY - ships[0].y) < Y_AXIS_TOLERANCE || 
-                    Math.abs(candidateY - ships[1].y) < Y_AXIS_TOLERANCE) {
-                    collision = true;
-                    failureReason = "y_axis_ship_conflict";
-                }
-
-                // Ensure not too close to ships (distance check)
-                if (!collision) {
-                    for (const ship of ships) { 
-                        if (calculateDistance(candidatePos, ship) < radius + SHIP_RADIUS + MIN_PLANET_SHIP_DISTANCE) { 
-                            collision = true; 
-                            failureReason = "ship_distance_conflict";
-                            break; 
-                        } 
-                    }
-                }
-                // Check collision with other planets
-                if (!collision) {
-                    for (const existingPlanet of planets) { 
-                        const existingRadius = existingPlanet.plugin?.Zapslingers?.radius || PLANET_MIN_RADIUS; 
-                        if (calculateDistance(candidatePos, existingPlanet.position) < radius + existingRadius + MIN_PLANET_PLANET_DISTANCE) { 
-                            collision = true; 
-                            failureReason = "planet_distance_conflict";
-                            break; 
-                        } 
-                    }
-                }
-                
-                if (collision) { 
-                    orangeAttempts++; 
-                    console.log(`[SlingerDebug] Attempt ${orangeAttempts}: Corner ${chosenCorner}, Pos (${candidateX.toFixed(0)},${candidateY.toFixed(0)}), Radius ${radius.toFixed(0)}, Reason: ${failureReason}`);
-                    continue; 
-                }
-                
-                // Spot is valid
-                x = candidateX;
-                y = candidateY;
-                isOrange = true;
-                placedSuccessfully = true;
-                foundOrangeSpot = true;
-                break;
-                
-            } while (orangeAttempts < 50);
-            
-            if (!foundOrangeSpot && !isNormalCandidate) continue;
-        }
-        
-        // If didn't place orange (or wasn't candidate, or failed and normal is available)
-        if (!placedSuccessfully && isNormalCandidate) {
-            let normalAttempts = 0;
-            do { // Attempt to place a normal planet
-                const candidateX = Math.random() * (planetSpawnMaxX - planetSpawnMinX) + planetSpawnMinX;
-                const candidateY = Math.random() * (planetSpawnMaxY - planetSpawnMinY) + planetSpawnMinY;
-                const candidatePos = { x: candidateX, y: candidateY };
-                
-                // Check collision for this specific spot
-                let collision = false;
-                for (const ship of ships) { if (calculateDistance(candidatePos, ship) < radius + SHIP_RADIUS + MIN_PLANET_SHIP_DISTANCE) { collision = true; break; } }
-                if (collision) { normalAttempts++; continue; }
-                for (const existingPlanet of planets) { const existingRadius = existingPlanet.plugin?.Zapslingers?.radius || PLANET_MIN_RADIUS; if (calculateDistance(candidatePos, existingPlanet.position) < radius + existingRadius + MIN_PLANET_PLANET_DISTANCE) { collision = true; break; } }
-                if (collision) { normalAttempts++; continue; }
-
-                // Spot is valid
-                x = candidateX;
-                y = candidateY;
-                isOrange = false; // Ensure it's marked as normal
-                placedSuccessfully = true;
-                break;
-            } while (normalAttempts < 50); // Limit placement attempts for normal
-        }
-
-        // If no spot found in either attempt, continue
-        if (!placedSuccessfully) continue;
-
-        // Create planet body based on type (isOrange flag is now reliable)
-        let planetBody: Matter.Body;
-        if (isOrange) {
-            planetBody = Bodies.circle(x, y, radius, {
+            // SLINGERs "can overlap", so we skip collision checks for them.
+            // Directly create and add the SLINGER planet.
+            const newPlanet = Bodies.circle(x, y, radius, {
                 isStatic: true,
                 label: 'slingger-planet',
-                friction: 0.5,
-                restitution: 0.5,
-                plugin: { Zapslingers: { radius: radius } }
+                friction: 0.05, // Example friction
+                restitution: 0.5, // Example restitution
+                plugin: {
+                    Zapslingers: { radius: radius }
+                }
             });
+            planets.push(newPlanet);
             orangePlanetsPlaced++;
-            console.log(`Placed Orange Planet ${orangePlanetsPlaced}/${NUM_SLINGGERS} at (${x.toFixed(0)}, ${y.toFixed(0)})`);
-        } else {
-            const grayValue = Math.floor(Math.random() * (160 - 80 + 1)) + 80;
-            const grayHex = grayValue.toString(16).padStart(2, '0');
-            const grayColor = `#${grayHex}${grayHex}${grayHex}`;
-            planetBody = Bodies.circle(x, y, radius, {
-                isStatic: true,
-                label: 'planet',
-                friction: 0.5,
-                restitution: 0.5,
-                render: { fillStyle: grayColor },
-                plugin: { Zapslingers: { radius: radius } } // Store radius for normal planets too
-            });
-            normalPlanetsPlaced++;
+            placedSuccessfully = true;
+            isOrange = true;
+            console.log(`[SlingerDebug] Placed SLINGER ${orangePlanetsPlaced} at corner ${cornerToPlaceSlingerAt}, Pos: (${x.toFixed(0)}, ${y.toFixed(0)}), Radius: ${radius.toFixed(0)}`);
         }
-        planets.push(planetBody);
+        
+        // If not an orange (SLINGER) or orange placement failed (should not happen with new logic)
+        if (!isOrange) {
+            // --- Placement for NORMAL planets ---
+            let normalAttempts = 0;
+            const maxNormalAttempts = 50; // Max attempts to find a spot for a normal planet
+            let foundNormalSpot = false;
+
+            do {
+                normalAttempts++;
+                x = Math.random() * (planetSpawnMaxX - planetSpawnMinX) + planetSpawnMinX;
+                y = Math.random() * (planetSpawnMaxY - planetSpawnMinY) + planetSpawnMinY;
+
+                // Use the isOverlapping function correctly
+                if (!isOverlapping({ x, y }, radius, ships, planets)) {
+                    const newPlanet = Bodies.circle(x, y, radius, {
+                        isStatic: true,
+                        label: 'planet',
+                        friction: 0.05, // Example friction
+                        restitution: 0.5, // Example restitution
+                        plugin: {
+                            Zapslingers: { radius: radius }
+                        }
+                    });
+                    planets.push(newPlanet);
+                    normalPlanetsPlaced++;
+                    placedSuccessfully = true;
+                    foundNormalSpot = true;
+                    break; // Found a spot
+                }
+            } while (normalAttempts < maxNormalAttempts);
+            
+            if (!foundNormalSpot) {
+                console.warn(`[PlanetPlacement] Could not place normal planet after ${maxNormalAttempts} attempts.`);
+            }
+        }
+
+        if (!placedSuccessfully) continue;
     }
 
     if (planets.length < totalPlanetsToPlace) {

@@ -51,7 +51,8 @@ export interface GameSettingsProfile {
     SLINGGER_MIN_SPAWN_DIST_FACTOR: number; // Minimum distance from edge for SLINGGER spawn (as a fraction of world size)
     SLINGGER_ATTRACTION_FACTOR: number;   // Multiplier for SLINGGER gravity outside the core
     SLINGGER_REPULSION_FACTOR: number;    // Multiplier for SLINGGER repulsion inside the core (NOTE: May be redundant if REPULSION_CONSTANT is the primary control)
-    SLINGGER_BORDER_PADDING: number;      // Minimum distance from world border for SLINGGER placement
+    SLINGGER_BORDER_PADDING: number;      // Minimum distance from world border for SLINGGER placement (used for old corner logic, might be repurposed or removed)
+    SLINGGER_PLACEMENT_OFFSET?: number;   // Offset from gameView corners for SLINGER placement (NEW)
     // Available Abilities
     AVAILABLE_ABILITIES: AbilityType[];      // List of available abilities for players
     // Projectile Physics
@@ -101,19 +102,20 @@ const standardLevelGeneration = {
     GAME_VIEW_WIDTH_FACTOR: 1,
     GAME_VIEW_HEIGHT_FACTOR: 1,
     SHIP_ZONE_WIDTH_FACTOR: 0.1,
-    PLANET_SPAWN_AREA_FACTOR: 0.9,
+    PLANET_SPAWN_AREA_FACTOR: 0.8,
     // Minimum Distance Constraints
     MIN_SHIP_SEPARATION_FACTOR: 0.98,
     MIN_PLANET_SHIP_DISTANCE: 200,
     MIN_PLANET_PLANET_DISTANCE: 150,
     // SLINGGER Settings (Consolidated)
-    NUM_SLINGGERS: 0,                      // How many SLINGGERs to spawn
+    NUM_SLINGGERS: 2,                      // How many SLINGGERs to spawn
     SLINGGER_MAX_RADIUS: 200,              // Max size for SLINGGERs
-    SLINGGER_REPULSION_CONSTANT: 1.6,      // Constant for SLINGGER repulsion force
+    SLINGGER_REPULSION_CONSTANT: 2,      // Constant for SLINGGER repulsion force
     SLINGGER_MIN_SPAWN_DIST_FACTOR: 0.2,   // Min distance factor from edge
     SLINGGER_ATTRACTION_FACTOR: 1,       // Default: Same attraction as normal planets
     SLINGGER_REPULSION_FACTOR: 9,          // Default: Factor for repulsion (NOTE: Review if still needed)
     SLINGGER_BORDER_PADDING: 75,           // Default padding from virtual border
+    SLINGGER_PLACEMENT_OFFSET: 15,         // NEW: Offset for corner placement
 };
 
 
@@ -162,7 +164,7 @@ export const sandboxSettings: GameSettingsProfile = {
     // Example: Overriding SLINGGER_REPULSION_CONSTANT or SLINGGER_BORDER_PADDING
     NUM_SLINGGERS: 2, 
     // SLINGGER_CORE_RADIUS_FACTOR: 0.5,
-    // SLINGGER_REPULSION_CONSTANT: 2.0, 
+    SLINGGER_REPULSION_CONSTANT: 2.0, 
     // SLINGGER_BORDER_PADDING: 100,
     // Sandbox-specific rules (unlimited/high values for testing)
     MAX_ROUNDS: 999,

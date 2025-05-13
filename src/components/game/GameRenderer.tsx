@@ -17,6 +17,7 @@ interface GameRendererProps {
   shotTracerHandlers: UseGameLogicReturn['shotTracerHandlers'];
   settings: GameSettingsProfile;
   aimStates: [{ angle: number; power: number }, { angle: number; power: number }];
+  currentPlayerIndex: 0 | 1 | null;
 }
 
 // Drawing Helpers
@@ -281,7 +282,13 @@ const drawHistoricalTrace = (ctx: CanvasRenderingContext2D, trace: Matter.Vector
 
 
 // --- GameRenderer Component (Standard Function) ---
-const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerHandlers, settings, aimStates }) => {
+const GameRenderer: React.FC<GameRendererProps> = ({ 
+    physicsHandles, 
+    shotTracerHandlers, 
+    settings, 
+    aimStates,
+    currentPlayerIndex
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [blueShipImg, setBlueShipImg] = useState<HTMLImageElement | null>(null);
   const [redShipImg, setRedShipImg] = useState<HTMLImageElement | null>(null);
@@ -290,13 +297,20 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
 
   const { lastShotTraces } = shotTracerHandlers;
 
-  const allBodies = physicsHandles ? physicsHandles.getAllBodies() : [];
+  // Prepare ship bodies for the viewport hook
+  const player1Ship = physicsHandles?.shipBodies.current?.[0];
+  const player2Ship = physicsHandles?.shipBodies.current?.[1];
+  const allBodiesForViewport = physicsHandles ? physicsHandles.getAllBodies() : []; // Renamed for clarity, passed as 'bodies'
+
   const viewport = useDynamicViewport({
     engine: physicsHandles?.engine || null,
-    bodies: allBodies, // Pass all bodies for dynamic zooming
+    bodies: allBodiesForViewport, // Pass all bodies; hook will filter projectiles
+    player1Ship: player1Ship ?? null,
+    player2Ship: player2Ship ?? null,
+    activePlayerIndex: currentPlayerIndex,
     virtualWidth: settings.VIRTUAL_WIDTH,
     virtualHeight: settings.VIRTUAL_HEIGHT,
-    designAspectRatio: settings.VIRTUAL_WIDTH / settings.VIRTUAL_HEIGHT, // Or a dedicated setting if aspect ratio differs
+    designAspectRatio: settings.VIRTUAL_WIDTH / settings.VIRTUAL_HEIGHT, // Reverted to calculation
     canvasSize,
     gameViewWidthFactor: settings.GAME_VIEW_WIDTH_FACTOR,
     gameViewHeightFactor: settings.GAME_VIEW_HEIGHT_FACTOR,
