@@ -1,2 +1,19 @@
-   pnpm run build
-   pnpm run deploy
+# Easy copy-paste terminal command:
+# pnpm run build && (if [ -f dist/index.html ]; then cp dist/index.html dist/404.html && echo \"Copied dist/index.html to dist/404.html for GitHub Pages SPA.\"; else echo \"Error: dist/index.html not found after build. Skipping 404.html copy.\"; fi) && pnpm run deploy
+
+# Step 1: Build the project (generates the dist folder)
+pnpm run build
+
+# Step 2: Copy index.html to 404.html for GitHub Pages SPA routing
+# This command assumes a Unix-like environment (Linux, macOS, Git Bash on Windows)
+if [ -f dist/index.html ]; then
+  cp dist/index.html dist/404.html
+  echo "Copied dist/index.html to dist/404.html for GitHub Pages SPA."
+else
+  echo "Error: dist/index.html not found after build. Skipping 404.html copy."
+  # Consider adding 'exit 1' here if the copy is critical for deployment success
+fi
+
+# Step 3: Deploy to GitHub Pages
+pnpm run deploy
+

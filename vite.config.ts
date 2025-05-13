@@ -2,7 +2,12 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import basicSsl from '@vitejs/plugin-basic-ssl'
-import path from 'path'
+import pathDefault, { dirname } from 'path'
+import { fileURLToPath } from 'url'
+
+// Define __dirname for ES modules
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = dirname(__filename)
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -18,11 +23,11 @@ export default defineConfig({
       includeAssets: [
         'favicon.ico',
         'apple-touch-icon.png',
-        'icons/spaceship_small_blue.png',
-        'icons/spaceship_small_red.png',
-        'icons/backdrop.png',
-        'icons/icon-192.png',
-        'icons/icon-512.png'
+        'assets/spaceship_small_blue.png',
+        'assets/spaceship_small_red.png',
+        'assets/backdrop.png',
+        'assets/icon-192.png',
+        'assets/icon-512.png'
       ],
       manifest: {
         name: 'ZapSlinggers',
@@ -32,17 +37,17 @@ export default defineConfig({
         background_color: '#111827', // Approx bg-gray-900
         display: 'fullscreen', // Request fullscreen display
         orientation: 'landscape', // Request landscape orientation
-        scope: '/',
-        start_url: '/',
+        scope: '/ZapSlingers/', // Explicitly set scope based on base path
+        start_url: '/ZapSlingers/', // Explicitly set start_url based on base path
         icons: [
           {
-            src: '/icons/icon-192.png', // Updated to match actual filename
+            src: '/assets/icon-192.png', // Path relative to public, Vite handles base
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any maskable'
           },
           {
-            src: '/icons/icon-512.png', // Updated to match actual filename
+            src: '/assets/icon-512.png', // Path relative to public, Vite handles base
             sizes: '512x512',
             type: 'image/png'
           }
@@ -53,8 +58,8 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src')
+      '@': pathDefault.resolve(__dirname, './src')
     }
   },
-  // base: '/ZapSlinggers/' // Removed for local development
+  base: '/ZapSlingers/' // Ensure this is uncommented for GitHub Pages deployment
 })

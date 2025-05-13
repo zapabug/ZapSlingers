@@ -162,18 +162,54 @@ VibeStorm Response: Confirmed final UX decisions: no intro, no tooltips, but add
 Decisions: Finalized UX: No intro, no tooltips, add end-of-round score display. Generated LLD 1.
 Steps Explained: Summarized the final UX choices. Confirmed LLD generation based on all accumulated decisions throughout the planning process. Logged LLD to `Build.md`. 
 
-## Sprint X - Current Focus (Post Slinger Placement Debugging)
+## Interaction 18: YYYY-MM-DD HH:MM (Assumed Current Date) - Debugging & PWA Refinement Sprint
+User Input: (Implicit through conversation flow) Series of issues reported including UI component consolidation, aiming indicator style, incorrect damage logic, TypeScript errors, PWA runtime/deployment errors (MIME type, 404s for assets and deep links), build warnings, and linter errors.
+VibeStorm Questions: (Implicit diagnostic questions during troubleshooting)
+1.  Is `UserProfileDisplay.tsx` sufficient for player info after `HpDisplay.tsx` removal? (Yes, HP numbers not shown)
+2.  What is the desired appearance for the power indicator? (Gray background, margin)
+3.  How should projectile hits affect HP and round completion? (New rules: 100% standard, 50% ability)
+4.  Are TypeScript configurations for Node.js built-ins correct in `vite.config.ts`? (Ongoing check, `@types/node` advised)
+5.  Is the PWA `base` path correct for GitHub Pages? (No, changed to `/ZapSlingers/`)
+6.  How are assets being loaded? (Changed to direct ESM imports)
+7.  How to handle GitHub Pages deep link 404s? (404.html trick)
+VibeStorm Response: Guided user through diagnosing and fixing the reported issues. Provided code changes and configuration updates for UI, game logic, Vite/PWA settings, asset handling, and deployment scripts.
+Decisions:
+*   UI: Removed `HpDisplay.tsx`. Styled aiming power indicator.
+*   Game Logic: Implemented new HP deduction rules in `useGameLogic.ts`.
+*   Build/PWA:
+    *   Set `base: '/ZapSlingers/'` in `vite.config.ts`.
+    *   Updated PWA manifest (`scope`, `start_url`, icon paths).
+    *   Switched to direct asset imports.
+    *   Added `404.html` copy step to `documentation/run` for GitHub Pages.
+*   Error Handling: Addressed some ESLint warnings and `tsconfig.app.json` errors.
+Steps Explained:
+*   Consolidated UI components by removing `HpDisplay.tsx`.
+*   Modified `AimingInterface.tsx` styles.
+*   Refactored `handlePlayerHit` in `useGameLogic.ts` for new damage rules.
+*   Corrected `vite.config.ts` for `base` path and PWA manifest settings.
+*   Updated `useGameAssets.ts`, `GameRenderer.tsx`, and `index.html` for proper asset path handling and PWA icons/title.
+*   Updated `documentation/run` script with the `404.html` trick.
+*   Identified remaining issues (e.g., `GameRenderer.tsx` linter errors, `tseep` warning, `vite.config.ts` Node built-ins).
+
+## Sprint X - Current Focus (Post Debugging & PWA Refinement)
 
 ### Game Logic & Mechanics
-- **Diagnose Slinger Placement Failure (In Progress -> Resolved Diagnosis):**
-  - **Finding:** Slingers are not appearing due to `invalid_spawn_zone_dimensions` being calculated in `useGameInitialization.ts`.
-  - **Root Cause:** The console logs (MinCX/MaxCX, MinCY/MaxCY) indicate that `gameViewDimensions` (width/height) in `gameSettings.ts` are likely larger than or too close to `virtualDimensions`. This results in negative or zero-sized spawn areas when trying to place slingers outside the game view but within the virtual world.
-  - **Secondary Constraint:** Even with correct `virtualDimensions` vs `gameViewDimensions`, the combination of `VIEWPORT_PADDING` (as `extraPadding`), `slingerBorderPadding`, and `slingerRadius` can make the Y-dimension of spawn zones too small, especially for larger slingers (constraint found: `radius < 162.5` for typical settings like virtual 3600x1800, game view 1200x600, padding 200+75).
-  - **Action:** Advise user to check and adjust `gameSettings.ts` to ensure `virtualDimensions` are substantially larger than `gameViewDimensions`. Also, review padding values (`VIEWPORT_PADDING`, `slingerBorderPadding`) and `slingerPlanetRadiusRange` if issues persist for larger slingers after the primary fix.
-- **Verify Slinger Rendering:** Once placement is fixed, ensure they render correctly.
-- **Refine Planet Placement:** Ensure all planets (regular and slingers) are placed without issues and according to design.
+- **Verify Slinger Placement & Rendering:** Ensure slingers and all planets are placed correctly and render without issues, following recent virtual/game dimension discussions.
+- **Test Damage Logic:** Thoroughly test new HP deduction and round completion logic in `useGameLogic.ts`.
 
 ### UI & UX
+- **PlayerHUD Accuracy:** Confirm `PlayerHUD.tsx` accurately reflects game state (damage, scores) after logic changes.
+- **Finalize `GameRenderer.tsx`:** Address any remaining linter errors and ensure stable rendering.
+
+### Build, PWA & Deployment
+- **PWA Functionality:** Verify all PWA features (install, offline use, notifications if any, deep linking) on GitHub Pages.
+- **TypeScript Config (`vite.config.ts`):** Resolve any persistent issues with Node.js built-ins (e.g., `__dirname`, `path`) if they affect the build or development.
+- **Build Warnings:** Monitor/Investigate `tseep` `eval` warning; check for NDK updates.
+- **Asset Integrity:** Ensure all assets are loading correctly in the deployed PWA.
+
+### General Stability
+- **Address any new bugs** that emerged from recent changes.
+- **Cross-browser/device testing** (once core stability is higher).
 - **PWA Icon Error:**
   - **Finding:** Console error `Error while trying to use the following icon from the Manifest: https://localhost:5173/images/icon-192.png (Download error or resource isn't a valid image)`.
   - **Root Cause:** Mismatch between the icon path in the PWA manifest and the actual location/validity of the icon file. `Build.md` suggests icons are in `public/icons/`.

@@ -36,8 +36,58 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
         SHIP_ZONE_WIDTH_FACTOR, PLANET_SPAWN_AREA_FACTOR,
         NUM_SLINGGERS,
         SLINGGER_MAX_RADIUS,
-        SLINGGER_BORDER_PADDING, GAME_VIEW_WIDTH_FACTOR, GAME_VIEW_HEIGHT_FACTOR
+        SLINGGER_PLACEMENT_OFFSET,
+        GAME_VIEW_WIDTH_FACTOR, GAME_VIEW_HEIGHT_FACTOR
     } = settings;
+
+    // --- isOverlapping Helper Function (defined inside generateInitialPositions to have access to settings) ---
+    const isOverlapping = (
+        candidatePosition: { x: number; y: number },
+        candidateRadius: number,
+        currentShips: Array<{ x: number; y: number }>,
+        currentPlanets: Matter.Body[],
+    ): boolean => {
+        // Check collision with ships
+        for (const ship of currentShips) {
+            if (calculateDistance(candidatePosition, ship) < candidateRadius + SHIP_RADIUS + MIN_PLANET_SHIP_DISTANCE) {
+                return true;
+            }
+        }
+        // Check collision with other planets
+        for (const existingPlanet of currentPlanets) {
+            const existingRadius = existingPlanet.plugin?.Zapslingers?.radius || PLANET_MIN_RADIUS;
+            if (calculateDistance(candidatePosition, existingPlanet.position) < candidateRadius + existingRadius + MIN_PLANET_PLANET_DISTANCE) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // --- Helper: Check Y-axis conflict for Slinger ---
+    const isSlingerYAxisConflict = (
+        slingerY: number,
+        s1Pos: { y: number },
+        s2Pos: { y: number },
+        yTolerance: number
+    ): boolean => {
+        if (Math.abs(slingerY - s1Pos.y) < yTolerance || Math.abs(slingerY - s2Pos.y) < yTolerance) {
+            return true;
+        }
+        return false;
+    };
+
+    // --- Helper: Check distance conflict for Slinger ---
+    const isSlingerTooCloseToShips = (
+        slingerPos: { x: number; y: number },
+        s1Pos: { x: number; y: number },
+        s2Pos: { x: number; y: number },
+        minDist: number
+    ): boolean => {
+        if (calculateDistance(slingerPos, s1Pos) < minDist || calculateDistance(slingerPos, s2Pos) < minDist) {
+            return true;
+        }
+        return false;
+    };
 
     // --- Calculate Initial View Bounds and Center ---
     const initialViewWidth = VIRTUAL_WIDTH * GAME_VIEW_WIDTH_FACTOR;
@@ -107,7 +157,7 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
     const planetSpawnAreaHeight = initialViewHeight * PLANET_SPAWN_AREA_FACTOR;
     const planetSpawnMinX = initialViewMinX + (initialViewWidth - planetSpawnAreaWidth) / 2;
     const planetSpawnMaxX = planetSpawnMinX + planetSpawnAreaWidth;
-    const planetSpawnMinY = initialViewMinY + (initialViewHeight - planetSpawnAreaHeight) / 1.5;
+    const planetSpawnMinY = initialViewMinY + (initialViewHeight - planetSpawnAreaHeight) / 2;
     const planetSpawnMaxY = planetSpawnMinY + planetSpawnAreaHeight;
 
     // --- Generate Planets (Normal + Orange) ---
@@ -117,6 +167,8 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
     let normalPlanetsPlaced = 0;
     let orangePlanetsPlaced = 0;
     const totalPlanetsToPlace = NUM_PLANETS + NUM_SLINGGERS;
+
+    let firstSlingerInitialCorner: number = -1; // To store the corner of the first Slinger
 
     while (planets.length < totalPlanetsToPlace && attemptsPlanets < maxAttemptsPlanets) {
         attemptsPlanets++;

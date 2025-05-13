@@ -10,13 +10,17 @@ const RESTING_VIEW_SCREEN_PADDING = 50; // Ensures fixedGameView is visible with
 // Props for the dynamic viewport hook that manages camera and scaling
 interface UseDynamicViewportProps {
     engine: Matter.Engine | null; // Matter.js physics engine instance
-    bodies: Matter.Body[]; // Array of Matter.js bodies (ships, projectiles) to be tracked
+    bodies: Matter.Body[]; // Array of Matter.js bodies (projectiles) to be tracked for zoom-out
+    player1Ship: Matter.Body | null | undefined;
+    player2Ship: Matter.Body | null | undefined;
+    activePlayerIndex: 0 | 1 | null;
     virtualWidth: number; // Base width of the virtual game space
     virtualHeight: number; // Base height of the virtual game space
     designAspectRatio: number; // Target aspect ratio for the game view
     canvasSize: { width: number; height: number }; // Current dimensions of the canvas element
-    gameViewWidthFactor: number; // Factor to determine the width of the fixed game view
-    gameViewHeightFactor: number; // Factor to determine the height of the fixed game view
+    // gameViewWidthFactor and gameViewHeightFactor are less directly used now but kept for potential fallback/initial state
+    gameViewWidthFactor: number; 
+    gameViewHeightFactor: number;
 }
 
 // Result object containing viewport transformation values
@@ -34,6 +38,9 @@ interface DynamicViewportResult {
 export const useDynamicViewport = ({
     engine,
     bodies, // Restored
+    player1Ship,
+    player2Ship,
+    activePlayerIndex,
     virtualWidth,
     virtualHeight,
     designAspectRatio, 
@@ -60,7 +67,14 @@ export const useDynamicViewport = ({
     const [viewport, setViewport] = useState<DynamicViewportResult>({ scale: 1, offsetX: 0, offsetY: 0 });
 
     const updateTargetViewport = useCallback(() => {
-        if (!engine) return;
+        if (!engine || !canvasSize.width || !canvasSize.height) {
+            // Set to a default full view if critical elements are missing
+            targetCenterXRef.current = virtualWidth / 2;
+            targetCenterYRef.current = virtualHeight / 2;
+            targetVirtualWidthRef.current = virtualWidth;
+            targetVirtualHeightRef.current = virtualHeight;
+            return;
+        }
 
         const fixedGameViewWidth = virtualWidth * gameViewWidthFactor;
         const fixedGameViewHeight = virtualHeight * gameViewHeightFactor;
@@ -74,6 +88,41 @@ export const useDynamicViewport = ({
 
         let desiredContentWidth, desiredContentHeight;
 
+        if (activeShipPos && otherShipPos) {
+            // Scenario 1: Both active and other ships are known and have positions
+            viewCenterX = (activeShipPos.x + otherShipPos.x) / 2;
+            viewCenterY = (activeShipPos.y + otherShipPos.y) / 2;
+
+            const minX = Math.min(activeShipPos.x, otherShipPos.x);
+            const maxX = Math.max(activeShipPos.x, otherShipPos.x);
+            const minY = Math.min(activeShipPos.y, otherShipPos.y);
+            const maxY = Math.max(activeShipPos.y, otherShipPos.y);
+
+            targetWidth = (maxX - minX) + 2 * SHIP_VIEW_PADDING;
+            targetHeight = (maxY - minY) + 2 * SHIP_VIEW_PADDING;
+        } else if (activeShipPos) {
+            // Scenario 2: Only the active ship is known/has position
+            viewCenterX = activeShipPos.x;
+            viewCenterY = activeShipPos.y;
+            targetWidth = MIN_VIEW_WIDTH_FALLBACK;
+            targetHeight = MIN_VIEW_HEIGHT_FALLBACK;
+        } else if (p1Pos && p2Pos) {
+            // Scenario 3: Active player unknown, but both ships have positions (e.g., between turns, or cinematic)
+            viewCenterX = (p1Pos.x + p2Pos.x) / 2;
+            viewCenterY = (p1Pos.y + p2Pos.y) / 2;
+
+            const minX = Math.min(p1Pos.x, p2Pos.x);
+            const maxX = Math.max(p1Pos.x, p2Pos.x);
+            const minY = Math.min(p1Pos.y, p2Pos.y);
+            const maxY = Math.max(p1Pos.y, p2Pos.y);
+            
+            targetWidth = (maxX - minX) + 2 * SHIP_VIEW_PADDING;
+            targetHeight = (maxY - minY) + 2 * SHIP_VIEW_PADDING;
+        }
+        // Else: Fallback to initial full virtualWidth/Height if no ship data at all
+
+        // --- Dynamic inclusion of projectiles ---
+        // Filter for projectiles from the 'bodies' prop
         const activeProjectiles = bodies.filter(body => body.label.startsWith('projectile-'));
 
         if (activeProjectiles.length > 0) {

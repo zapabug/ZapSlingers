@@ -88,6 +88,7 @@
 *   `npx tailwindcss init -p` (Configure `tailwind.config.js`, `index.css`)
 *   `npm install nostr-tools@^2.7.2` (or preferred Nostr library like `@nostr-dev-kit/ndk`)
 *   `npm install matter-js @types/matter-js`
+*   `npm install @types/node --save-dev` (Recommended for Vite/TS projects needing Node.js built-ins)
 
 **Normie-Friendly UX:**
 *   **End-of-Round Score Display:** Show score clearly (e.g., "1 - 0") after each round.
@@ -101,6 +102,10 @@
 *   Core game state managed centrally by `useGameLogic`.
 *   Basic Nostr sync (`kind:30079` for fire) via `useGameLogic` - needs refinement for robust multiplayer.
 *   Visuals: Focus on Steampunk ship sprites and appropriate planet/gas giant/projectile visuals later (`useGameAssets`, `GameRenderer`).
+*   PWA Configuration: `base` path set to `'/ZapSlingers/'`. PWA manifest `scope` and `start_url` also set to `'/ZapSlingers/'`. Icon paths updated. Asset loading strategy changed to direct ESM imports.
+*   GitHub Pages Deployment: `404.html` trick (copying `index.html` to `404.html`) implemented in build process to handle deep links.
+*   Damage Logic: Updated in `useGameLogic.ts` (Standard: 100% HP, Ability: 50% HP).
+*   UI: `HpDisplay.tsx` removed.
 *   Future: Refine Nostr sync, implement Sudden Death, add NUT-18 wagering, add moons/other hazards (potentially via Sandbox first).
 
 **Build Configuration Notes (Recent):**
@@ -114,4 +119,9 @@
 4.  Implement the `EndOfRoundScoreDisplay.tsx` component and integrate it with `useGameLogic` state.
 5.  Update ability names in `ActionButtons` and related logic.
 6.  Begin testing core mechanics in `PracticeScreen` and `DeveloperSandboxScreen`.
-7.  Refine Nostr synchronization (`useGameLogic`) for multiplayer stability. 
+7.  Refine Nostr synchronization (`useGameLogic`) for multiplayer stability.
+8.  Fully resolve `GameRenderer.tsx` linter errors.
+9.  Investigate/monitor `tseep` build warning (check NDK updates).
+10. Finalize TypeScript configuration for `vite.config.ts` if Node.js built-in issues persist.
+11. Verify all PWA functionalities (install, offline, deep links) on deployed GitHub Pages site.
+12. Test new damage logic thoroughly. 

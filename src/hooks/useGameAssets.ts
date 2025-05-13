@@ -1,16 +1,21 @@
 import { useState, useEffect } from 'react';
 
-// Define the asset paths (relative to /public)
-// Adjust these names to match your actual files in /public/images
+// Import assets directly. Vite will handle the correct paths.
+import backdropImagePath from '/assets/backdrop.png';
+import ship1ImagePath from '/assets/ship_blue.png';
+import ship2ImagePath from '/assets/ship_red.png';
+import planet1ImagePath from '/assets/planet_1.png';
+import planet2ImagePath from '/assets/planet_2.png';
+// Example for other assets if you add them:
+// import projectileStandardImagePath from '/assets/projectile_std.png';
+
 const ASSET_PATHS = {
-    background: '/images/backdrop.png',
-    ship1: '/images/ship_blue.png', // Example: Replace with actual player 1 ship image
-    ship2: '/images/ship_red.png',   // Example: Replace with actual player 2 ship image
-    planet1: '/images/planet_1.png', // Example: Replace/add actual planet images
-    planet2: '/images/planet_2.png',
-    // Add other planets, projectiles, effects sprites here as needed
-    // e.g., projectileStandard: '/images/projectile_std.png',
-    //       projectileSplitter: '/images/projectile_split.png',
+    background: backdropImagePath,
+    ship1: ship1ImagePath,
+    ship2: ship2ImagePath,
+    planet1: planet1ImagePath,
+    planet2: planet2ImagePath,
+    // projectileStandard: projectileStandardImagePath, // Example
 };
 
 type AssetName = keyof typeof ASSET_PATHS;
@@ -44,17 +49,14 @@ export const useGameAssets = (): UseGameAssetsReturn => {
                 const img = new Image();
                 img.onload = () => {
                     loaded[assetName] = img;
-                    // console.log(`[useGameAssets] Loaded: ${path}`);
                     resolve();
                 };
                 img.onerror = () => {
-                    console.error(`[useGameAssets] Failed to load: ${path}`);
+                    console.error(`[useGameAssets] Failed to load: ${path} (for asset ${name})`);
                     loadError = true;
-                    // Don't reject the promise here, let Promise.all finish
-                    // Mark error and resolve so Promise.all doesn't fail early
                     resolve(); 
                 };
-                img.src = path;
+                img.src = path; // path is now the URL from the import
             });
             promises.push(promise);
         });
@@ -67,21 +69,18 @@ export const useGameAssets = (): UseGameAssetsReturn => {
                     setError(null);
                     console.log('[useGameAssets] All assets loaded successfully.');
                 } else {
-                   setAssets(loaded); // Set partially loaded assets anyway
+                   setAssets(loaded); 
                    setLoadingState('error');
                    setError('One or more assets failed to load. Check console for details.');
                    console.error('[useGameAssets] Finished loading with errors.');
                 }
             })
             .catch((err) => {
-                // Should ideally not be reached if individual errors just resolve
                 setLoadingState('error');
                 setError(err.message || 'An unexpected error occurred during Promise.all.');
                 console.error('[useGameAssets] Unexpected Promise.all error:', err);
             });
-
-        // Cleanup function is generally not needed for image loading
-    }, []); // Run only once on mount
+    }, []);
 
     return { assets, loadingState, error };
 }; 

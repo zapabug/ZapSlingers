@@ -6,12 +6,18 @@ import { useDynamicViewport } from '../../hooks/useDynamicViewport';
 import { UseGameLogicReturn } from '../../hooks/useGameLogic';
 import type { GameSettingsProfile } from '../../config/gameSettings';
 
+// Import assets directly
+import blueShipImagePath from '/assets/spaceship_small_blue.png';
+import redShipImagePath from '/assets/spaceship_small_red.png';
+import backdropImagePath from '/assets/backdrop.png';
+
 // Define props for the GameRenderer component
 interface GameRendererProps {
   physicsHandles: MatterPhysicsHandles | null;
   shotTracerHandlers: UseGameLogicReturn['shotTracerHandlers'];
   settings: GameSettingsProfile;
   aimStates: [{ angle: number; power: number }, { angle: number; power: number }];
+  currentPlayerIndex: 0 | 1 | null;
 }
 
 // Drawing Helpers
@@ -220,12 +226,12 @@ const drawPlanet = (ctx: CanvasRenderingContext2D, body: Matter.Body, settings: 
 const drawShip = (
     ctx: CanvasRenderingContext2D, 
     body: Matter.Body, 
-    blueShipImg: HTMLImageElement | null, 
-    redShipImg: HTMLImageElement | null,
+    currentBlueShipImg: HTMLImageElement | null,
+    currentRedShipImg: HTMLImageElement | null,
     settings: GameSettingsProfile
 ) => {
     const playerIndex = parseInt(body.label.split('-')[1], 10);
-    const shipImage = playerIndex === 0 ? blueShipImg : redShipImg;
+    const shipImage = playerIndex === 0 ? currentBlueShipImg : currentRedShipImg;
 
     if (!shipImage || shipImage.width === 0) { // Check width to prevent division by zero
         return; 
@@ -276,22 +282,35 @@ const drawHistoricalTrace = (ctx: CanvasRenderingContext2D, trace: Matter.Vector
 
 
 // --- GameRenderer Component (Standard Function) ---
-const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerHandlers, settings, aimStates }) => {
+const GameRenderer: React.FC<GameRendererProps> = ({ 
+    physicsHandles, 
+    shotTracerHandlers, 
+    settings, 
+    aimStates,
+    currentPlayerIndex
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [backgroundImage, setBackgroundImage] = useState<HTMLImageElement | null>(null);
-  const [blueShipImage, setBlueShipImage] = useState<HTMLImageElement | null>(null);
-  const [redShipImage, setRedShipImage] = useState<HTMLImageElement | null>(null);
+  const [blueShipImg, setBlueShipImg] = useState<HTMLImageElement | null>(null);
+  const [redShipImg, setRedShipImg] = useState<HTMLImageElement | null>(null);
+  const [bgImg, setBgImg] = useState<HTMLImageElement | null>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
 
   const { lastShotTraces } = shotTracerHandlers;
 
-  const allBodies = physicsHandles ? physicsHandles.getAllBodies() : [];
+  // Prepare ship bodies for the viewport hook
+  const player1Ship = physicsHandles?.shipBodies.current?.[0];
+  const player2Ship = physicsHandles?.shipBodies.current?.[1];
+  const allBodiesForViewport = physicsHandles ? physicsHandles.getAllBodies() : []; // Renamed for clarity, passed as 'bodies'
+
   const viewport = useDynamicViewport({
     engine: physicsHandles?.engine || null,
-    bodies: allBodies, // Pass all bodies for dynamic zooming
+    bodies: allBodiesForViewport, // Pass all bodies; hook will filter projectiles
+    player1Ship: player1Ship ?? null,
+    player2Ship: player2Ship ?? null,
+    activePlayerIndex: currentPlayerIndex,
     virtualWidth: settings.VIRTUAL_WIDTH,
     virtualHeight: settings.VIRTUAL_HEIGHT,
-    designAspectRatio: settings.VIRTUAL_WIDTH / settings.VIRTUAL_HEIGHT, // Or a dedicated setting if aspect ratio differs
+    designAspectRatio: settings.VIRTUAL_WIDTH / settings.VIRTUAL_HEIGHT, // Reverted to calculation
     canvasSize,
     gameViewWidthFactor: settings.GAME_VIEW_WIDTH_FACTOR,
     gameViewHeightFactor: settings.GAME_VIEW_HEIGHT_FACTOR,
@@ -337,29 +356,20 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
     };
 }, []); // Run only once on mount
 
-  // Effects for background image and ship images loading (Reverted to original method)
-  useEffect(() => { 
-    // const baseUrl = import.meta.env.BASE_URL || ''; // Files in public are served from root
+  // Load images
+  useEffect(() => {
+    const blueImgInstance = new Image();
+    blueImgInstance.src = blueShipImagePath; // Use imported path
+    blueImgInstance.onload = () => setBlueShipImg(blueImgInstance);
 
-    // Load background
-    const bgImg = new Image();
-    bgImg.onload = () => setBackgroundImage(bgImg);
-    bgImg.onerror = (e) => console.error("Failed to load background image:", e, bgImg.src);
-    bgImg.src = '/icons/backdrop.png'; // Corrected path from public root
+    const redImgInstance = new Image();
+    redImgInstance.src = redShipImagePath; // Use imported path
+    redImgInstance.onload = () => setRedShipImg(redImgInstance);
 
-    // Load blue ship
-    const blueShip = new Image();
-    blueShip.onload = () => setBlueShipImage(blueShip);
-    blueShip.onerror = (e) => console.error("Failed to load blue ship image:", e, blueShip.src);
-    blueShip.src = '/icons/spaceship_small_blue.png'; // Corrected path from public root
-
-    // Load red ship
-    const redShip = new Image();
-    redShip.onload = () => setRedShipImage(redShip);
-    redShip.onerror = (e) => console.error("Failed to load red ship image:", e, redShip.src);
-    redShip.src = '/icons/spaceship_small_red.png'; // Corrected path from public root
-
-  }, []); // Run only once on mount
+    const backgroundImgInstance = new Image();
+    backgroundImgInstance.src = backdropImagePath; // Use imported path
+    backgroundImgInstance.onload = () => setBgImg(backgroundImgInstance);
+  }, []); // Empty dependency array to run once on mount
 
   // --- Render Loop ---
   useEffect(() => {
@@ -385,8 +395,8 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
         ctx.scale(viewport.scale, viewport.scale);
 
         // Draw Background and Border first
-        if (backgroundImage) {
-            drawBackground(ctx, backgroundImage);
+        if (bgImg) {
+            drawBackground(ctx, bgImg);
         }
         drawBorder(ctx, viewport.scale, settings);
         drawInnerBorder(ctx, viewport.scale, settings);
@@ -399,8 +409,8 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
             if (body.label === 'planet' || body.label === 'slingger-planet') {
                  drawPlanet(ctx, body, settings);
             } else if (body.label.startsWith('ship-')) {
-                if (blueShipImage && redShipImage) {
-                    drawShip(ctx, body, blueShipImage, redShipImage, settings); 
+                if (blueShipImg && redShipImg) {
+                    drawShip(ctx, body, blueShipImg, redShipImg, settings); 
                 }
                 
                 // Aiming indicator based on settings.SHIP_RADIUS and aim power
@@ -446,7 +456,7 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
 
     animationFrameId = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [viewport, physicsHandles, backgroundImage, blueShipImage, redShipImage, settings, aimStates]); 
+  }, [viewport, physicsHandles, bgImg, blueShipImg, redShipImg, settings, aimStates]); 
 
   // Log relevant settings for debugging
   // console.log('[GameRenderer] Settings:', {
@@ -459,6 +469,8 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
   return (
       <canvas 
           ref={canvasRef} 
+          width={canvasSize.width}
+          height={canvasSize.height}
           className="w-full h-full block bg-black"
       />
   );
