@@ -110,7 +110,7 @@ const standardLevelGeneration = {
     // SLINGGER Settings (Consolidated)
     NUM_SLINGGERS: 2,                      // How many SLINGGERs to spawn
     SLINGGER_MAX_RADIUS: 200,              // Max physical radius of SLINGGER objects. The visual ring indicating the start of the repulsive field is drawn at SLINGGER_REPULSION_AOE_FACTOR * this radius.
-    SLINGGER_REPULSION_CONSTANT: 275,      // Constant for SLINGGER repulsion force. Controls the strength of the outward push if a projectile enters the Slinger's repulsive field.
+    SLINGGER_REPULSION_CONSTANT: 275,      //sweet spot ~300-500 Constant for SLINGGER repulsion force. Controls the strength of the outward push if a projectile enters the Slinger's repulsive field.
     SLINGGER_REPULSION_AOE_FACTOR: 2,    // Default: Repulsive field starts at 1.3x the Slinger's physical radius.
     SLINGGER_MIN_SPAWN_DIST_FACTOR: 0.25,   // Min distance factor from edge
     SLINGGER_ATTRACTION_FACTOR: 1,       // Multiplies the Slinger's general gravitational pull, which counteracts the repulsion.

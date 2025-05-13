@@ -135,6 +135,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                             shotTracerHandlers={shotTracerHandlers}
                             settings={settings}
                             aimStates={aimStates}
+                            currentPlayerIndex={myPlayerIndex}
                         />
                     )}
                     {(!levelData || !physicsHandles) && (

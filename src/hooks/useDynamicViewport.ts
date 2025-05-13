@@ -2,8 +2,8 @@ import { useRef, useEffect, useState, useCallback } from 'react';
 import Matter from 'matter-js';
 
 // --- Constants ---
-const MAX_VIEW_FACTOR = 3.0;   // Temporarily increased: Maximum view size multiplier - Was 1.5
-const VIEWPORT_PADDING = 400;  // Increased Padding: around objects when projectiles expand the view - Was 200
+const MAX_VIEW_FACTOR = 3.5;   // Temporarily increased: Maximum view size multiplier - Was 1.5
+const VIEWPORT_PADDING = 300;  // Increased Padding: around objects when projectiles expand the view - Was 200
 
 // Props for the dynamic viewport hook that manages camera and scaling
 interface UseDynamicViewportProps {
