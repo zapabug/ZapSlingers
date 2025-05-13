@@ -100,14 +100,14 @@ const standardLevelGeneration = {
     // Placement Zone Factors
     GAME_VIEW_WIDTH_FACTOR: 1,
     GAME_VIEW_HEIGHT_FACTOR: 1,
-    SHIP_ZONE_WIDTH_FACTOR: 0.1,
+    SHIP_ZONE_WIDTH_FACTOR: 0.15,
     PLANET_SPAWN_AREA_FACTOR: 0.9,
     // Minimum Distance Constraints
-    MIN_SHIP_SEPARATION_FACTOR: 0.98,
-    MIN_PLANET_SHIP_DISTANCE: 200,
-    MIN_PLANET_PLANET_DISTANCE: 150,
+    MIN_SHIP_SEPARATION_FACTOR: 0.95,
+    MIN_PLANET_SHIP_DISTANCE: 325,
+    MIN_PLANET_PLANET_DISTANCE: 250,
     // SLINGGER Settings (Consolidated)
-    NUM_SLINGGERS: 0,                      // How many SLINGGERs to spawn
+    NUM_SLINGGERS: 2,                      // How many SLINGGERs to spawn
     SLINGGER_MAX_RADIUS: 200,              // Max size for SLINGGERs
     SLINGGER_REPULSION_CONSTANT: 1.6,      // Constant for SLINGGER repulsion force
     SLINGGER_MIN_SPAWN_DIST_FACTOR: 0.2,   // Min distance factor from edge

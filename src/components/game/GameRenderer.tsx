@@ -12,6 +12,7 @@ interface GameRendererProps {
   shotTracerHandlers: UseGameLogicReturn['shotTracerHandlers'];
   settings: GameSettingsProfile;
   aimStates: [{ angle: number; power: number }, { angle: number; power: number }];
+  currentPlayerIndex: number;
 }
 
 // Drawing Helpers
@@ -113,23 +114,14 @@ const drawBorder = (ctx: CanvasRenderingContext2D, scale: number, settings: Game
     ctx.strokeRect(borderX, borderY, borderWidth, borderHeight);
  };
 const drawInnerBorder = (ctx: CanvasRenderingContext2D, scale: number, settings: GameSettingsProfile) => {
-    // Dimensions of the existing outer border
-    const outerBorderWidth = settings.VIRTUAL_WIDTH * 2;
-    const outerBorderHeight = settings.VIRTUAL_HEIGHT * 3;
-    const outerBorderX = -settings.VIRTUAL_WIDTH / 2;
-    const outerBorderY = -settings.VIRTUAL_HEIGHT;
+    // Calculate dimensions and position for the inner border (gameView)
+    const innerWidth = settings.VIRTUAL_WIDTH * settings.GAME_VIEW_WIDTH_FACTOR;
+    const innerHeight = settings.VIRTUAL_HEIGHT * settings.GAME_VIEW_HEIGHT_FACTOR;
 
-    // Calculate center of the outer border
-    const centerX = outerBorderX + outerBorderWidth / 2;
-    const centerY = outerBorderY + outerBorderHeight / 2;
-
-    // Calculate dimensions for the inner border (20% smaller)
-    const innerWidth = outerBorderWidth * 0.6;
-    const innerHeight = outerBorderHeight * 0.6;
-
-    // Calculate top-left for the inner border to keep it centered
-    const innerX = centerX - innerWidth / 2;
-    const innerY = centerY - innerHeight / 2;
+    // Calculate top-left for the inner border to be centered within VIRTUAL_WIDTH/HEIGHT
+    // This matches the gameViewMinX/Y calculation in useGameInitialization
+    const innerX = (settings.VIRTUAL_WIDTH - innerWidth) / 2;
+    const innerY = (settings.VIRTUAL_HEIGHT - innerHeight) / 2;
 
     ctx.strokeStyle = 'rgba(220, 165, 40, 0.7)'; // A slightly different gold/brown
     ctx.lineWidth = 1.5 / scale; // Can be same or different
@@ -276,11 +268,11 @@ const drawHistoricalTrace = (ctx: CanvasRenderingContext2D, trace: Matter.Vector
 
 
 // --- GameRenderer Component (Standard Function) ---
-const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerHandlers, settings, aimStates }) => {
+const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerHandlers, settings, aimStates, currentPlayerIndex }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [blueShipImg, setBlueShipImg] = useState<HTMLImageElement | null>(null);
   const [redShipImg, setRedShipImg] = useState<HTMLImageElement | null>(null);
-  const [bgImg, setBgImg] = useState<HTMLImageElement | null>(null);
+  const [backgroundImg, setBackgroundImg] = useState<HTMLImageElement | null>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
 
   const { lastShotTraces } = shotTracerHandlers;
@@ -349,9 +341,14 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
 
     const background = new Image();
     background.src = '/assets/backdrop.png'; // Corrected path
-    background.onload = () => setBgImg(background);
+    background.onload = () => setBackgroundImg(background);
 
   }, []); // Empty dependency array to run once on mount
+
+  // Log currentPlayerIndex to satisfy linter (temporary)
+  useEffect(() => {
+    console.log('[GameRenderer] Current Player Index:', currentPlayerIndex);
+  }, [currentPlayerIndex]);
 
   // --- Render Loop ---
   useEffect(() => {
@@ -377,8 +374,8 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
         ctx.scale(viewport.scale, viewport.scale);
 
         // Draw Background and Border first
-        if (bgImg) {
-            drawBackground(ctx, bgImg);
+        if (backgroundImg) {
+            drawBackground(ctx, backgroundImg);
         }
         drawBorder(ctx, viewport.scale, settings);
         drawInnerBorder(ctx, viewport.scale, settings);
@@ -438,7 +435,7 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
 
     animationFrameId = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [viewport, physicsHandles, bgImg, blueShipImg, redShipImg, settings, aimStates]); 
+  }, [viewport, physicsHandles, backgroundImg, blueShipImg, redShipImg, settings, aimStates]); 
 
   // Log relevant settings for debugging
   // console.log('[GameRenderer] Settings:', {

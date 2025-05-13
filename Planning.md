@@ -118,47 +118,47 @@ Steps Explained: Explicitly stated that the LLD captures the target design inten
 ## Interaction 13: YYYY-MM-DD HH:MM
 User Input: "the only thing about this it feels arcade and not so phisics real world related, if we stick to plannets, orange planets like jupiter i called them gas gyants before. then the game would feel more steampunk realife related not so abstrackt and arcady"
 VibeStorm Questions: 
-1. Confirm Gas Giant mechanic: a) Pass-through outer / solid core? b) Attractive outer / repulsive inner? c) Standard strong gravity? 
-2. Confirm Gas Giant placement: a) Outer Region only? b) Mixed with standard planets?
+1. Confirm slinger mechanic: a) Pass-through outer / solid core? b) Attractive outer / repulsive inner? c) Standard strong gravity? 
+2. Confirm slinger placement: a) Outer Region only? b) Mixed with standard planets?
 3. Boundaries still destructive?
 4. Choose Ability Name Set (Electric/Steampunk 1, Electric/Steampunk 2, or Space/Steampunk 3)?
 5. Confirm normie-friendly UX?
-VibeStorm Response: Acknowledged user's preference shift back to planets/SLINGER planets for a less arcadey, more physics-grounded steampunk feel. Proposed replacing whirlpools with standard planets and orange whirlpools with SLINGER planets (Orange/Jupiter-like). Asked for clarification on Gas Giant mechanics (pass-through outer/solid core vs. dual-force vs. simple strong gravity), placement (outer region only vs. mixed), boundary behavior, ability names (suggesting non-pirate options), and UX.
+VibeStorm Response: Acknowledged user's preference shift back to planets/SLINGER planets for a less arcadey, more physics-grounded steampunk feel. Proposed replacing whirlpools with standard planets and orange whirlpools with SLINGER planets (Orange/Jupiter-like). Asked for clarification on slinger mechanics (pass-through outer/solid core vs. dual-force vs. simple strong gravity), placement (outer region only vs. mixed), boundary behavior, ability names (suggesting non-pirate options), and UX.
 Decisions: Pivoted theme back from Cosmic Pirates to Steampunk Space Combat with Planets/SLINGER planets. Re-opened discussion on specific environmental mechanics and placement. Paused LLD generation again pending clarification.
 Steps Explained: Validated the user's reasoning for the theme shift. Clearly outlined the different mechanical options for SLINGER planets based on previous discussions and documentation. Highlighted the need to redefine placement logic. Offered thematic ability name sets suitable for the revised theme. 
 
 ## Interaction 14: YYYY-MM-DD HH:MM
-User Input: "SLINGER planets (Orange/Jupiter-like): Replace the orange whirlpools. Now, we need to define their mechanics. You mentioned them before (Gameplay.md notes) as potentially having "pass-through outer layers, solid core". Does that sound right? Or did you prefer the "attractive outer field, repulsive inner core" mechanic we just discussed, but applied to a Gas Giant visual instead of a whirlpool? Or perhaps just strong standard gravity? bombine both and thats exacly what it is repeleet closre range ring atracktive outter ring pass trough lets add moons here for extra danger factor(dont implement as this is supper complex but i great idea speccially for zap arcade) random no rules to spawn expt already present rules (ship distance plannet distance) boundrie already exist but add setting to toggle blounce"
+User Input: "SLINGER planets (Orange/Jupiter-like): Replace the orange whirlpools. Now, we need to define their mechanics. You mentioned them before (Gameplay.md notes) as potentially having "pass-through outer layers, solid core". Does that sound right? Or did you prefer the "attractive outer field, repulsive inner core" mechanic we just discussed, but applied to a slinger visual instead of a whirlpool? Or perhaps just strong standard gravity? bombine both and thats exacly what it is repeleet closre range ring atracktive outter ring pass trough lets add moons here for extra danger factor(dont implement as this is supper complex but i great idea speccially for zap arcade) random no rules to spawn expt already present rules (ship distance plannet distance) boundrie already exist but add setting to toggle blounce"
 VibeStorm Questions: 
-1. Confirm Gas Giant Zone Mechanics: Zone 1 (Pass-through) -> Zone 2 (Attractive Ring) -> Zone 3 (Repulsive Core)?
+1. Confirm slinger Zone Mechanics: Zone 1 (Pass-through) -> Zone 2 (Attractive Ring) -> Zone 3 (Repulsive Core)?
 2. Choose Ability Name Set (Set 1, 2, or 3)?
 3. Confirm normie-friendly UX?
-VibeStorm Response: Confirmed understanding of the complex, combined Gas Giant mechanic (pass-through outer layer -> attractive middle ring -> repulsive inner core). Noted the increased implementation complexity for `useMatterPhysics`. Acknowledged the "Moons" idea as a future enhancement, not for initial LLD. Confirmed Gas Giant spawning rules (random anywhere, respecting existing distance constraints). Confirmed boundary behavior (destructive default, add toggle setting for bouncing). Re-iterated need for final decisions on ability names and UX.
-Decisions: Finalized Gas Giant mechanics (3-zone: pass-through -> attractive -> repulsive). Finalized Gas Giant spawning (random anywhere with distance rules). Finalized Boundary behavior (destructive default, bounce toggle setting). LLD generation ready pending final details.
-Steps Explained: Broke down the proposed 3-zone Gas Giant mechanic and highlighted the physics implementation complexity. Explicitly noted moons as deferred. Confirmed Gas Giant spawning reverts to standard planet logic. Clarified the plan for boundary behavior (default destructive, add toggle setting). 
+VibeStorm Response: Confirmed understanding of the complex, combined slinger mechanic (pass-through outer layer -> attractive middle ring -> repulsive inner core). Noted the increased implementation complexity for `useMatterPhysics`. Acknowledged the "Moons" idea as a future enhancement, not for initial LLD. Confirmed slinger spawning rules (random anywhere, respecting existing distance constraints). Confirmed boundary behavior (destructive default, add toggle setting for bouncing). Re-iterated need for final decisions on ability names and UX.
+Decisions: Finalized slinger mechanics (3-zone: pass-through -> attractive -> repulsive). Finalized slinger spawning (random anywhere with distance rules). Finalized Boundary behavior (destructive default, bounce toggle setting). LLD generation ready pending final details.
+Steps Explained: Broke down the proposed 3-zone slinger mechanic and highlighted the physics implementation complexity. Explicitly noted moons as deferred. Confirmed slinger spawning reverts to standard planet logic. Clarified the plan for boundary behavior (default destructive, add toggle setting). 
 
 ## Interaction 15: YYYY-MM-DD HH:MM
 User Input: "zapplits magnetar and gryro aitigravity"
 VibeStorm Questions: 
 1. Confirm Ability Name Mapping: ZapSplits (Splitter), Magnetar (Gravity/Magnetic), Gyro Anti-Gravity (Plastic)?
-2. Confirm Gas Giant Zone Mechanics: Zone 1 (Pass-through) -> Zone 2 (Attractive Ring) -> Zone 3 (Repulsive Core)?
+2. Confirm slinger Zone Mechanics: Zone 1 (Pass-through) -> Zone 2 (Attractive Ring) -> Zone 3 (Repulsive Core)?
 3. Confirm normie-friendly UX?
-VibeStorm Response: Proposed mapping the user's suggested names (ZapSplits, Magnetar, Gyro Anti-Gravity) to the existing Splitter, Gravity/Magnetic, and Plastic ability mechanics. Asked for confirmation on the mapping, the 3-zone Gas Giant mechanics, and the normie-friendly UX features before proceeding to LLD.
+VibeStorm Response: Proposed mapping the user's suggested names (ZapSplits, Magnetar, Gyro Anti-Gravity) to the existing Splitter, Gravity/Magnetic, and Plastic ability mechanics. Asked for confirmation on the mapping, the 3-zone slinger mechanics, and the normie-friendly UX features before proceeding to LLD.
 Decisions: Proposed final ability names: ZapSplits, Magnetar, Gyro Anti-Gravity. LLD generation pending final confirmations.
-Steps Explained: Explicitly mapped each suggested name to its corresponding gameplay mechanic for user verification. Re-stated the Gas Giant zone question for clarity. Re-stated the UX question. 
+Steps Explained: Explicitly mapped each suggested name to its corresponding gameplay mechanic for user verification. Re-stated the slinger zone question for clarity. Re-stated the UX question. 
 
 ## Interaction 16: YYYY-MM-DD HH:MM
 User Input: "3 is just \"gyro:\" gaz giants are easily simplified by two plannets generated on the same spot, smallet plannet orange verry repulvise but its 1/3 of size of regular plannet has a negative gravity but its range is limited on the same block place a bigger plannet taht acts normaly for now this fits well for my simple test senario and for ther first multiplayer game setup definitions"
 VibeStorm Questions: 
 1. Confirm Normie-Friendly UX (tooltips, intro pop-up)? (Final check!)
-VibeStorm Response: Acknowledged simplification for the Plastic ability name to "Gyro". Confirmed understanding of the simplified Gas Giant implementation: spawning two overlapping bodies (small, limited-range repulsive core + larger attractive outer body) at the same location. Agreed this approach is likely simpler for `useMatterPhysics` and `useGameInitialization`. Confirmed final ability names (ZapSplits, Magnetar, Gyro). Stated readiness to generate LLD upon final UX confirmation.
-Decisions: Finalized ability name for Plastic: "Gyro". Revised Gas Giant implementation plan to use two overlapping bodies (small, limited-range repulsive core + large attractive outer) instead of complex zones. LLD generation ready pending final UX decision.
-Steps Explained: Explained the two-body Gas Giant implementation plan and how it achieves the dual-force effect. Noted the required changes in `useGameInitialization` (spawning pairs) and `useMatterPhysics` (handling forces, potentially needing range check for repulsion). Confirmed the final ability name list. 
+VibeStorm Response: Acknowledged simplification for the Plastic ability name to "Gyro". Confirmed understanding of the simplified slinger implementation: spawning two overlapping bodies (small, limited-range repulsive core + larger attractive outer body) at the same location. Agreed this approach is likely simpler for `useMatterPhysics` and `useGameInitialization`. Confirmed final ability names (ZapSplits, Magnetar, Gyro). Stated readiness to generate LLD upon final UX confirmation.
+Decisions: Finalized ability name for Plastic: "Gyro". Revised slinger implementation plan to use two overlapping bodies (small, limited-range repulsive core + large attractive outer) instead of complex zones. LLD generation ready pending final UX decision.
+Steps Explained: Explained the two-body slinger implementation plan and how it achieves the dual-force effect. Noted the required changes in `useGameInitialization` (spawning pairs) and `useMatterPhysics` (handling forces, potentially needing range check for repulsion). Confirmed the final ability name list. 
 
 ## Interaction 17: YYYY-MM-DD HH:MM
 User Input: "no intro but definitly a end of round lets pretend its 20 love (tenis) no tool tips"
 VibeStorm Questions: None. LLD Generation.
-VibeStorm Response: Confirmed final UX decisions: no intro, no tooltips, but add end-of-round score display. Stated LLD generation would commence. Generated LLD for Zapslingers (Steampunk Space theme) incorporating all decisions (Gas Giant implementation, ability names, boundary toggle, score display, etc.) and added it to `Build.md`.
+VibeStorm Response: Confirmed final UX decisions: no intro, no tooltips, but add end-of-round score display. Stated LLD generation would commence. Generated LLD for Zapslingers (Steampunk Space theme) incorporating all decisions (slinger implementation, ability names, boundary toggle, score display, etc.) and added it to `Build.md`.
 Decisions: Finalized UX: No intro, no tooltips, add end-of-round score display. Generated LLD 1.
 Steps Explained: Summarized the final UX choices. Confirmed LLD generation based on all accumulated decisions throughout the planning process. Logged LLD to `Build.md`. 
 
@@ -178,3 +178,42 @@ Steps Explained: Summarized the final UX choices. Confirmed LLD generation based
   - **Finding:** Console error `Error while trying to use the following icon from the Manifest: https://localhost:5173/images/icon-192.png (Download error or resource isn't a valid image)`.
   - **Root Cause:** Mismatch between the icon path in the PWA manifest and the actual location/validity of the icon file. `Build.md` suggests icons are in `public/icons/`.
   - **Action:** Advise user to check their PWA manifest file (e.g., `manifest.json` or Vite PWA plugin config) and ensure icon paths correctly point to `/icons/icon-192.png` (if file is `public/icons/icon-192.png`) and that the file is valid. 
+
+## Sprint X+1: Gameplay Area Definition, Camera & Planet Placement Refinements (YYYY-MM-DD)
+
+This sprint focused on aligning the visual gameplay area with logical definitions, refining camera behavior for better projectile tracking, and adjusting planet placement rules.
+
+### Slingger Planet Placement & Game View Alignment
+- **Initial Problem:** Slingger planets, intended for corners, were either not appearing correctly or their placement felt inconsistent with the visible "golden inner border."
+- **Diagnosis & Solution:**
+    1.  **Logical vs. Visual Game View:** Discovered that the `drawInnerBorder` function in `GameRenderer.tsx` was drawing a border much larger than the logical `gameView` (defined by `GAME_VIEW_WIDTH_FACTOR` & `GAME_VIEW_HEIGHT_FACTOR`) used for placements and camera logic.
+        *   **Fix:** Modified `drawInnerBorder` to use these factors, ensuring the visible golden border accurately represents the intended gameplay area. This was crucial for visual consistency.
+    2.  **Slingger Placement Iteration:**
+        *   **Goal:** Place Slinggers at the corners of the (now correctly defined) `gameView`, fully outside its boundary, and maintaining a diagonal opposition.
+        *   Attempt 1: Placing Slingger *centers* directly on `gameView` corners. This resulted in planets being half-inside, half-outside.
+        *   Attempt 2 (Final): Adjusted placement in `useGameInitialization.ts` to offset Slingger centers by their radius from the `gameView` corners. This positions their *edges* as touching the corners, ensuring they are fully outside.
+            *   First Slingger: Edge touches Bottom-Left corner of `gameView`.
+            *   Second Slingger: Edge touches Top-Right corner of `gameView`.
+- **Outcome:** Slingger planets are now consistently placed just outside the visible and logical main gameplay area, at diagonally opposite corners, fulfilling the design intent.
+
+### Camera (`useDynamicViewport.ts`) Adjustments
+- **Initial Zoom & Lerp Effect:**
+    *   **Problem:** Camera felt "slightly more zoomed in" at the start of a round; initial attempt to remove all lerping made the camera feel "laggy."
+    *   **Solution:** Implemented a conditional lerp. The camera snaps instantly to the `fixedGameView` when no projectiles are active. When projectiles are active and cause the view to expand/contract, `ZOOM_LERP_FACTOR` is used for smooth transitions. (A linter issue necessitated defining `ZOOM_LERP_FACTOR` within the hook itself).
+- **Projectile Visibility & Tracking:**
+    *   **Problem:** Projectiles were sometimes going out of view before the camera could react and zoom out.
+    *   **Solution:**
+        *   Increased `VIEWPORT_PADDING` from `200` to `400` to give the camera a larger buffer.
+        *   Decreased the `updateTargetViewport` interval from `100ms` to `50ms` for faster calculation of the camera's target view.
+- **Maximum Zoom Extent:**
+    *   **Problem:** User reported camera not displaying further than the `VIRTUAL_WIDTH`.
+    *   **Investigation:** `MAX_VIEW_FACTOR` was `1.5`, which should allow zooming beyond `VIRTUAL_WIDTH`.
+    *   **Test:** Temporarily increased `MAX_VIEW_FACTOR` from `1.5` to `3.0` to definitively test if the camera *can* zoom out much further if projectile positions require it. This helps confirm if the previous limit was too restrictive or if projectiles weren't going far enough to trigger larger zooms.
+
+### Regular Planet Placement Tiering
+- **New Requirement:** Add more placement variety for regular (non-slingger) planets when many are configured.
+- **Solution (`useGameInitialization.ts`):**
+    *   The first three regular planets continue to be placed within the more restricted, centrally-biased `planetSpawnArea`.
+    *   Any subsequent regular planets (4th, 5th, etc., if `NUM_PLANETS > 3`) can now be placed anywhere within the entire `VIRTUAL_WIDTH` and `VIRTUAL_HEIGHT` of the map.
+    *   All placements still respect existing collision/overlap rules (minimum distance from other planets and ships).
+- **Outcome:** Allows for more dispersed and potentially challenging level layouts when using a higher number of regular planets. 

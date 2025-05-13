@@ -118,6 +118,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
           shotTracerHandlers={shotTracerHandlers}
           settings={settings}
           aimStates={aimStates}
+          currentPlayerIndex={currentPlayerIndex}
         />
       </div>
     </div>

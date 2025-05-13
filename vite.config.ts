@@ -61,5 +61,5 @@ export default defineConfig({
       '@': pathDefault.resolve(__dirname, './src')
     }
   },
-  base: '/ZapSlingers/' // Ensure this is uncommented for GitHub Pages deployment
+  //base: '/ZapSlingers/' // Ensure this is uncommented for GitHub Pages deployment
 })

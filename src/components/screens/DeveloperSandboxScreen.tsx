@@ -30,6 +30,7 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
         levelData,
         score,
         currentRound,
+        currentPlayerIndex,
         handleAimChange,
         handleFire,
         handleSelectAbility,
@@ -78,6 +79,7 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
                             shotTracerHandlers={shotTracerHandlers}
                             settings={settings}
                             aimStates={aimStates}
+                            currentPlayerIndex={currentPlayerIndex}
                         />
                     )}
                     {(!levelData || !physicsHandles) && (

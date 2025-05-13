@@ -2,9 +2,8 @@ import { useRef, useEffect, useState, useCallback } from 'react';
 import Matter from 'matter-js';
 
 // --- Constants ---
-const ZOOM_LERP_FACTOR = 0.08; // Controls how smoothly the camera transitions (lower = smoother)
-const MAX_VIEW_FACTOR = 1.5;   // Maximum view size multiplier (how much it can zoom out)
-const VIEWPORT_PADDING = 200;  // Padding around objects when projectiles expand the view - Increased from 100
+const MAX_VIEW_FACTOR = 3.0;   // Temporarily increased: Maximum view size multiplier - Was 1.5
+const VIEWPORT_PADDING = 400;  // Increased Padding: around objects when projectiles expand the view - Was 200
 
 // Props for the dynamic viewport hook that manages camera and scaling
 interface UseDynamicViewportProps {
@@ -40,6 +39,8 @@ export const useDynamicViewport = ({
     gameViewWidthFactor,
     gameViewHeightFactor,
 }: UseDynamicViewportProps): DynamicViewportResult => {
+    const ZOOM_LERP_FACTOR = 0.08; // Defined inside the hook
+
     // Initialize refs for current/target view to the fixed game area size and center
     const fixedInitialWidth = virtualWidth * gameViewWidthFactor;
     const fixedInitialHeight = virtualHeight * gameViewHeightFactor;
@@ -128,10 +129,23 @@ export const useDynamicViewport = ({
     useEffect(() => {
         let animationFrameId: number;
         const lerpAndUpdate = () => {
-            currentVirtualWidthRef.current += (targetVirtualWidthRef.current - currentVirtualWidthRef.current) * ZOOM_LERP_FACTOR;
-            currentVirtualHeightRef.current += (targetVirtualHeightRef.current - currentVirtualHeightRef.current) * ZOOM_LERP_FACTOR;
-            currentCenterXRef.current += (targetCenterXRef.current - currentCenterXRef.current) * ZOOM_LERP_FACTOR;
-            currentCenterYRef.current += (targetCenterYRef.current - currentCenterYRef.current) * ZOOM_LERP_FACTOR;
+            // If the target is the fixed initial game view, snap to it.
+            // Otherwise, lerp for smooth transitions when projectiles are active.
+            if (
+                targetVirtualWidthRef.current === fixedInitialWidth &&
+                targetVirtualHeightRef.current === fixedInitialHeight
+            ) {
+                currentVirtualWidthRef.current = targetVirtualWidthRef.current;
+                currentVirtualHeightRef.current = targetVirtualHeightRef.current;
+                currentCenterXRef.current = targetCenterXRef.current;
+                currentCenterYRef.current = targetCenterYRef.current;
+            } else {
+                currentVirtualWidthRef.current += (targetVirtualWidthRef.current - currentVirtualWidthRef.current) * ZOOM_LERP_FACTOR;
+                currentVirtualHeightRef.current += (targetVirtualHeightRef.current - currentVirtualHeightRef.current) * ZOOM_LERP_FACTOR;
+                currentCenterXRef.current += (targetCenterXRef.current - currentCenterXRef.current) * ZOOM_LERP_FACTOR;
+                currentCenterYRef.current += (targetCenterYRef.current - currentCenterYRef.current) * ZOOM_LERP_FACTOR;
+            }
+
             if (canvasSize.width > 0 && canvasSize.height > 0) {
                 const scaleX = canvasSize.width / currentVirtualWidthRef.current; 
                 const finalScale = scaleX; // Always fit width, force landscape
@@ -147,11 +161,11 @@ export const useDynamicViewport = ({
         };
         lerpAndUpdate();
         return () => cancelAnimationFrame(animationFrameId);
-    }, [canvasSize, targetVirtualWidthRef, targetVirtualHeightRef, targetCenterXRef, targetCenterYRef]); 
+    }, [canvasSize, targetVirtualWidthRef, targetVirtualHeightRef, targetCenterXRef, targetCenterYRef, fixedInitialWidth, fixedInitialHeight, ZOOM_LERP_FACTOR]);
 
     useEffect(() => {
         updateTargetViewport(); 
-        const intervalId = setInterval(updateTargetViewport, 100);
+        const intervalId = setInterval(updateTargetViewport, 50); // Decreased interval: Was 100ms
         return () => clearInterval(intervalId);
     }, [updateTargetViewport]);
 

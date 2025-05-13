@@ -147,6 +147,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                         shotTracerHandlers={shotTracerHandlers}
                         settings={settings}
                         aimStates={aimStates}
+                        currentPlayerIndex={currentPlayerIndex}
                     />
                 </div>
 

@@ -22,7 +22,7 @@
         *   Hit Opponent (Standard Shot): Round win.
         *   Hit Opponent (Ability Shot): Round win *only if* opponent is Vulnerable (used >=2 abilities).
         *   Hit Self: Round loss.
-        *   Hit Planet/Gas Giant: Projectile removed (unless Gas Giant has specific pass-through logic added later).
+        *   Hit Planet/slinger: Projectile removed (unless slinger has specific pass-through logic added later).
         *   Hit Boundary: Projectile removed (if destructive).
         *   Timeout (45s): Projectile removed.
     *   `useShotTracers` records/displays projectile paths (last 10).
@@ -33,12 +33,12 @@
 **Key Features:**
 *   2-Player PvP via Nostr challenges (`kind:4`) and action sync (`kind:30079`).
 *   Physics-based artillery combat on HTML Canvas (`matter-js`).
-*   Unique Gas Giant mechanics (attractive outer body + short-range repulsive inner core).
+*   Unique slinger mechanics (attractive outer body + short-range repulsive inner core).
 *   Standard planets with attractive gravity.
 *   HP system as resource for 3 distinct abilities: `ZapSplits`, `Magnetar`, `Gyro`.
 *   Best of 3 rounds format.
 *   Random level generation (`useGameInitialization`).
-*   Dynamic camera (`useDynamicViewport`).
+*   Dynamic camera (`useDynamicViewport`) with conditional lerp, increased padding, and faster updates.
 *   Destructive boundaries (default) with bounce toggle setting.
 *   End-of-round score display.
 *   Mobile-first controls (Joystick/Slider) + Keyboard support.
@@ -64,15 +64,15 @@
         *   `screens/PracticeScreen.tsx`: Practice mode container.
         *   `screens/DeveloperSandboxScreen.tsx`: Dev testing container.
         *   `screens/LobbyScreen.tsx`: Lobby view.
-        *   `game/GameRenderer.tsx`: Canvas rendering logic.
+        *   `game/GameRenderer.tsx`: Canvas rendering logic. (Ensures `drawInnerBorder` aligns with logical game view).
         *   `ui_overlays/`: ActionButtons, AimingInterface, PlayerHUD, **EndOfRoundScoreDisplay.tsx** (New).
         *   `ChallengeHandler.tsx`: Nostr challenge logic.
     *   `hooks/`: Custom Hooks
         *   `useGameLogic.ts`: Core state machine, integrates other hooks.
-        *   `useMatterPhysics.ts`: Physics engine, collision logic, **Gas Giant dual-force logic, boundary destruction/bounce logic.**
-        *   `useGameInitialization.ts`: Level generation, **spawning Gas Giant pairs.**
+        *   `useMatterPhysics.ts`: Physics engine, collision logic, **slinger dual-force logic, boundary destruction/bounce logic.**
+        *   `useGameInitialization.ts`: Level generation, **spawning slinger pairs, SLINGER planets (edges at gameView corners), tiered regular planet placement.**
         *   `useShotTracers.ts`: Projectile path history.
-        *   `useDynamicViewport.ts`: Camera control.
+        *   `useDynamicViewport.ts`: Camera control (conditional lerp, `VIEWPORT_PADDING: 400`, `updateTargetViewport` interval: `50ms`, `MAX_VIEW_FACTOR` tested at `3.0`).
         *   `useAuth.ts`: Authentication and NDK management.
         *   `useNDKInit.ts`: NDK singleton helper.
         *   `useGameAssets.ts`: Asset loading.
@@ -95,7 +95,7 @@
 *   Intuitive mobile controls (Joystick/Slider).
 
 **Build Decisions & Implementation Notes:**
-*   SLINGER planets implemented as two overlapping bodies (attractive outer, limited-range repulsive inner) in `useMatterPhysics` and `useGameInitialization`.
+*   SLINGER planets implemented as two overlapping bodies (attractive outer, limited-range repulsive inner) in `useMatterPhysics` and `useGameInitialization`. **Note: Slingers are now single bodies, placed with edges at gameView corners.**
 *   Boundaries are destructive by default; add toggle in `gameSettings.ts` and logic in `useMatterPhysics`.
 *   Abilities named: `ZapSplits`, `Magnetar`, `Gyro`.
 *   Core game state managed centrally by `useGameLogic`.
@@ -105,8 +105,8 @@
 
 **Next Steps (Post-LLD):**
 1.  Review and refine the implementation plan based on this LLD.
-2.  Implement/Update `useMatterPhysics` with Gas Giant dual-force logic (using two bodies) and boundary toggle logic.
-3.  Implement/Update `useGameInitialization` to spawn Gas Giant pairs correctly.
+2.  Implement/Update `useMatterPhysics` with slinger dual-force logic (using two bodies) and boundary toggle logic. **Note: slinger implementation details may need review if distinct from SLINGER planets.**
+3.  Implement/Update `useGameInitialization` to spawn slinger pairs correctly. **Further update: Handle new SLINGER placement (edges at gameView corners) and tiered regular planet placement.**
 4.  Implement the `EndOfRoundScoreDisplay.tsx` component and integrate it with `useGameLogic` state.
 5.  Update ability names in `ActionButtons` and related logic.
 6.  Begin testing core mechanics in `PracticeScreen` and `DeveloperSandboxScreen`.
