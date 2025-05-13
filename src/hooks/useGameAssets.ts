@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react';
 
 // Define the asset paths (relative to /public)
-// Adjust these names to match your actual files in /public/images
+// Adjust these names to match your actual files in /public/assets
 const ASSET_PATHS = {
-    background: '/images/backdrop.png',
-    ship1: '/images/ship_blue.png', // Example: Replace with actual player 1 ship image
-    ship2: '/images/ship_red.png',   // Example: Replace with actual player 2 ship image
-    planet1: '/images/planet_1.png', // Example: Replace/add actual planet images
-    planet2: '/images/planet_2.png',
+    background: '/assets/backdrop.png',
+    ship1: '/assets/ship_blue.png', // Updated path
+    ship2: '/assets/ship_red.png',   // Updated path
+    planet1: '/assets/planet_1.png', // Updated path
+    planet2: '/assets/planet_2.png', // Updated path
     // Add other planets, projectiles, effects sprites here as needed
-    // e.g., projectileStandard: '/images/projectile_std.png',
-    //       projectileSplitter: '/images/projectile_split.png',
+    // e.g., projectileStandard: '/assets/projectile_std.png',
+    //       projectileSplitter: '/assets/projectile_split.png',
 };
 
 type AssetName = keyof typeof ASSET_PATHS;

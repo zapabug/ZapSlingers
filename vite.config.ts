@@ -23,11 +23,11 @@ export default defineConfig({
       includeAssets: [
         'favicon.ico',
         'apple-touch-icon.png',
-        'icons/spaceship_small_blue.png',
-        'icons/spaceship_small_red.png',
-        'icons/backdrop.png',
-        'icons/icon-192.png',
-        'icons/icon-512.png'
+        'assets/spaceship_small_blue.png',
+        'assets/spaceship_small_red.png',
+        'assets/backdrop.png',
+        'assets/icon-192.png',
+        'assets/icon-512.png'
       ],
       manifest: {
         name: 'ZapSlinggers',
@@ -60,6 +60,6 @@ export default defineConfig({
     alias: {
       '@': pathDefault.resolve(__dirname, './src')
     }
-  }
-  // base: '/ZapSlinggers/' // Removed for local development
+  },
+  base: '/ZapSlingers/' // Ensure this is uncommented for GitHub Pages deployment
 })

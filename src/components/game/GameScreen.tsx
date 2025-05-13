@@ -71,10 +71,26 @@ const GameScreen: React.FC<GameScreenProps> = ({
         handleSelectAbility: handleSelectAbility,
     });
 
+    // Style for the game container (background image)
+    const gameContainerStyle = {
+        // Use the background from gameLogic.settings if available, otherwise default
+        // backgroundImage: `url(${gameLogic.settings?.BACKGROUND_IMAGE_URL || '/icons/backdrop.png'})`,
+        // TEMP: Hardcode for now until settings path is confirmed
+        // backgroundImage: `url('/icons/backdrop.png')`,
+    };
+
+    if (!levelData) {
+        return (
+            <div className="w-full h-full flex items-center justify-center bg-black text-white">
+                Loading Level...
+            </div>
+        );
+    }
+
     return (
-        <div className="relative w-full h-dvh bg-black text-white overflow-hidden flex flex-col">
+        <div className="relative w-full h-dvh bg-black text-white overflow-hidden flex flex-col" style={gameContainerStyle}>
             <div className="absolute inset-0 bg-black border-t-2 border-yellow-600">
-                <div className="absolute inset-0 bg-[url('/backdrop.png')] bg-no-repeat bg-fixed bg-top"></div>
+                <div className="absolute inset-0 bg-[url('/assets/backdrop.png')] bg-no-repeat bg-fixed bg-top"></div>
             </div>
             <div className="flex-shrink-0 w-full flex justify-start p-2 bg-gray-800 shadow-md z-20">
                 <button
