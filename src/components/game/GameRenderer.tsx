@@ -6,6 +6,11 @@ import { useDynamicViewport } from '../../hooks/useDynamicViewport';
 import { UseGameLogicReturn } from '../../hooks/useGameLogic';
 import type { GameSettingsProfile } from '../../config/gameSettings';
 
+// Import assets directly
+import blueShipImagePath from '/assets/spaceship_small_blue.png';
+import redShipImagePath from '/assets/spaceship_small_red.png';
+import backdropImagePath from '/assets/backdrop.png';
+
 // Define props for the GameRenderer component
 interface GameRendererProps {
   physicsHandles: MatterPhysicsHandles | null;
@@ -339,18 +344,17 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
 
   // Load images
   useEffect(() => {
-    const blueImg = new Image();
-    blueImg.src = '/assets/spaceship_small_blue.png'; // Assuming path relative to public
-    blueImg.onload = () => setBlueShipImg(blueImg);
+    const blueImgInstance = new Image();
+    blueImgInstance.src = blueShipImagePath; // Use imported path
+    blueImgInstance.onload = () => setBlueShipImg(blueImgInstance);
 
-    const redImg = new Image();
-    redImg.src = '/assets/spaceship_small_red.png';   // Assuming path relative to public
-    redImg.onload = () => setRedShipImg(redImg);
+    const redImgInstance = new Image();
+    redImgInstance.src = redShipImagePath; // Use imported path
+    redImgInstance.onload = () => setRedShipImg(redImgInstance);
 
-    const background = new Image();
-    background.src = '/assets/backdrop.png'; // Corrected path
-    background.onload = () => setBgImg(background);
-
+    const backgroundImgInstance = new Image();
+    backgroundImgInstance.src = backdropImagePath; // Use imported path
+    backgroundImgInstance.onload = () => setBgImg(backgroundImgInstance);
   }, []); // Empty dependency array to run once on mount
 
   // --- Render Loop ---
@@ -451,6 +455,8 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
   return (
       <canvas 
           ref={canvasRef} 
+          width={canvasSize.width}
+          height={canvasSize.height}
           className="w-full h-full block bg-black"
       />
   );

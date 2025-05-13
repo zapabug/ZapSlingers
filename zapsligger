@@ -1,6 +1,6 @@
 # LLM Context Dump: Zapslingers Project
 
-**Date:** YYYY-MM-DD HH:MM
+**Date:** YYYY-MM-DD HH:MM (Update to current date)
 
 **Objective:** Provide a comprehensive context package for the Zapslingers project, suitable for onboarding an LLM or developer.
 
@@ -22,6 +22,13 @@ Zapslingers is a 2-player, turn-based steampunk space artillery game. It feature
     *   **Boundaries:** Destructive by default, with a configurable setting (`gameSettings.ts`) to enable bouncing for sandbox/future modes.
     *   **Abilities:** Final names chosen: `ZapSplits` (Splitter), `Magnetar` (Gravity/Magnetic), `Gyro` (Plastic). HP (25) cost and usage limits (3 total/1 per type per match) remain.
     *   **UX:** No intro pop-up, no tooltips. Added explicit end-of-round score display (e.g., "1 - 0").
+*   **Post-LLD Debugging & Refinement Sprint (Recent):**
+    *   UI consolidated (`HpDisplay.tsx` removed), aiming indicator styled.
+    *   Damage logic in `useGameLogic.ts` updated (100% HP standard, 50% HP ability).
+    *   PWA configured for GitHub Pages: `base` path (`/ZapSlingers/`), manifest updates (`scope`, `start_url`, icon paths).
+    *   Asset handling changed to direct ESM imports.
+    *   Deployment script (`documentation/run`) updated with `404.html` trick.
+    *   Addressed various TypeScript errors, ESLint warnings. Noted `tseep` warning and ongoing `GameRenderer.tsx` linter task.
 
 **3. Final Low-Level Design (LLD):**
 
@@ -51,5 +58,6 @@ To provide full context, ensure the system processes the following links along w
 4.  Use @<documentation/docs/layout.md> to understand the existing code structure and component responsibilities.
 5.  Use @<documentation/docs/Gameplay.md> and @<documentation/docs/Gamemodes.md> for foundational rules and mode descriptions.
 6.  Implement features according to the LLD, placing code within the structure outlined in @<documentation/docs/layout.md>. Modify hooks like `useMatterPhysics` and `useGameInitialization` as specified in the LLD.
+7.  Consult the latest Interaction Log in @<documentation/docs/Planning.md> (Interaction 18 onwards) and updated notes in @<documentation/docs/Build.md> for details on recent bug fixes, PWA configurations, and build process changes when troubleshooting or continuing development.
 
 --- 

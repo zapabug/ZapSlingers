@@ -37,17 +37,17 @@ export default defineConfig({
         background_color: '#111827', // Approx bg-gray-900
         display: 'fullscreen', // Request fullscreen display
         orientation: 'landscape', // Request landscape orientation
-        scope: '/',
-        start_url: '/',
+        scope: '/ZapSlingers/', // Explicitly set scope based on base path
+        start_url: '/ZapSlingers/', // Explicitly set start_url based on base path
         icons: [
           {
-            src: '/icons/icon-192.png', // Updated to match actual filename
+            src: '/assets/icon-192.png', // Path relative to public, Vite handles base
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any maskable'
           },
           {
-            src: '/icons/icon-512.png', // Updated to match actual filename
+            src: '/assets/icon-512.png', // Path relative to public, Vite handles base
             sizes: '512x512',
             type: 'image/png'
           }
