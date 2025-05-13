@@ -1,6 +1,6 @@
 {
-  "name": "Zaplinggers",
-  "short_name": "Zaplinggers",
+  "name": "Zapslingers",
+  "short_name": "Zapslingers",
   "description": "A tactical multiplayer Nostr game.",
   "start_url": "/",
   "display": "standalone",
