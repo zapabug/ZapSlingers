@@ -6,15 +6,15 @@ export type AbilityType = 'splitter' | 'gravity' | 'plastic' | 'splitter_fragmen
 interface ActionButtonsProps {
   onFire: () => void;
   selectedAbility: AbilityType | null;
-  onAbilitySelect: (abilityType: AbilityType) => void; // Changed signature to NOT accept null for selection
-  // --- ADDED Props ---
+  onAbilitySelect: (abilityType: AbilityType) => void;
   usedAbilities: Set<AbilityType>;
   currentHp: number;
   abilityCost: number;
   maxAbilityUsesTotal: number;
   maxAbilityUsesPerType: number;
-  disabled: boolean; // General disabled state (e.g., not player's turn)
-  availableAbilities: AbilityType[]; // Add prop for available abilities
+  disabled: boolean;
+  availableAbilities: AbilityType[];
+  showTooltips: boolean; // New prop for conditional tooltips
 }
 
 // Removed unused AbilityIcon component
@@ -33,7 +33,8 @@ const ActionButtons: React.FC<ActionButtonsProps> = (props) => {
     maxAbilityUsesTotal,
     maxAbilityUsesPerType,
     disabled,
-    availableAbilities, // Destructure new prop
+    availableAbilities,
+    showTooltips, // Destructure new prop
   } = props;
 
   const radius = 65; // Increased from 40 to give more space
@@ -55,6 +56,23 @@ const ActionButtons: React.FC<ActionButtonsProps> = (props) => {
       // Logic to determine if it's a select or deselect is now handled in GameScreen
       // Here, we just call the handler passed down.
       onAbilitySelect(ability);
+  };
+
+  const getAbilityTooltip = (ability: AbilityType, abilitiesOfTypeUsed: number) => {
+    const baseTitle = 
+      ability === 'splitter' ? 'Splitter 🔱: Splits into 3 after a short time.' :
+      ability === 'gravity' ? 'Gravity 🧲: Projectile is attracted towards opponent ship.' :
+      ability === 'plastic' ? 'Plastic 🚀: Less affected by planet gravity.' :
+      ability; // Fallback
+
+    if (showTooltips) {
+      const isUsedMaxPerType = abilitiesOfTypeUsed >= maxAbilityUsesPerType;
+      const isUsedMaxTotal = usedAbilities.size >= maxAbilityUsesTotal;
+      const hasEnoughHp = currentHp >= abilityCost;
+      const isButtonDisabled = disabled || isUsedMaxPerType || isUsedMaxTotal || !hasEnoughHp;
+      return `${baseTitle} (Cost: ${abilityCost} HP) - Used ${abilitiesOfTypeUsed}/${maxAbilityUsesPerType} (Total: ${usedAbilities.size}/${maxAbilityUsesTotal}) - ${isButtonDisabled ? 'Unavailable' : 'Available'}`;
+    }
+    return ability.charAt(0).toUpperCase() + ability.slice(1); // Simple title if not showing detailed tooltips
   };
 
   return (
@@ -110,18 +128,13 @@ const ActionButtons: React.FC<ActionButtonsProps> = (props) => {
                 top: '0px',
                 left: '0px'
               }}
-              title={(
-                ability === 'splitter' ? 'splitter 🔱: Splits into 3 after a short time.' :
-                ability === 'gravity' ? 'Gravity 🧲: Projectile is attracted towards opponent ship.' :
-                ability === 'plastic' ? 'Plastic 🌬️: Less affected by planet gravity.' :
-                ability // Fallback
-              ) + ` (Cost: ${abilityCost} HP) - Used ${abilitiesOfTypeUsed}/${maxAbilityUsesPerType} (Total: ${usedAbilities.size}/${maxAbilityUsesTotal}) - ${isButtonDisabled ? 'Unavailable' : 'Available'}`}
+              title={getAbilityTooltip(ability, abilitiesOfTypeUsed)}
             >
               {/* Emojis updated */}
               {
                 ability === 'splitter' ? '🔱' : 
                 ability === 'gravity' ? '🧲' : 
-                ability === 'plastic' ? '🌬️' : 
+                ability === 'plastic' ? '🚀' :
                 ability.slice(0,3) // Fallback just in case
               }
             </button>

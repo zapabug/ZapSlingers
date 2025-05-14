@@ -64,7 +64,7 @@ body {
   width: 100%;
 
   /* Add safe area padding */
-  padding-top: env(safe-area-inset-top);
+  /* padding-top: env(safe-area-inset-top); */ /* Intentionally removed to allow canvas to fill screen top */
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);

@@ -116,7 +116,9 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
     const maxAttemptsPlanets = 750;
     let normalPlanetsPlaced = 0;
     let orangePlanetsPlaced = 0;
-    const totalPlanetsToPlace = NUM_PLANETS + NUM_SLINGGERS; // Changed from NUM_SLINGGER_PLANETS
+    const totalPlanetsToPlace = NUM_PLANETS + NUM_SLINGGERS;
+
+    let normalPlanetImageCounter = 0; // Counter for cycling planet images
 
     while (planets.length < totalPlanetsToPlace && attemptsPlanets < maxAttemptsPlanets) {
         attemptsPlanets++;
@@ -240,10 +242,12 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
         
         // If not successfully placed as an orange planet at a corner, try placing as a normal planet
         if (!placedSuccessfully && isNormalCandidate) {
-            isOrangePlanetForThisAttempt = false; // Ensure it's marked as normal
+            isOrangePlanetForThisAttempt = false; // Ensure it's marked as normal for the following placement logic
             let normalAttempts = 0;
             const maxNormalAttempts = 20; // Try a few times to find a spot for a normal planet
+            let collision = false; // Declare collision here
             do {
+                collision = false; // Reset for each attempt
                 let currentSpawnMinX, currentSpawnMaxX, currentSpawnMinY, currentSpawnMaxY;
 
                 if (normalPlanetsPlaced < 3) {
@@ -269,7 +273,6 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
                 x = Math.random() * (currentSpawnMaxX - currentSpawnMinX) + currentSpawnMinX;
                 y = Math.random() * (currentSpawnMaxY - currentSpawnMinY) + currentSpawnMinY;
                 
-                let collision = false;
                 for (const p of planets) {
                     const dist = calculateDistance({ x: x, y: y }, p.position);
                     if (dist < radiusForAttempt + (p.plugin?.Zapslingers?.radius || PLANET_MIN_RADIUS) + MIN_PLANET_PLANET_DISTANCE) {
@@ -291,31 +294,45 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
                     break;
                 }
                 normalAttempts++;
-            } while (normalAttempts < maxNormalAttempts);
+            } while (collision && normalAttempts < maxNormalAttempts);
+
+            if (!collision) {
+                placedSuccessfully = true;
+                // console.log(`[InitDebug] Normal Planet ${normalPlanetsPlaced + 1} PLACED at X=${x.toFixed(2)}, Y=${y.toFixed(2)}, R=${radiusForAttempt.toFixed(2)}`);
+            } else {
+                // console.log(`[InitDebug] Normal Planet ${normalPlanetsPlaced + 1} FAILED placement.`);
+            }
         }
 
         if (placedSuccessfully) {
-            const label = isOrangePlanetForThisAttempt ? 'slingger-planet' : 'planet';
-            const newPlanet = Bodies.circle(x, y, radiusForAttempt, {
+            const planetLabel = isOrangePlanetForThisAttempt ? 'slingger-planet' : `planet-${normalPlanetsPlaced}`;
+            const planetBody = Bodies.circle(x, y, radiusForAttempt, {
                 isStatic: true,
-                label: label,
-                friction: 0.5, // Example: make configurable or remove if not needed
-                restitution: 0.5, // Example
+                friction: 0.5,
+                restitution: 0.5,
+                label: planetLabel,
                 plugin: {
                     Zapslingers: {
                         radius: radiusForAttempt,
-                        type: label,
+                        type: isOrangePlanetForThisAttempt ? 'slingger' : 'normal',
+                        // Assign imageIndex only for normal planets
+                        ...( !isOrangePlanetForThisAttempt && { imageIndex: normalPlanetImageCounter % 4 })
                     }
                 }
             });
-            planets.push(newPlanet);
+
+            planets.push(planetBody);
+
             if (isOrangePlanetForThisAttempt) {
                 orangePlanetsPlaced++;
             } else {
                 normalPlanetsPlaced++;
+                if (!isOrangePlanetForThisAttempt) { // Only increment image counter for actual normal planets
+                    normalPlanetImageCounter++;
+                }
             }
         }
-    } // End while loop for planet placement
+    } // End while loop for placing planets
 
     if (planets.length < totalPlanetsToPlace) {
         console.warn(`[generateInitialPositions] Could only place ${planets.length}/${totalPlanetsToPlace} total planets after ${maxAttemptsPlanets} attempts.`);

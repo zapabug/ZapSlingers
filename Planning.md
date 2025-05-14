@@ -229,3 +229,128 @@ This sprint focused on aligning the visual gameplay area with logical definition
     *   Any subsequent regular planets (4th, 5th, etc., if `NUM_PLANETS > 3`) can now be placed anywhere within the entire `VIRTUAL_WIDTH` and `VIRTUAL_HEIGHT` of the map.
     *   All placements still respect existing collision/overlap rules (minimum distance from other planets and ships).
 - **Outcome:** Allows for more dispersed and potentially challenging level layouts when using a higher number of regular planets. 
+
+## Recent Updates (2024-07-15)
+
+### Core Gameplay & Rendering:
+*   **TypeScript Fix:** Resolved a `currentPlayerIndex` prop error in `GameRenderer` by correctly passing `myPlayerIndex` from `GameScreen.tsx`.
+*   **Planet & Slinger Visuals:**
+    *   Integrated new `.png` images for 4 types of regular planets and 1 type of slinger object, loaded from `/public/assets/`.
+    *   Planets are now assigned one of four images sequentially during level generation (`planet1.png` - `planet4.png`).
+    *   Slingers consistently use `slinger.png`.
+    *   Updated `GameRenderer.tsx` to display these images, replacing previous gradient-based rendering (with gradient as fallback).
+    *   Modified `useGameInitialization.ts` to assign an `imageIndex` to planet bodies for texture selection and ensure correct labels (`planet-X` for normal, `slingger-planet` for slingers).
+*   **Planet Gravity Fix:**
+    *   Adjusted `useMatterPhysics.ts` to correctly apply gravity to normal planets after their labels were updated (from `'planet'` to `planet-X`). The physics engine now recognizes these new labels for gravitational calculations.
+
+### Camera & Viewport (`useDynamicViewport.ts`):
+*   **Responsiveness & "Hunting" Issue:**
+    *   Iteratively adjusted camera dynamics to address projectiles going out of focus and abrupt camera refocusing.
+    *   The primary fix involved removing the "snap-back" logic in the camera's LERP (smooth interpolation) update. The camera now always transitions smoothly, even when zooming back to the default game view.
+    *   Viewport parameters have been tuned (reflecting latest user adjustments and previous changes):
+        *   `MAX_VIEW_FACTOR = 2.75`
+        *   `VIEWPORT_PADDING = 50`
+        *   `ZOOM_LERP_FACTOR = 0.8`
+        *   `updateTargetViewport` interval: `30ms`
+
+### Application & Assets:
+*   **Icon Update:**
+    *   Replaced the default Vite icon with a new application icon (`icon.png`).
+    *   Updated `index.html` to reference `/assets/icon.png`.
+    *   Updated `public/manifest.json` to use `/assets/icon-192.png` and `/assets/icon-152.png` for PWA and "Add to Home Screen" functionality.
+
+## Sprint X+2: Gameplay Area Definition, Camera & Planet Placement Refinements (YYYY-MM-DD)
+
+This sprint focused on aligning the visual gameplay area with logical definitions, refining camera behavior for better projectile tracking, and adjusting planet placement rules.
+
+### Slingger Planet Placement & Game View Alignment
+- **Initial Problem:** Slingger planets, intended for corners, were either not appearing correctly or their placement felt inconsistent with the visible "golden inner border."
+- **Diagnosis & Solution:**
+    1.  **Logical vs. Visual Game View:** Discovered that the `drawInnerBorder` function in `GameRenderer.tsx` was drawing a border much larger than the logical `gameView` (defined by `GAME_VIEW_WIDTH_FACTOR` & `GAME_VIEW_HEIGHT_FACTOR`) used for placements and camera logic.
+        *   **Fix:** Modified `drawInnerBorder` to use these factors, ensuring the visible golden border accurately represents the intended gameplay area. This was crucial for visual consistency.
+    2.  **Slingger Placement Iteration:**
+        *   **Goal:** Place Slinggers at the corners of the (now correctly defined) `gameView`, fully outside its boundary, and maintaining a diagonal opposition.
+        *   Attempt 1: Placing Slingger *centers* directly on `gameView` corners. This resulted in planets being half-inside, half-outside.
+        *   Attempt 2 (Final): Adjusted placement in `useGameInitialization.ts` to offset Slingger centers by their radius from the `gameView` corners. This positions their *edges* as touching the corners, ensuring they are fully outside.
+            *   First Slingger: Edge touches Bottom-Left corner of `gameView`.
+            *   Second Slingger: Edge touches Top-Right corner of `gameView`.
+- **Outcome:** Slingger planets are now consistently placed just outside the visible and logical main gameplay area, at diagonally opposite corners, fulfilling the design intent.
+
+### Camera (`useDynamicViewport.ts`) Adjustments
+- **Initial Zoom & Lerp Effect:**
+    *   **Problem:** Camera felt "slightly more zoomed in" at the start of a round; initial attempt to remove all lerping made the camera feel "laggy."
+    *   **Solution:** Implemented a conditional lerp. The camera snaps instantly to the `fixedGameView` when no projectiles are active. When projectiles are active and cause the view to expand/contract, `ZOOM_LERP_FACTOR` is used for smooth transitions. (A linter issue necessitated defining `ZOOM_LERP_FACTOR` within the hook itself).
+- **Projectile Visibility & Tracking:**
+    *   **Problem:** Projectiles were sometimes going out of view before the camera could react and zoom out.
+    *   **Solution:**
+        *   Increased `VIEWPORT_PADDING` from `200` to `400` to give the camera a larger buffer.
+        *   Decreased the `updateTargetViewport` interval from `100ms` to `50ms` for faster calculation of the camera's target view.
+- **Maximum Zoom Extent:**
+    *   **Problem:** User reported camera not displaying further than the `VIRTUAL_WIDTH`.
+    *   **Investigation:** `MAX_VIEW_FACTOR` was `1.5`, which should allow zooming beyond `VIRTUAL_WIDTH`.
+    *   **Test:** Temporarily increased `MAX_VIEW_FACTOR` from `1.5` to `3.0` to definitively test if the camera *can* zoom out much further if projectile positions require it. This helps confirm if the previous limit was too restrictive or if projectiles weren't going far enough to trigger larger zooms.
+
+### Regular Planet Placement Tiering
+- **New Requirement:** Add more placement variety for regular (non-slingger) planets when many are configured.
+- **Solution (`useGameInitialization.ts`):**
+    *   The first three regular planets continue to be placed within the more restricted, centrally-biased `planetSpawnArea`.
+    *   Any subsequent regular planets (4th, 5th, etc., if `NUM_PLANETS > 3`) can now be placed anywhere within the entire `VIRTUAL_WIDTH` and `VIRTUAL_HEIGHT` of the map.
+    *   All placements still respect existing collision/overlap rules (minimum distance from other planets and ships).
+- **Outcome:** Allows for more dispersed and potentially challenging level layouts when using a higher number of regular planets. 
+
+## Game UI Enhancements
+
+- [x] Set all UI overlays (HUDs, action buttons, close button) to 50% opacity for better game visibility (primarily `GameScreen`).
+- [x] Change plastic ability emoji to a rocket (🚀) and fixed display issue.
+- [x] Implement conditional tooltips for abilities: detailed tooltips shown only on `PracticeScreen`, basic titles otherwise.
+- [x] Added a toggle button ("i") on `PracticeScreen` to show/hide ability tooltips.
+- [x] Implemented HUD and top-bar UI elements hiding on `PracticeScreen` when joystick is actively being used for aiming.
+- [x] Extended joystick-based UI hiding (including ActionButtons using `hidden` class) to `GameScreen` and `DeveloperSandboxScreen`.
+- [x] Adjusted PlayerHUD positioning on `PracticeScreen` to prevent overlap issues with top buttons.
+- [x] Standardized top button ("X", "i") backgrounds to `bg-black/75` (75% opacity black background).
+
+## Gameplay Improvements
+
+- [x] Implement keyboard shortcuts for selecting abilities:
+    - 'a' for Splitter
+    - 's' for Gravity (Magnet)
+    - 'd' for Plastic
+
+## Gameplay Area Definition, Camera & Planet Placement Refinements (YYYY-MM-DD)
+
+This sprint focused on aligning the visual gameplay area with logical definitions, refining camera behavior for better projectile tracking, and adjusting planet placement rules.
+
+### Slingger Planet Placement & Game View Alignment
+- **Initial Problem:** Slingger planets, intended for corners, were either not appearing correctly or their placement felt inconsistent with the visible "golden inner border."
+- **Diagnosis & Solution:**
+    1.  **Logical vs. Visual Game View:** Discovered that the `drawInnerBorder` function in `GameRenderer.tsx` was drawing a border much larger than the logical `gameView` (defined by `GAME_VIEW_WIDTH_FACTOR` & `GAME_VIEW_HEIGHT_FACTOR`) used for placements and camera logic.
+        *   **Fix:** Modified `drawInnerBorder` to use these factors, ensuring the visible golden border accurately represents the intended gameplay area. This was crucial for visual consistency.
+    2.  **Slingger Placement Iteration:**
+        *   **Goal:** Place Slinggers at the corners of the (now correctly defined) `gameView`, fully outside its boundary, and maintaining a diagonal opposition.
+        *   Attempt 1: Placing Slingger *centers* directly on `gameView` corners. This resulted in planets being half-inside, half-outside.
+        *   Attempt 2 (Final): Adjusted placement in `useGameInitialization.ts` to offset Slingger centers by their radius from the `gameView` corners. This positions their *edges* as touching the corners, ensuring they are fully outside.
+            *   First Slingger: Edge touches Bottom-Left corner of `gameView`.
+            *   Second Slingger: Edge touches Top-Right corner of `gameView`.
+- **Outcome:** Slingger planets are now consistently placed just outside the visible and logical main gameplay area, at diagonally opposite corners, fulfilling the design intent.
+
+### Camera (`useDynamicViewport.ts`) Adjustments
+- **Initial Zoom & Lerp Effect:**
+    *   **Problem:** Camera felt "slightly more zoomed in" at the start of a round; initial attempt to remove all lerping made the camera feel "laggy."
+    *   **Solution:** Implemented a conditional lerp. The camera snaps instantly to the `fixedGameView` when no projectiles are active. When projectiles are active and cause the view to expand/contract, `ZOOM_LERP_FACTOR` is used for smooth transitions. (A linter issue necessitated defining `ZOOM_LERP_FACTOR` within the hook itself).
+- **Projectile Visibility & Tracking:**
+    *   **Problem:** Projectiles were sometimes going out of view before the camera could react and zoom out.
+    *   **Solution:**
+        *   Increased `VIEWPORT_PADDING` from `200` to `400` to give the camera a larger buffer.
+        *   Decreased the `updateTargetViewport` interval from `100ms` to `50ms` for faster calculation of the camera's target view.
+- **Maximum Zoom Extent:**
+    *   **Problem:** User reported camera not displaying further than the `VIRTUAL_WIDTH`.
+    *   **Investigation:** `MAX_VIEW_FACTOR` was `1.5`, which should allow zooming beyond `VIRTUAL_WIDTH`.
+    *   **Test:** Temporarily increased `MAX_VIEW_FACTOR` from `1.5` to `3.0` to definitively test if the camera *can* zoom out much further if projectile positions require it. This helps confirm if the previous limit was too restrictive or if projectiles weren't going far enough to trigger larger zooms.
+
+### Regular Planet Placement Tiering
+- **New Requirement:** Add more placement variety for regular (non-slingger) planets when many are configured.
+- **Solution (`useGameInitialization.ts`):**
+    *   The first three regular planets continue to be placed within the more restricted, centrally-biased `planetSpawnArea`.
+    *   Any subsequent regular planets (4th, 5th, etc., if `NUM_PLANETS > 3`) can now be placed anywhere within the entire `VIRTUAL_WIDTH` and `VIRTUAL_HEIGHT` of the map.
+    *   All placements still respect existing collision/overlap rules (minimum distance from other planets and ships).
+- **Outcome:** Allows for more dispersed and potentially challenging level layouts when using a higher number of regular planets. 

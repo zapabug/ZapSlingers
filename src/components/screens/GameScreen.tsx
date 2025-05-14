@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import GameRenderer from '../game/GameRenderer';
-import ActionButtons from '../ui_overlays/ActionButtons';
+import ActionButtons, { AbilityType } from '../ui_overlays/ActionButtons';
 import { PlayerHUD } from '../ui_overlays/PlayerHUD';
+import AimingInterface from '../ui_overlays/AimingInterface';
 import { useGameLogic } from '../../hooks/useGameLogic';
 import { GameSettingsProfile } from '../../config/gameSettings';
 import NDK from '@nostr-dev-kit/ndk';
@@ -28,6 +29,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
   settings,
   mode,
 }) => {
+  const [isJoystickActive, setIsJoystickActive] = useState(false);
+
   const {
     playerStates,
     currentPlayerIndex,
@@ -35,6 +38,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
     selectedAbility,
     handleFire,
     handleSelectAbility,
+    handleAimChange,
     myPlayerIndex,
     physicsHandles,
     shotTracerHandlers,
@@ -51,10 +55,30 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const showPlayer0Controls = myPlayerIndex === 0 && currentPlayerIndex === 0;
   const showPlayer1Controls = myPlayerIndex === 1 && currentPlayerIndex === 1;
   const isMyTurn = myPlayerIndex === currentPlayerIndex;
+  const currentAim = aimStates[myPlayerIndex];
 
   // Derive player pubkeys based on my index
   const player0Pubkey = myPlayerIndex === 0 ? localPlayerPubkey : opponentPubkey;
   const player1Pubkey = myPlayerIndex === 1 ? localPlayerPubkey : opponentPubkey;
+
+  // Keyboard controls for abilities
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!isMyTurn) return;
+      let abilityToSelect: AbilityType | null = null;
+      switch (event.key.toLowerCase()) {
+        case 'a': abilityToSelect = 'splitter'; break;
+        case 's': abilityToSelect = 'gravity'; break;
+        case 'd': abilityToSelect = 'plastic'; break;
+        default: return;
+      }
+      if (abilityToSelect && settings.AVAILABLE_ABILITIES.includes(abilityToSelect)) {
+        handleSelectAbility(abilityToSelect);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMyTurn, handleSelectAbility, settings.AVAILABLE_ABILITIES]);
 
   if (!physicsHandles) {
     return <div className="w-full h-full flex items-center justify-center">Initializing Physics...</div>;
@@ -62,64 +86,63 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
   return (
     <div className="relative w-full h-screen flex flex-col bg-black text-white overflow-hidden">
-      {/* Minimalist Top-Right Close Button */}
+      {/* Top-Right Close Button */}
       <button
           onClick={onBackToMenu}
-          className="absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white"
+          className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white opacity-50 bg-black/30 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
           aria-label="Back to Menu"
       >
           X
       </button>
 
-      <div className="absolute top-0 left-0 w-1/3 z-10 p-2">
-        <PlayerHUD
-          pubkey={player0Pubkey}
-          currentHp={playerStates[0].hp}
-          maxHp={settings.MAX_HP}
-          isPlayer1={true}
-          ndk={ndk}
-        />
+      {/* Player HUDs */}
+      <div className={`absolute top-0 left-0 w-1/3 z-10 p-2 opacity-50 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+        <PlayerHUD pubkey={player0Pubkey} currentHp={playerStates[0].hp} maxHp={settings.MAX_HP} isPlayer1={true} ndk={ndk} />
       </div>
-      <div className="absolute top-0 right-0 w-1/3 z-10 p-2 flex justify-end">
-        <PlayerHUD
-          pubkey={player1Pubkey}
-          currentHp={playerStates[1].hp}
-          maxHp={settings.MAX_HP}
-          isPlayer1={false}
-          ndk={ndk}
-        />
+      <div className={`absolute top-0 right-0 w-1/3 z-10 p-2 flex justify-end opacity-50 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+        <PlayerHUD pubkey={player1Pubkey} currentHp={playerStates[1].hp} maxHp={settings.MAX_HP} isPlayer1={false} ndk={ndk} />
       </div>
 
-      <div className={`absolute bottom-0 left-0 right-0 z-10 flex justify-center p-4 ${isMyTurn ? '' : 'opacity-50 pointer-events-none'}`}>
+      {/* Aiming Interface for current player if it's their turn */}
+      {isMyTurn && (
+        <div className="absolute bottom-4 left-4 z-10 pointer-events-auto flex flex-col items-start max-w-xs">
+            <AimingInterface
+                currentAngle={currentAim.angle}
+                currentPower={currentAim.power}
+                onAimChange={handleAimChange}
+                onAimStart={() => setIsJoystickActive(true)}
+                onAimEnd={() => setIsJoystickActive(false)}
+            />
+        </div>
+      )}
+
+      {/* Action Buttons Area */}
+      <div className={`absolute bottom-0 left-0 right-0 z-10 flex justify-center p-4 opacity-50 ${isJoystickActive && isMyTurn ? 'hidden' : ''} ${isMyTurn ? '' : 'pointer-events-none'}`}>
         {(showPlayer0Controls || showPlayer1Controls) && (
             <ActionButtons
               onFire={handleFire}
               selectedAbility={selectedAbility}
-            onAbilitySelect={handleSelectAbility}
-            usedAbilities={playerStates[currentPlayerIndex].usedAbilities}
-            currentHp={playerStates[currentPlayerIndex].hp}
-            abilityCost={settings.ABILITY_COST_HP}
-            maxAbilityUsesTotal={settings.MAX_ABILITIES_TOTAL}
-            maxAbilityUsesPerType={settings.MAX_ABILITIES_PER_TYPE}
-            availableAbilities={settings.AVAILABLE_ABILITIES}
-            disabled={!isMyTurn}
-          />
+              onAbilitySelect={handleSelectAbility}
+              usedAbilities={playerStates[currentPlayerIndex].usedAbilities}
+              currentHp={playerStates[currentPlayerIndex].hp}
+              abilityCost={settings.ABILITY_COST_HP}
+              maxAbilityUsesTotal={settings.MAX_ABILITIES_TOTAL}
+              maxAbilityUsesPerType={settings.MAX_ABILITIES_PER_TYPE}
+              availableAbilities={settings.AVAILABLE_ABILITIES}
+              disabled={!isMyTurn}
+              showTooltips={false}
+            />
         )}
         {!isMyTurn && (
-          <div className="text-center text-gray-400 bg-black/50 p-2 rounded">
+          <div className="text-center text-gray-400 bg-black/50 p-2 rounded opacity-100">
             Waiting for opponent...
           </div>
         )}
-             </div>
+      </div>
 
+      {/* Game Renderer */}
       <div className="absolute inset-0 z-0">
-        <GameRenderer 
-          physicsHandles={physicsHandles}
-          shotTracerHandlers={shotTracerHandlers}
-          settings={settings}
-          aimStates={aimStates}
-          currentPlayerIndex={currentPlayerIndex}
-        />
+        <GameRenderer physicsHandles={physicsHandles} shotTracerHandlers={shotTracerHandlers} settings={settings} aimStates={aimStates} currentPlayerIndex={currentPlayerIndex} />
       </div>
     </div>
   );

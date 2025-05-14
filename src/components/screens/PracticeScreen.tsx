@@ -1,5 +1,5 @@
 'use strict';
-import React, { /* useEffect, */ useCallback } from 'react';
+import React, { /* useEffect, */ useCallback, useState } from 'react';
 import NDK, { NDKUser } from '@nostr-dev-kit/ndk'; // Import NDK types
 import GameRenderer /*, { GameRendererRef } */ from '../game/GameRenderer'; // Renderer ref not needed directly here
 import AimingInterface from '../ui_overlays/AimingInterface'; // Adjust path
@@ -24,6 +24,9 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
     currentUser, 
     onBackToMenu 
 }) => {
+    const [showPracticeTooltips, setShowPracticeTooltips] = useState(true);
+    const [isJoystickActive, setIsJoystickActive] = useState(false); // New state for joystick activity
+
     // Get opponent pubkey from npub using NDKUser
     let opponentPubkey: string;
     try {
@@ -95,25 +98,27 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
     // --- Return JSX (Similar structure to GameScreen, connected to hook) --- 
     return (
         <div className="relative w-full h-dvh bg-black text-white overflow-hidden flex flex-col">
-            {/* REMOVED Absolute Back Button */}
-            {/* <button 
-                onClick={onBackToMenu}
-                className="absolute top-2 left-2 z-20 px-3 py-1 bg-gray-700 hover:bg-gray-600 rounded text-xs font-semibold"
+            {/* Tooltip Toggle Button */}
+            <button
+                onClick={() => setShowPracticeTooltips(!showPracticeTooltips)}
+                className={`absolute top-2 left-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 hover:bg-white/20 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+                aria-label="Toggle Tooltips"
+                title={showPracticeTooltips ? 'Hide Ability Tooltips' : 'Show Ability Tooltips'}
             >
-                &larr; Back to Menu
-            </button> */}
+                i
+            </button>
 
             {/* ADD Minimalist Top-Right Close Button */}
             <button
                 onClick={onBackToMenu}
-                className="absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white"
+                className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
                 aria-label="Back to Menu"
             >
                 X
             </button>
 
             {/* ADD Minimalist Top-Center Score/Round Display */}
-            <div className="absolute top-2 left-1/2 transform -translate-x-1/2 z-20 flex items-center space-x-4 px-3 py-1 bg-black/30 rounded">
+            <div className={`absolute top-2 left-1/2 transform -translate-x-1/2 z-20 flex items-center space-x-4 px-3 py-1 bg-black/30 rounded transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                 <span className="text-sm font-semibold text-yellow-300">Round: {currentRound} / {settings.MAX_ROUNDS}</span>
                 <span className="text-sm font-semibold text-yellow-300">Score: {score[0]} - {score[1]}</span>
             </div>
@@ -121,7 +126,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
             {/* Game Area Container (takes remaining space) - Now takes full height */}
             <div className="relative flex-grow w-full h-full">
                 {/* Player HUDs - Adjusted slightly */}
-                <div className="absolute top-8 left-2 z-10 pointer-events-auto"> {/* Moved down slightly */}
+                <div className={`absolute top-2 left-2 z-10 pointer-events-auto transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                     <PlayerHUD
                         pubkey={currentUser.pubkey} // Player 1 (local user)
                         currentHp={playerStates[0].hp} // Use index 0 state
@@ -130,7 +135,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                         ndk={ndk}
                     />
                 </div>
-                <div className="absolute top-8 right-2 z-10 pointer-events-auto"> {/* Moved down slightly */}
+                <div className={`absolute top-2 right-2 z-10 pointer-events-auto transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                     <PlayerHUD
                         pubkey={opponentPubkey} // Player 2 (use derived opponent pubkey)
                         currentHp={playerStates[1].hp} // Use index 1 state
@@ -157,11 +162,13 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                         currentAngle={currentAim.angle} // Use current player's aim angle
                         currentPower={currentAim.power} // Use current player's aim power
                         onAimChange={handleAimChange} // Use handler from hook
+                        onAimStart={() => setIsJoystickActive(true)} // Added
+                        onAimEnd={() => setIsJoystickActive(false)}   // Added
                     />
                 </div>
 
                 {/* Bottom Control Area - Actions/Fire (Always active) */} 
-                <div className="absolute bottom-4 right-4 z-10 pointer-events-auto flex flex-col items-end">
+                <div className={`absolute bottom-4 right-4 z-10 flex flex-col items-end ${isJoystickActive ? 'hidden' : ''}`}>
                     <ActionButtons
                         selectedAbility={selectedAbility} // Pass current selection
                         usedAbilities={activePlayerState.usedAbilities} // Pass used abilities of active player
@@ -173,6 +180,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                         onFire={handleFire} // Pass fire handler
                         disabled={false} // Added missing required prop
                         availableAbilities={settings.AVAILABLE_ABILITIES} // Pass available abilities from settings
+                        showTooltips={showPracticeTooltips} // Use state for tooltip visibility
                     />
                 </div>
             </div>

@@ -13,6 +13,7 @@ interface GameRendererProps {
   settings: GameSettingsProfile;
   aimStates: [{ angle: number; power: number }, { angle: number; power: number }];
   currentPlayerIndex: number;
+  // Add a prop to pass planet image indices if needed, or derive from body
 }
 
 // Drawing Helpers
@@ -127,81 +128,122 @@ const drawInnerBorder = (ctx: CanvasRenderingContext2D, scale: number, settings:
     ctx.lineWidth = 1.5 / scale; // Can be same or different
     ctx.strokeRect(innerX, innerY, innerWidth, innerHeight);
 };
-const drawPlanet = (ctx: CanvasRenderingContext2D, body: Matter.Body, settings: GameSettingsProfile) => {
+const drawPlanet = (
+    ctx: CanvasRenderingContext2D,
+    body: Matter.Body,
+    settings: GameSettingsProfile,
+    planetImages: (HTMLImageElement | null)[],
+    slingerImage: HTMLImageElement | null
+) => {
     const { x, y } = body.position;
     const radius = body.plugin?.Zapslingers?.radius || settings.PLANET_MIN_RADIUS;
 
-    let gradient: CanvasGradient;
+    let imageToDraw: HTMLImageElement | null = null;
+    let isSlinger = false;
 
-    if (body.label === 'slingger-planet') {
-        // Orange planet: Radial gradient, brighter for larger planets
-        const baseOrange = '#D97706'; // Tailwind orange-600
-        const brightOrange = '#F59E0B'; // Tailwind amber-500
-        const veryBrightOrange = '#FCD34D'; // Tailwind amber-300
-        const maxRadius = 250; // Example max radius for full brightness
-        const brightnessFactor = Math.min(1, Math.max(0, radius / maxRadius));
-        const centerColor = brightnessFactor < 0.5 ? brightOrange : veryBrightOrange;
+    if (body.label === 'slingger-planet' && slingerImage) {
+        imageToDraw = slingerImage;
+        isSlinger = true;
+    } else if (body.label.startsWith('planet-')) {
+        // Assuming planet label is like 'planet-0', 'planet-1', etc.
+        // Or, better: body.plugin.Zapslingers.imageIndex
+        const imageIndex = body.plugin?.Zapslingers?.imageIndex;
+        if (typeof imageIndex === 'number' && planetImages[imageIndex]) {
+            imageToDraw = planetImages[imageIndex];
+        }
+    }
 
-        gradient = ctx.createRadialGradient(x, y, radius * 0.1, x, y, radius);
-        gradient.addColorStop(0, centerColor); 
-        gradient.addColorStop(0.7, brightOrange);
-        gradient.addColorStop(1, baseOrange); 
+    if (imageToDraw && imageToDraw.complete && imageToDraw.naturalWidth !== 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.clip(); // Clip to the circle
+        ctx.drawImage(
+            imageToDraw,
+            x - radius,
+            y - radius,
+            radius * 2,
+            radius * 2
+        );
+        ctx.restore();
 
+        // If it's a slinger, still draw the equilibrium ring
+        if (isSlinger) {
+            const {
+                GRAVITY_CONSTANT,
+                VIRTUAL_WIDTH,
+                SLINGGER_ATTRACTION_FACTOR,
+                SLINGGER_REPULSION_AOE_FACTOR
+            } = settings;
+
+            if (GRAVITY_CONSTANT > 0 && SLINGGER_ATTRACTION_FACTOR > 0 && SLINGGER_REPULSION_AOE_FACTOR > 0) {
+                const R_slingger = radius;
+                const d_eq = R_slingger * SLINGGER_REPULSION_AOE_FACTOR;
+                if (d_eq > 0 && d_eq < VIRTUAL_WIDTH * 2) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, d_eq, 0, 2 * Math.PI);
+                    ctx.strokeStyle = 'rgba(255, 165, 0, 0.6)';
+                    ctx.lineWidth = 2 / ctx.getTransform().a;
+                    ctx.setLineDash([8, 4]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+            }
+        }
+    } else {
+        if (body.label.startsWith('planet-') && !imageToDraw) {
+            console.log(`[GameRenderer] Fallback: No image for planet ${body.label}, imageIndex: ${body.plugin?.Zapslingers?.imageIndex}`);
+        }
+        // Fallback to gradient drawing if image not loaded or invalid
+        // (Keeping original gradient logic for fallback)
+        let gradient: CanvasGradient;
+        if (body.label === 'slingger-planet') {
+            const baseOrange = '#D97706';
+            const brightOrange = '#F59E0B';
+            const veryBrightOrange = '#FCD34D';
+            const maxRadius = 250;
+            const brightnessFactor = Math.min(1, Math.max(0, radius / maxRadius));
+            const centerColor = brightnessFactor < 0.5 ? brightOrange : veryBrightOrange;
+            gradient = ctx.createRadialGradient(x, y, radius * 0.1, x, y, radius);
+            gradient.addColorStop(0, centerColor);
+            gradient.addColorStop(0.7, brightOrange);
+            gradient.addColorStop(1, baseOrange);
+        } else {
+            const centerGray = '#A0A0A0';
+            const edgeGray = '#606060';
+            gradient = ctx.createRadialGradient(x, y, radius * 0.2, x, y, radius);
+            gradient.addColorStop(0, centerGray);
+            gradient.addColorStop(1, edgeGray);
+        }
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, 2 * Math.PI);
-        ctx.fillStyle = gradient; // Use the gradient
+        ctx.fillStyle = gradient;
         ctx.fill();
 
-        // --- Draw Equilibrium Ring for SLINGGER Planets ---
-        const { 
-            GRAVITY_CONSTANT, 
-            VIRTUAL_WIDTH, 
-            SLINGGER_ATTRACTION_FACTOR, 
-            SLINGGER_REPULSION_AOE_FACTOR
-        } = settings;
-
-        if (GRAVITY_CONSTANT > 0 && SLINGGER_ATTRACTION_FACTOR > 0 && SLINGGER_REPULSION_AOE_FACTOR > 0) {
-            const R_slingger = radius; // Actual physical radius of the SLINGGER planet body
-            
-            // The visual ring now represents the start of the extended repulsion zone
-            const d_eq = R_slingger * SLINGGER_REPULSION_AOE_FACTOR;
-
-            // Only draw the ring if its calculated radius is positive and a sensible size
-            if (d_eq > 0 && d_eq < VIRTUAL_WIDTH * 2) { 
-                ctx.beginPath();
-                ctx.arc(x, y, d_eq, 0, 2 * Math.PI);
-                ctx.strokeStyle = 'rgba(255, 165, 0, 0.6)'; // Changed to a more orange-yellow, slightly more opaque
-                ctx.lineWidth = 2 / ctx.getTransform().a; // Adjust line width based on current scale
-                ctx.setLineDash([8, 4]); // Adjusted dash style for potential differentiation
-                ctx.stroke();
-                ctx.setLineDash([]); // Reset line dash
+        // --- Draw Equilibrium Ring for SLINGGER Planets (if fallback gradient is used) ---
+        if (body.label === 'slingger-planet') {
+             const {
+                GRAVITY_CONSTANT,
+                VIRTUAL_WIDTH,
+                SLINGGER_ATTRACTION_FACTOR,
+                SLINGGER_REPULSION_AOE_FACTOR
+            } = settings;
+             if (GRAVITY_CONSTANT > 0 && SLINGGER_ATTRACTION_FACTOR > 0 && SLINGGER_REPULSION_AOE_FACTOR > 0) {
+                const R_slingger = radius;
+                const d_eq = R_slingger * SLINGGER_REPULSION_AOE_FACTOR;
+                if (d_eq > 0 && d_eq < VIRTUAL_WIDTH * 2) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, d_eq, 0, 2 * Math.PI);
+                    ctx.strokeStyle = 'rgba(255, 165, 0, 0.6)';
+                    ctx.lineWidth = 2 / ctx.getTransform().a;
+                    ctx.setLineDash([8, 4]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
             }
         }
         // --- End Equilibrium Ring ---
-
-    } else {
-        // Default planet: Subtle gray radial gradient for 3D effect
-        const centerGray = '#A0A0A0'; // Lighter gray
-        const edgeGray = '#606060';   // Darker gray
-
-        gradient = ctx.createRadialGradient(x, y, radius * 0.2, x, y, radius);
-        gradient.addColorStop(0, centerGray);  
-        gradient.addColorStop(1, edgeGray);    
     }
-
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, 2 * Math.PI);
-    ctx.fillStyle = gradient; // Use the gradient
-    ctx.fill();
-
-    // Optional: Add a subtle inner shadow or highlight for more 3D effect
-    /*
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, 2 * Math.PI);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
-    ctx.lineWidth = radius * 0.05;
-    ctx.stroke();
-    */
 };
 const drawShip = (
     ctx: CanvasRenderingContext2D, 
@@ -267,6 +309,8 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
   const [blueShipImg, setBlueShipImg] = useState<HTMLImageElement | null>(null);
   const [redShipImg, setRedShipImg] = useState<HTMLImageElement | null>(null);
   const [backgroundImg, setBackgroundImg] = useState<HTMLImageElement | null>(null);
+  const [planetImages, setPlanetImages] = useState<(HTMLImageElement | null)[]>([]);
+  const [slingerImage, setSlingerImage] = useState<HTMLImageElement | null>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
 
   const { lastShotTraces } = shotTracerHandlers;
@@ -326,16 +370,50 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
   // Load images
   useEffect(() => {
     const blueImg = new Image();
-    blueImg.src = '/assets/spaceship_small_blue.png'; // Assuming path relative to public
+    blueImg.src = '/assets/spaceship_small_blue.png';
     blueImg.onload = () => setBlueShipImg(blueImg);
 
     const redImg = new Image();
-    redImg.src = '/assets/spaceship_small_red.png';   // Assuming path relative to public
+    redImg.src = '/assets/spaceship_small_red.png';
     redImg.onload = () => setRedShipImg(redImg);
 
     const background = new Image();
-    background.src = '/assets/backdrop.png'; // Corrected path
+    background.src = '/assets/backdrop.png';
     background.onload = () => setBackgroundImg(background);
+
+    // Load planet images
+    const pImages: (HTMLImageElement | null)[] = [];
+    const planetImagePaths = [
+        '/assets/planet1.png',
+        '/assets/planet2.png',
+        '/assets/planet3.png',
+        '/assets/planet4.png',
+    ];
+    let loadedPlanetImages = 0;
+    planetImagePaths.forEach((path, index) => {
+        const img = new Image();
+        img.src = path;
+        pImages[index] = img; // Store immediately to keep order
+        img.onload = () => {
+            loadedPlanetImages++;
+            if (loadedPlanetImages === planetImagePaths.length) {
+                setPlanetImages([...pImages]); // Set state once all are loaded (or attempted)
+            }
+        };
+        img.onerror = () => { // Handle error: image might not load
+            loadedPlanetImages++;
+             pImages[index] = null; // Mark as null if error
+            if (loadedPlanetImages === planetImagePaths.length) {
+                setPlanetImages([...pImages]);
+            }
+        };
+    });
+
+    // Load slinger image
+    const slingerImg = new Image();
+    slingerImg.src = '/assets/slinger.png';
+    slingerImg.onload = () => setSlingerImage(slingerImg);
+    slingerImg.onerror = () => setSlingerImage(null);
 
   }, []); // Empty dependency array to run once on mount
 
@@ -379,8 +457,8 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
 
         // Iterate and draw
         bodies.forEach((body: Matter.Body) => {
-            if (body.label === 'planet' || body.label === 'slingger-planet') {
-                 drawPlanet(ctx, body, settings);
+            if (body.label.startsWith('planet-') || body.label === 'slingger-planet') {
+                 drawPlanet(ctx, body, settings, planetImages, slingerImage);
             } else if (body.label.startsWith('ship-')) {
                 if (blueShipImg && redShipImg) {
                     drawShip(ctx, body, blueShipImg, redShipImg, settings); 
@@ -429,7 +507,7 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
 
     animationFrameId = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [viewport, physicsHandles, backgroundImg, blueShipImg, redShipImg, settings, aimStates]); 
+  }, [viewport, physicsHandles, backgroundImg, blueShipImg, redShipImg, settings, aimStates, planetImages, slingerImage]); 
 
   // Log relevant settings for debugging
   // console.log('[GameRenderer] Settings:', {

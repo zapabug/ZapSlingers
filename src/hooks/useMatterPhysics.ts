@@ -240,7 +240,7 @@ export const useMatterPhysics = ({
         // --- Apply Planet Gravity / Repulsion ---
         Composite.allBodies(currentEngine.world).forEach(staticBody => {
           // Skip if not a planet type
-          if (staticBody.label !== 'planet' && staticBody.label !== 'slingger-planet') return;
+          if (!staticBody.label.startsWith('planet-') && staticBody.label !== 'slingger-planet') return;
 
           const distanceVector = Vector.sub(staticBody.position, projectileBody.position);
           const distanceSq = Vector.magnitudeSquared(distanceVector);

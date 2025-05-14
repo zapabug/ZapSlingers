@@ -4,12 +4,16 @@ interface AimingInterfaceProps {
   onAimChange: (aim: { angle: number; power: number }) => void;
   currentAngle: number;
   currentPower: number;
+  onAimStart?: () => void;
+  onAimEnd?: () => void;
 }
 
 const AimingInterface: React.FC<AimingInterfaceProps> = ({ 
   onAimChange, 
   currentAngle,
-  currentPower
+  currentPower,
+  onAimStart,
+  onAimEnd
 }) => {
   const joystickRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
@@ -28,8 +32,9 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
 
   const handleDragStart = useCallback((event: React.MouseEvent | React.TouchEvent) => {
     setIsDragging(true);
+    onAimStart?.();
     event.preventDefault();
-  }, []);
+  }, [onAimStart]);
 
   const handleWindowDragMove = useCallback((event: DragEvent) => {
     if (!isDragging || !joystickRef.current || !knobRef.current) return;
@@ -63,10 +68,11 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
   const handleWindowDragEnd = useCallback(() => {
     if (!isDragging) return;
     setIsDragging(false);
+    onAimEnd?.();
     if (knobRef.current) {
       knobRef.current.style.transform = `translate(0px, 0px)`;
     }
-  }, [isDragging]);
+  }, [isDragging, onAimEnd]);
 
   const powerBarRef = useRef<HTMLDivElement>(null);
   const handlePowerClickOrTouch = useCallback((event: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {

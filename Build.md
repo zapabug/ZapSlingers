@@ -113,3 +113,50 @@
 5.  Update ability names in `ActionButtons` and related logic if not already done.
 6.  Begin testing core mechanics in `PracticeScreen` and `DeveloperSandboxScreen`.
 7.  Refine Nostr synchronization (`useGameLogic`) for multiplayer stability.
+
+## Recent Updates (2024-07-15)
+
+### Core Gameplay & Rendering:
+*   **TypeScript Fix:** Resolved a `currentPlayerIndex` prop error in `GameRenderer` by correctly passing `myPlayerIndex` from `GameScreen.tsx`.
+*   **Planet & Slinger Visuals:**
+    *   Integrated new `.png` images for 4 types of regular planets and 1 type of slinger object, loaded from `/public/assets/`.
+    *   Planets are now assigned one of four images sequentially during level generation (`planet1.png` - `planet4.png`).
+    *   Slingers consistently use `slinger.png`.
+    *   Updated `GameRenderer.tsx` to display these images, replacing previous gradient-based rendering (with gradient as fallback).
+    *   Modified `useGameInitialization.ts` to assign an `imageIndex` to planet bodies for texture selection and ensure correct labels (`planet-X` for normal, `slingger-planet` for slingers).
+*   **Planet Gravity Fix:**
+    *   Adjusted `useMatterPhysics.ts` to correctly apply gravity to normal planets after their labels were updated (from `'planet'` to `planet-X`). The physics engine now recognizes these new labels for gravitational calculations.
+
+### Camera & Viewport (`useDynamicViewport.ts`):
+*   **Responsiveness & "Hunting" Issue:**
+    *   Iteratively adjusted camera dynamics to address projectiles going out of focus and abrupt camera refocusing.
+    *   The primary fix involved removing the "snap-back" logic in the camera's LERP (smooth interpolation) update. The camera now always transitions smoothly, even when zooming back to the default game view.
+    *   Viewport parameters have been tuned (reflecting latest user adjustments and previous changes):
+        *   `MAX_VIEW_FACTOR = 2.75`
+        *   `VIEWPORT_PADDING = 50`
+        *   `ZOOM_LERP_FACTOR = 0.8`
+        *   `updateTargetViewport` interval: `30ms`
+
+### Application & Assets:
+*   **Icon Update:**
+    *   Replaced the default Vite icon with a new application icon (`icon.png`).
+    *   Updated `index.html` to reference `/assets/icon.png`.
+    *   Updated `public/manifest.json` to use `/assets/icon-192.png` and `/assets/icon-152.png` for PWA and "Add to Home Screen" functionality.
+
+### Version X.Y.Z (Current)
+
+- **UI Enhancements:**
+  - Adjusted opacity of all game screen UI overlays (HUDs, action buttons, close button) to 50% for improved visibility of the game area (this applies to `GameScreen`; `PracticeScreen` elements are generally full opacity unless individually specified or joystick is active).
+  - Updated the emoji for the "Plastic" ability to a rocket (🚀) and corrected its display.
+  - Implemented conditional tooltips for abilities: detailed tooltips (showing description, cost, usage) are displayed by default on the `PracticeScreen` and can be toggled via an "i" button. Other screens show a basic ability name tooltip.
+  - On `PracticeScreen`, Player HUDs and other top-bar UI elements (score, close button, tooltip toggle) now fade out and become non-interactive when the aiming joystick is actively in use. PlayerHUD top positioning adjusted to `top-2` to align with other top buttons and prevent overlap.
+  - Extended joystick-activated UI hiding to `GameScreen` and `DeveloperSandboxScreen`: PlayerHUDs (if applicable), top bar elements, and ActionButtons (now using `hidden` class for robust hiding) are concealed when the joystick is active for the current player.
+  - Top buttons ("X", "i") on relevant screens now use a `bg-black/75` background for a consistent 75% opaque black shadow effect. `GameScreen` "X" button also has this in conjunction with its overall `opacity-50`.
+- **Gameplay Improvements:**
+  - Implemented keyboard shortcuts for ability selection during a player's turn:
+    - 'A' key: Selects Splitter ability.
+    - 'S' key: Selects Gravity (Magnet) ability.
+    - 'D' key: Selects Plastic ability.
+- **Bug Fixes & Refinements:**
+  - Resolved mobile viewport issue where a top margin was present. Corrected by removing `padding-top: env(safe-area-inset-top);` from the global `body` style in `index.css`, allowing the game canvas to utilize the full screen height.
+  - Adjusted viewport scaling in `useDynamicViewport.ts` to a "contain" strategy (fitting to the most constrained dimension) instead of "fit width", improving aspect ratio handling on various screen sizes.
