@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { getAssetPath } from '../utils/assetPath';
 
 // Define the asset paths (relative to /public)
 // Adjust these names to match your actual files in /public/assets
@@ -48,13 +49,13 @@ export const useGameAssets = (): UseGameAssetsReturn => {
                     resolve();
                 };
                 img.onerror = () => {
-                    console.error(`[useGameAssets] Failed to load: ${path}`);
+                    console.error(`[useGameAssets] Failed to load: ${getAssetPath(path)}`);
                     loadError = true;
                     // Don't reject the promise here, let Promise.all finish
                     // Mark error and resolve so Promise.all doesn't fail early
                     resolve(); 
                 };
-                img.src = path;
+                img.src = getAssetPath(path);
             });
             promises.push(promise);
         });

@@ -112,7 +112,7 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
   }, [isDragging, handleWindowDragMove, handleWindowDragEnd]);
 
   return (
-    <div className="flex flex-col items-center space-y-1">
+    <div className="flex flex-col items-center space-y-5">
       <div
         ref={joystickRef}
         className="w-28 h-28 bg-gray-800/50 rounded-full relative cursor-grab flex items-center justify-center touch-none"

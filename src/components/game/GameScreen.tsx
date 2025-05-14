@@ -9,6 +9,7 @@ import { useGameLogic } from '../../hooks/useGameLogic';
 import { gameSettings } from '../../config/gameSettings';
 import { useKeyboardControls } from '../../hooks/useKeyboardControls';
 import { GameEndResult } from '../../types/game';
+import { getAssetPath } from '../../utils/assetPath';
 
 interface GameScreenProps {
     ndk: NDK;
@@ -90,7 +91,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
     return (
         <div className="relative w-full h-dvh bg-black text-white overflow-hidden flex flex-col" style={gameContainerStyle}>
             <div className="absolute inset-0 bg-black border-t-2 border-yellow-600">
-                <div className="absolute inset-0 bg-[url('/assets/backdrop.png')] bg-no-repeat bg-fixed bg-top"></div>
+                <div className={`absolute inset-0 bg-[url('${getAssetPath('/assets/backdrop.png')}')] bg-no-repeat bg-fixed bg-top`}></div>
             </div>
             <div className="flex-shrink-0 w-full flex justify-start p-2 bg-gray-800 shadow-md z-20">
                 <button
@@ -145,7 +146,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                     )}
                 </div>
 
-                <div className="absolute bottom-6 left-6 z-10 pointer-events-auto flex flex-col items-start max-w-xs">
+                <div className="absolute bottom-6 left-1 z-10 pointer-events-auto flex flex-col items-start max-w-xs">
                     <AimingInterface
                         currentAngle={localAimState.angle}
                         currentPower={localAimState.power}
@@ -155,6 +156,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
                 <div className="absolute bottom-5 right-5 z-8 pointer-events-auto flex flex-col items-end">
                     <ActionButtons
+                        showTooltips={true}
                         onFire={handleFire}
                         onAbilitySelect={handleSelectAbility}
                         selectedAbility={selectedAbility}

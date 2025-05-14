@@ -2,19 +2,19 @@
   "name": "Zapslingers",
   "short_name": "Zapslingers",
   "description": "A tactical multiplayer Nostr game.",
-  "start_url": "/",
+  "start_url": "/ZapSlingers/",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#0D0D0D",
   "icons": [
     {
-      "src": "/assets/icon-192.png",
+      "src": "/ZapSlingers/assets/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/assets/icon-152.png",
+      "src": "/ZapSlingers/assets/icon-152.png",
       "sizes": "152x152",
       "type": "image/png",
       "purpose": "any maskable"

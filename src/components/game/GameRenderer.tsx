@@ -5,6 +5,7 @@ import { MatterPhysicsHandles } from '../../hooks/useMatterPhysics';
 import { useDynamicViewport } from '../../hooks/useDynamicViewport';
 import { UseGameLogicReturn } from '../../hooks/useGameLogic';
 import type { GameSettingsProfile } from '../../config/gameSettings';
+import { getAssetPath } from '../../utils/assetPath';
 
 // Define props for the GameRenderer component
 interface GameRendererProps {
@@ -136,7 +137,10 @@ const drawPlanet = (
     slingerImage: HTMLImageElement | null
 ) => {
     const { x, y } = body.position;
-    const radius = body.plugin?.Zapslingers?.radius || settings.PLANET_MIN_RADIUS;
+    const physicsRadius = body.plugin?.Zapslingers?.radius || settings.PLANET_MIN_RADIUS;
+    
+    // Make visual radius 2px larger than physics radius to match collision detection
+    const visualRadius = physicsRadius + 2;
 
     let imageToDraw: HTMLImageElement | null = null;
     let isSlinger = false;
@@ -156,14 +160,14 @@ const drawPlanet = (
     if (imageToDraw && imageToDraw.complete && imageToDraw.naturalWidth !== 0) {
         ctx.save();
         ctx.beginPath();
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.arc(x, y, visualRadius, 0, Math.PI * 2);
         ctx.clip(); // Clip to the circle
         ctx.drawImage(
             imageToDraw,
-            x - radius,
-            y - radius,
-            radius * 2,
-            radius * 2
+            x - visualRadius,
+            y - visualRadius,
+            visualRadius * 2,
+            visualRadius * 2
         );
         ctx.restore();
 
@@ -177,7 +181,7 @@ const drawPlanet = (
             } = settings;
 
             if (GRAVITY_CONSTANT > 0 && SLINGGER_ATTRACTION_FACTOR > 0 && SLINGGER_REPULSION_AOE_FACTOR > 0) {
-                const R_slingger = radius;
+                const R_slingger = physicsRadius; // Use physics radius for calculation
                 const d_eq = R_slingger * SLINGGER_REPULSION_AOE_FACTOR;
                 if (d_eq > 0 && d_eq < VIRTUAL_WIDTH * 2) {
                     ctx.beginPath();
@@ -202,21 +206,21 @@ const drawPlanet = (
             const brightOrange = '#F59E0B';
             const veryBrightOrange = '#FCD34D';
             const maxRadius = 250;
-            const brightnessFactor = Math.min(1, Math.max(0, radius / maxRadius));
+            const brightnessFactor = Math.min(1, Math.max(0, physicsRadius / maxRadius));
             const centerColor = brightnessFactor < 0.5 ? brightOrange : veryBrightOrange;
-            gradient = ctx.createRadialGradient(x, y, radius * 0.1, x, y, radius);
+            gradient = ctx.createRadialGradient(x, y, visualRadius * 0.1, x, y, visualRadius);
             gradient.addColorStop(0, centerColor);
             gradient.addColorStop(0.7, brightOrange);
             gradient.addColorStop(1, baseOrange);
         } else {
             const centerGray = '#A0A0A0';
             const edgeGray = '#606060';
-            gradient = ctx.createRadialGradient(x, y, radius * 0.2, x, y, radius);
+            gradient = ctx.createRadialGradient(x, y, visualRadius * 0.2, x, y, visualRadius);
             gradient.addColorStop(0, centerGray);
             gradient.addColorStop(1, edgeGray);
         }
         ctx.beginPath();
-        ctx.arc(x, y, radius, 0, 2 * Math.PI);
+        ctx.arc(x, y, visualRadius, 0, 2 * Math.PI);
         ctx.fillStyle = gradient;
         ctx.fill();
 
@@ -229,7 +233,7 @@ const drawPlanet = (
                 SLINGGER_REPULSION_AOE_FACTOR
             } = settings;
              if (GRAVITY_CONSTANT > 0 && SLINGGER_ATTRACTION_FACTOR > 0 && SLINGGER_REPULSION_AOE_FACTOR > 0) {
-                const R_slingger = radius;
+                const R_slingger = physicsRadius; // Use physics radius for calculation
                 const d_eq = R_slingger * SLINGGER_REPULSION_AOE_FACTOR;
                 if (d_eq > 0 && d_eq < VIRTUAL_WIDTH * 2) {
                     ctx.beginPath();
@@ -302,7 +306,6 @@ const drawHistoricalTrace = (ctx: CanvasRenderingContext2D, trace: Matter.Vector
     ctx.setLineDash([]); 
  };
 
-
 // --- GameRenderer Component (Standard Function) ---
 const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerHandlers, settings, aimStates, currentPlayerIndex }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -370,24 +373,24 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
   // Load images
   useEffect(() => {
     const blueImg = new Image();
-    blueImg.src = '/assets/spaceship_small_blue.png';
+    blueImg.src = getAssetPath('/assets/spaceship_small_blue.png');
     blueImg.onload = () => setBlueShipImg(blueImg);
 
     const redImg = new Image();
-    redImg.src = '/assets/spaceship_small_red.png';
+    redImg.src = getAssetPath('/assets/spaceship_small_red.png');
     redImg.onload = () => setRedShipImg(redImg);
 
     const background = new Image();
-    background.src = '/assets/backdrop.png';
+    background.src = getAssetPath('/assets/backdrop.png');
     background.onload = () => setBackgroundImg(background);
 
     // Load planet images
     const pImages: (HTMLImageElement | null)[] = [];
     const planetImagePaths = [
-        '/assets/planet1.png',
-        '/assets/planet2.png',
-        '/assets/planet3.png',
-        '/assets/planet4.png',
+        getAssetPath('/assets/planet1.png'),
+        getAssetPath('/assets/planet2.png'),
+        getAssetPath('/assets/planet3.png'),
+        getAssetPath('/assets/planet4.png'),
     ];
     let loadedPlanetImages = 0;
     planetImagePaths.forEach((path, index) => {
@@ -411,7 +414,7 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
 
     // Load slinger image
     const slingerImg = new Image();
-    slingerImg.src = '/assets/slinger.png';
+    slingerImg.src = getAssetPath('/assets/slinger.png');
     slingerImg.onload = () => setSlingerImage(slingerImg);
     slingerImg.onerror = () => setSlingerImage(null);
 

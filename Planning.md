@@ -316,6 +316,25 @@ This sprint focused on aligning the visual gameplay area with logical definition
     - 's' for Gravity (Magnet)
     - 'd' for Plastic
 
+## Technical Refinements (May 14, 2024, 4:33 PM)
+
+### Visual and Collision Enhancement
+- **Problem:** Players reported a visual inconsistency where projectiles appeared to collide with planets before they visually touched the planet surface.
+- **Solution:** Modified the planet rendering in `GameRenderer.tsx` to make planets display 2px larger than their actual physics hitboxes.
+  - Created separate variables for `physicsRadius` (used for game logic/collision) and `visualRadius` (used for drawing)
+  - Set visual radius = physics radius + 2px
+  - Updated all drawing operations to use the visual radius
+  - Maintained all physics calculations with the original physics radius
+- **Outcome:** This visual adjustment creates a more intuitive gameplay experience by aligning the visual representation with the actual collision boundaries, without changing the underlying physics.
+
+### GitHub Pages Deployment
+- **Problem:** Assets (images, icons) weren't loading correctly when deployed to GitHub Pages, resulting in a white screen.
+- **Solution:** 
+  - Created a utility function in `utils/assetPath.ts` that detects if the app is running on GitHub Pages and adds the correct base path to all asset references
+  - Updated all components to use this utility function for asset paths
+  - Updated path references in manifest.json and index.html
+- **Outcome:** The application now correctly loads all assets when deployed to GitHub Pages with the `/ZapSlingers/` base path.
+
 ## Gameplay Area Definition, Camera & Planet Placement Refinements (YYYY-MM-DD)
 
 This sprint focused on aligning the visual gameplay area with logical definitions, refining camera behavior for better projectile tracking, and adjusting planet placement rules.

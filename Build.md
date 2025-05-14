@@ -160,3 +160,5 @@
 - **Bug Fixes & Refinements:**
   - Resolved mobile viewport issue where a top margin was present. Corrected by removing `padding-top: env(safe-area-inset-top);` from the global `body` style in `index.css`, allowing the game canvas to utilize the full screen height.
   - Adjusted viewport scaling in `useDynamicViewport.ts` to a "contain" strategy (fitting to the most constrained dimension) instead of "fit width", improving aspect ratio handling on various screen sizes.
+  - Enhanced planet rendering to make visual radius 2px larger than physics radius, ensuring collision visuals match gameplay expectations. This addresses an issue where projectiles appeared to collide before visually touching the planet surface.
+  - Fixed GitHub Pages deployment by implementing proper asset path handling that adjusts based on deployment environment.

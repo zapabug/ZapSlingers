@@ -37,17 +37,17 @@ export default defineConfig({
         background_color: '#111827', // Approx bg-gray-900
         display: 'fullscreen', // Request fullscreen display
         orientation: 'landscape', // Request landscape orientation
-        scope: '/',
-        start_url: '/',
+        scope: '/ZapSlingers/',
+        start_url: '/ZapSlingers/',
         icons: [
           {
-            src: '/icons/icon-192.png', // Updated to match actual filename
+            src: '/ZapSlingers/assets/icon-192.png', // Updated for GitHub Pages
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any maskable'
           },
           {
-            src: '/icons/icon-512.png', // Updated to match actual filename
+            src: '/ZapSlingers/assets/icon-512.png', // Updated for GitHub Pages
             sizes: '512x512',
             type: 'image/png'
           }
