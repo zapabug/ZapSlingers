@@ -135,15 +135,31 @@ export const useDynamicViewport = ({
             currentCenterXRef.current += (targetCenterXRef.current - currentCenterXRef.current) * ZOOM_LERP_FACTOR;
             currentCenterYRef.current += (targetCenterYRef.current - currentCenterYRef.current) * ZOOM_LERP_FACTOR;
 
-            if (canvasSize.width > 0 && canvasSize.height > 0) {
+            if (canvasSize.width > 0 && canvasSize.height > 0 && currentVirtualWidthRef.current > 0 && currentVirtualHeightRef.current > 0) {
+                 // The marker lines have been removed.
+                 // console.log(`[ViewportDebug] canvasSize H: ${canvasSize.height}, window.innerHeight: ${window.innerHeight}, scaleY: ${canvasSize.height / currentVirtualHeightRef.current}`);
+
                 const scaleX = canvasSize.width / currentVirtualWidthRef.current; 
-                const scaleY = canvasSize.height / currentVirtualHeightRef.current; // Calculate scale based on height as well
+                const scaleY = canvasSize.height / currentVirtualHeightRef.current;
                 const finalScale = Math.min(scaleX, scaleY); // Use the smaller scale to fit content (contain scaling)
                 
                 const viewWidth = currentVirtualWidthRef.current * finalScale; 
                 const viewHeight = currentVirtualHeightRef.current * finalScale;
-                const finalOffsetX = (canvasSize.width - viewWidth) / 2 - (currentCenterXRef.current - currentVirtualWidthRef.current / 2) * finalScale;
-                const finalOffsetY = (canvasSize.height - viewHeight) / 2 - (currentCenterYRef.current - currentVirtualHeightRef.current / 2) * finalScale;
+
+                const offsetX_term1 = (canvasSize.width - viewWidth) / 2;
+                const offsetX_term2 = (currentCenterXRef.current - currentVirtualWidthRef.current / 2) * finalScale;
+                const finalOffsetX = offsetX_term1 - offsetX_term2;
+
+                const offsetY_term1 = (canvasSize.height - viewHeight) / 2;
+                const offsetY_term2 = (currentCenterYRef.current - currentVirtualHeightRef.current / 2) * finalScale;
+                const finalOffsetY = offsetY_term1 - offsetY_term2;
+
+                console.log(`[ViewportCalc] canvas: ${canvasSize.width.toFixed(2)}x${canvasSize.height.toFixed(2)}, virtual: ${currentVirtualWidthRef.current.toFixed(2)}x${currentVirtualHeightRef.current.toFixed(2)}`);
+                console.log(`[ViewportCalc] scaleX: ${scaleX.toFixed(4)}, scaleY: ${scaleY.toFixed(4)}, finalScale: ${finalScale.toFixed(4)}`);
+                console.log(`[ViewportCalc] viewW: ${viewWidth.toFixed(2)}, viewH: ${viewHeight.toFixed(2)}`);
+                console.log(`[ViewportCalc] offsetX_terms: ${offsetX_term1.toFixed(2)}, ${offsetX_term2.toFixed(2)} -> finalOffsetX: ${finalOffsetX.toFixed(2)}`);
+                console.log(`[ViewportCalc] offsetY_terms: ${offsetY_term1.toFixed(2)}, ${offsetY_term2.toFixed(2)} -> finalOffsetY: ${finalOffsetY.toFixed(2)}`);
+
                 setViewport({ scale: finalScale, offsetX: finalOffsetX, offsetY: finalOffsetY });
             } else {
                  setViewport({ scale: 1, offsetX: 0, offsetY: 0 });

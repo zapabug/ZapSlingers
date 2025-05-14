@@ -440,8 +440,16 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
             return;
         }
 
+        // Reset the current transformation matrix to identity
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+
         ctx.save();
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Log values just before transform
+        console.log(`[Renderer] Canvas: ${canvas.width.toFixed(2)}x${canvas.height.toFixed(2)}`);
+        console.log(`[Renderer] Applying Viewport: scale=${viewport.scale.toFixed(4)}, offsetX=${viewport.offsetX.toFixed(2)}, offsetY=${viewport.offsetY.toFixed(2)}`);
+
         ctx.translate(viewport.offsetX, viewport.offsetY);
         ctx.scale(viewport.scale, viewport.scale);
 
@@ -451,6 +459,10 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
         }
         drawBorder(ctx, viewport.scale, settings);
         drawInnerBorder(ctx, viewport.scale, settings);
+
+        // TEST: Draw a bright green rectangle at virtual (0,0) with a larger size, ON TOP -- REMOVED
+        // ctx.fillStyle = 'lime';
+        // ctx.fillRect(0, 0, 100 / viewport.scale, 100 / viewport.scale); 
 
         // Get bodies and remove conditional logging
         const bodies = bodiesGetter();

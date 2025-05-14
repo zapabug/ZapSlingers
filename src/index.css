@@ -63,11 +63,12 @@ body {
   min-width: 320px;
   width: 100%;
 
-  /* Add safe area padding */
-  /* padding-top: env(safe-area-inset-top); */ /* Intentionally removed to allow canvas to fill screen top */
-  padding-bottom: env(safe-area-inset-bottom);
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
+  /* Remove all safe area padding from body to allow full viewport usage */
+  /* padding-top: env(safe-area-inset-top); */ /* Already removed */
+  /* padding-bottom: env(safe-area-inset-bottom); */ /* Removing now */
+  /* padding-left: env(safe-area-inset-left); */   /* Removing now */
+  /* padding-right: env(safe-area-inset-right); */  /* Removing now */
+  padding: 0; /* Explicitly set padding to 0 */
 }
 
 h1 {
