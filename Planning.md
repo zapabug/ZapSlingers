@@ -389,3 +389,10 @@ This sprint focused on aligning the visual gameplay area with logical definition
     *   Any subsequent regular planets (4th, 5th, etc., if `NUM_PLANETS > 3`) can now be placed anywhere within the entire `VIRTUAL_WIDTH` and `VIRTUAL_HEIGHT` of the map.
     *   All placements still respect existing collision/overlap rules (minimum distance from other planets and ships).
 - **Outcome:** Allows for more dispersed and potentially challenging level layouts when using a higher number of regular planets. 
+
+## Deployment Preparation (GitHub Pages)
+
+- Updated `vite.config.ts` to set the `base` path to `/ZapSlingers/` for correct asset loading on GitHub Pages.
+- Verified PWA setup using `vite-plugin-pwa`, ensuring manifest and service worker are configured.
+- Checked image paths and manifest links for compatibility with GitHub Pages deployment.
+- Awaiting clarification on "inner boundary box" uncommenting in game settings.

@@ -66,7 +66,7 @@ export interface GameSettingsProfile {
 const basePhysicsAndCore = {
     // Virtual World Dimensions
     VIRTUAL_WIDTH: 3600,
-    VIRTUAL_HEIGHT: 1800,
+    VIRTUAL_HEIGHT: 2025,
     // Object Sizes
     SHIP_RADIUS: 63,
     STANDARD_PROJECTILE_RADIUS: 12,

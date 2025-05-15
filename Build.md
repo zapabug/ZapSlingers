@@ -178,3 +178,10 @@
     *   Informed the user that a screenshot of developer tools cannot be provided by the assistant.
     *   This investigation is ongoing to determine if the issue stems from canvas size propagation, Matter.js render options, CSS/DOM layout, game view factor misconfiguration, virtual world dimension misalignment, browser quirks, or UI overlays obscuring content.
     *   **Virtual Aspect Ratio Change (Attempted Fix for Pillarboxing):** Updated `VIRTUAL_WIDTH` in `src/config/gameSettings.ts` from 3600 to 3200 (keeping `VIRTUAL_HEIGHT` at 1800) to change the virtual world aspect ratio from 2:1 to 16:9. This was an attempt to better align with typical screen aspect ratios. **Outcome:** This change did not resolve the pillarboxing. The issue is now suspected to be primarily with the HTML canvas element in `GameRenderer.tsx` not being styled to 100% width of its container, or its container(s) (e.g., in `App.tsx`) not being full-width.
+
+## GitHub Pages Deployment Readiness
+
+- **Vite Configuration**: The `base` path in `vite.config.ts` has been set to `/ZapSlingers/` to ensure all assets are correctly referenced when deployed to `username.github.io/ZapSlingers/`.
+- **PWA Setup**: The project utilizes `vite-plugin-pwa`, which will automatically generate and register a service worker. The `manifest.json` is configured with `scope` and `start_url` pointing to `/ZapSlingers/` and icon paths also correctly prefixed.
+- **Image Paths**: Images are located in `public/assets` and referenced in a way that should be compatible with the GitHub Pages subdirectory deployment, assuming the `base` path is correctly set in Vite.
+- **Next Steps**: Verify the "inner boundary box" setting in `src/config/gameSettings.ts` or clarify its location/name if the initial check was insufficient.

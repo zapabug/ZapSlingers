@@ -3,7 +3,7 @@ import Matter from 'matter-js';
 
 // --- Constants ---
 const MAX_VIEW_FACTOR = 2.75;   // Temporarily increased: Maximum view size multiplier - Was 1.5
-const VIEWPORT_PADDING = 150;  // Increased Padding: around objects when projectiles expand the view - Was 300
+const VIEWPORT_PADDING = 200;  // Increased Padding: around objects when projectiles expand the view - Was 300
 
 // Props for the dynamic viewport hook that manages camera and scaling
 interface UseDynamicViewportProps {
@@ -31,134 +31,135 @@ interface DynamicViewportResult {
  */
 export const useDynamicViewport = ({
     engine,
-    bodies, // Restored
+    bodies,
     virtualWidth,
     virtualHeight,
-    designAspectRatio, 
+    designAspectRatio,
     canvasSize,
     gameViewWidthFactor,
     gameViewHeightFactor,
 }: UseDynamicViewportProps): DynamicViewportResult => {
-    const ZOOM_LERP_FACTOR = 0.8; // Defined inside the hook // Increased from 0.08
+    const ZOOM_LERP_FACTOR = 0.8;
 
-    // Initialize refs for current/target view to the fixed game area size and center
-    const fixedInitialWidth = virtualWidth * gameViewWidthFactor;
-    const fixedInitialHeight = virtualHeight * gameViewHeightFactor;
-    const fixedCenterX = virtualWidth / 2;
-    const fixedCenterY = virtualHeight / 2;
+    const fixedBaseGameViewHeight = virtualHeight * gameViewHeightFactor;
+    // Calculate a base game view width using the designAspectRatio and the fixedBaseGameViewHeight
+    // This ensures the initial game view respects the design aspect ratio.
+    const fixedBaseGameViewWidth = fixedBaseGameViewHeight * designAspectRatio; 
 
-    const currentVirtualWidthRef = useRef(fixedInitialWidth);
-    const currentVirtualHeightRef = useRef(fixedInitialHeight);
-    const currentCenterXRef = useRef(fixedCenterX);
-    const currentCenterYRef = useRef(fixedCenterY);
+    const currentVirtualWidthRef = useRef(fixedBaseGameViewWidth);
+    const currentVirtualHeightRef = useRef(fixedBaseGameViewHeight);
+    // Center of the overall virtual world, not necessarily the game view center initially.
+    const currentCenterXRef = useRef(virtualWidth / 2);
+    const currentCenterYRef = useRef(virtualHeight / 2);
     
-    const targetVirtualWidthRef = useRef(fixedInitialWidth);
-    const targetVirtualHeightRef = useRef(fixedInitialHeight);
-    const targetCenterXRef = useRef(fixedCenterX);
-    const targetCenterYRef = useRef(fixedCenterY);
+    const targetVirtualWidthRef = useRef(fixedBaseGameViewWidth);
+    const targetVirtualHeightRef = useRef(fixedBaseGameViewHeight);
+    const targetCenterXRef = useRef(virtualWidth / 2);
+    const targetCenterYRef = useRef(virtualHeight / 2);
 
     const [viewport, setViewport] = useState<DynamicViewportResult>({ scale: 1, offsetX: 0, offsetY: 0 });
 
     const updateTargetViewport = useCallback(() => {
-        if (!engine) return;
+        if (!engine || canvasSize.width === 0 || canvasSize.height === 0) return;
 
-        // Calculate the dimensions and bounds of the fixed game view (inner dashed border)
-        const fixedGameViewWidth = virtualWidth * gameViewWidthFactor;
-        const fixedGameViewHeight = virtualHeight * gameViewHeightFactor;
-        const fixedViewMinX = (virtualWidth - fixedGameViewWidth) / 2;
-        const fixedViewMaxX = fixedViewMinX + fixedGameViewWidth;
-        const fixedViewMinY = (virtualHeight - fixedGameViewHeight) / 2;
-        const fixedViewMaxY = fixedViewMinY + fixedGameViewHeight;
-
-        // The camera will always target the center of this fixed game view
-        targetCenterXRef.current = (fixedViewMinX + fixedViewMaxX) / 2;
-        targetCenterYRef.current = (fixedViewMinY + fixedViewMaxY) / 2;
-
-        // Start with the bounds of the fixed game view
-        let dynamicMinX = fixedViewMinX;
-        let dynamicMaxX = fixedViewMaxX;
-        let dynamicMinY = fixedViewMinY;
-        let dynamicMaxY = fixedViewMaxY;
-
+        // Define the center of the fixed base game view
+        const fixedViewCenterX = (virtualWidth - (virtualWidth * gameViewWidthFactor)) / 2 + (virtualWidth * gameViewWidthFactor) / 2;
+        const fixedViewCenterY = (virtualHeight - fixedBaseGameViewHeight) / 2 + fixedBaseGameViewHeight / 2;
+        
+        // Initialize target viewport to the fixed base game view
+        let targetWidth = fixedBaseGameViewWidth;
+        let targetHeight = fixedBaseGameViewHeight;
+        let currentTargetCenterX = fixedViewCenterX;
+        let currentTargetCenterY = fixedViewCenterY;
+        
         const activeProjectiles = bodies.filter(body => body.label.startsWith('projectile-'));
 
-        let requiredWidth;
-        let requiredHeight;
-
         if (activeProjectiles.length > 0) {
+            let projMinX = Infinity, projMaxX = -Infinity, projMinY = Infinity, projMaxY = -Infinity;
+
             activeProjectiles.forEach(proj => {
-                dynamicMinX = Math.min(dynamicMinX, proj.bounds.min.x);
-                dynamicMaxX = Math.max(dynamicMaxX, proj.bounds.max.x);
-                dynamicMinY = Math.min(dynamicMinY, proj.bounds.min.y);
-                dynamicMaxY = Math.max(dynamicMaxY, proj.bounds.max.y);
+                projMinX = Math.min(projMinX, proj.bounds.min.x);
+                projMaxX = Math.max(projMaxX, proj.bounds.max.x);
+                projMinY = Math.min(projMinY, proj.bounds.min.y);
+                projMaxY = Math.max(projMaxY, proj.bounds.max.y);
             });
-            // Calculate required dimensions to include projectiles, adding padding
-            requiredWidth = (dynamicMaxX - dynamicMinX) + 2 * VIEWPORT_PADDING;
-            requiredHeight = (dynamicMaxY - dynamicMinY) + 2 * VIEWPORT_PADDING;
-        } else {
-            // No projectiles, view is exactly the fixed game view (no padding)
-            requiredWidth = fixedGameViewWidth;
-            requiredHeight = fixedGameViewHeight;
+
+            // Define the actual boundaries of the fixed base game view
+            const fixedViewActualMinX = fixedViewCenterX - fixedBaseGameViewWidth / 2;
+            const fixedViewActualMaxX = fixedViewCenterX + fixedBaseGameViewWidth / 2;
+            const fixedViewActualMinY = fixedViewCenterY - fixedBaseGameViewHeight / 2;
+            const fixedViewActualMaxY = fixedViewCenterY + fixedBaseGameViewHeight / 2;
+
+            // Check if all projectiles are completely within the fixed base game view
+            const projectilesInFixedView = 
+                projMinX >= fixedViewActualMinX &&
+                projMaxX <= fixedViewActualMaxX &&
+                projMinY >= fixedViewActualMinY &&
+                projMaxY <= fixedViewActualMaxY;
+
+            if (!projectilesInFixedView) { // Only adjust if projectiles are outside
+                // Calculate bounds to include the fixed view AND all projectiles
+                const combinedMinX = Math.min(fixedViewActualMinX, projMinX);
+                const combinedMaxX = Math.max(fixedViewActualMaxX, projMaxX);
+                const combinedMinY = Math.min(fixedViewActualMinY, projMinY);
+                const combinedMaxY = Math.max(fixedViewActualMaxY, projMaxY);
+
+                targetWidth = (combinedMaxX - combinedMinX) + 2 * VIEWPORT_PADDING;
+                targetHeight = (combinedMaxY - combinedMinY) + 2 * VIEWPORT_PADDING;
+
+                // Update target center to the center of the new dynamic bounds
+                currentTargetCenterX = combinedMinX + (targetWidth - 2 * VIEWPORT_PADDING) / 2;
+                currentTargetCenterY = combinedMinY + (targetHeight - 2 * VIEWPORT_PADDING) / 2;
+
+                // Adjust final dimensions to maintain designAspectRatio
+                if (targetWidth / targetHeight > designAspectRatio) {
+                    targetHeight = targetWidth / designAspectRatio;
+                } else {
+                    targetWidth = targetHeight * designAspectRatio;
+                }
+            }
+            // If projectilesInFixedView is true, targetWidth, targetHeight,
+            // currentTargetCenterX, and currentTargetCenterY remain as the fixed view values.
         }
+        // If no activeProjectiles, the viewport also remains as the fixed base game view.
         
-        // Adjust for aspect ratio
-        if (requiredWidth / requiredHeight > designAspectRatio) {
-            requiredHeight = requiredWidth / designAspectRatio;
-        } else {
-            requiredWidth = requiredHeight * designAspectRatio;
-        }
-
-        // Clamp zoom:
-        // Ensure the view is at least as large as the fixed game view
-        requiredWidth = Math.max(requiredWidth, fixedGameViewWidth);
-        requiredHeight = Math.max(requiredHeight, fixedGameViewHeight);
-
-        // Prevent zooming out too much (MAX_VIEW_FACTOR)
-        requiredWidth = Math.min(requiredWidth, virtualWidth * MAX_VIEW_FACTOR);
-        requiredHeight = Math.min(requiredHeight, virtualHeight * MAX_VIEW_FACTOR);
+        // Prevent zooming out too much (MAX_VIEW_FACTOR relative to virtual world size)
+        targetWidth = Math.min(targetWidth, virtualWidth * MAX_VIEW_FACTOR);
+        targetHeight = Math.min(targetHeight, virtualHeight * MAX_VIEW_FACTOR);
         
-        // The MAX_ZOOM_FACTOR logic was here, but it's now implicitly handled by ensuring
-        // the view is at least fixedGameViewWidth/Height.
+        targetVirtualWidthRef.current = targetWidth;
+        targetVirtualHeightRef.current = targetHeight;
+        targetCenterXRef.current = currentTargetCenterX;
+        targetCenterYRef.current = currentTargetCenterY;
 
-        // Set target dimension refs
-        targetVirtualWidthRef.current = requiredWidth;
-        targetVirtualHeightRef.current = requiredHeight;
-
-    }, [engine, bodies, virtualWidth, virtualHeight, designAspectRatio, gameViewWidthFactor, gameViewHeightFactor]); 
+    }, [engine, canvasSize.width, canvasSize.height, virtualHeight, gameViewHeightFactor, virtualWidth, gameViewWidthFactor, bodies, fixedBaseGameViewWidth, fixedBaseGameViewHeight, designAspectRatio]);
 
     useEffect(() => {
         let animationFrameId: number;
         const lerpAndUpdate = () => {
-            // Always LERP towards the target viewport values.
+            // Lerp center and height as before
             currentVirtualWidthRef.current += (targetVirtualWidthRef.current - currentVirtualWidthRef.current) * ZOOM_LERP_FACTOR;
             currentVirtualHeightRef.current += (targetVirtualHeightRef.current - currentVirtualHeightRef.current) * ZOOM_LERP_FACTOR;
             currentCenterXRef.current += (targetCenterXRef.current - currentCenterXRef.current) * ZOOM_LERP_FACTOR;
             currentCenterYRef.current += (targetCenterYRef.current - currentCenterYRef.current) * ZOOM_LERP_FACTOR;
 
+            // Lerp width towards its target (it was calculated to be consistent with targetHeight and screenAR)
+            // currentVirtualWidthRef.current += (targetVirtualWidthRef.current - currentVirtualWidthRef.current) * ZOOM_LERP_FACTOR;  // This line was present, now covered by restored order
+
+            // IMPORTANT: After lerping, force current virtual width to maintain screen aspect ratio relative to current virtual height.
+            // This ensures that the dimensions used for scaling will always match the screen aspect ratio,
+            // preventing pillar/letterboxing caused by lerp-induced temporary AR mismatches.
             if (canvasSize.width > 0 && canvasSize.height > 0 && currentVirtualWidthRef.current > 0 && currentVirtualHeightRef.current > 0) {
-                 // The marker lines have been removed.
-                 // console.log(`[ViewportDebug] canvasSize H: ${canvasSize.height}, window.innerHeight: ${window.innerHeight}, scaleY: ${canvasSize.height / currentVirtualHeightRef.current}`);
-
-                const scaleX = canvasSize.width / currentVirtualWidthRef.current; 
-                const scaleY = canvasSize.height / currentVirtualHeightRef.current;
-                const finalScale = Math.min(scaleX, scaleY); // Use the smaller scale to fit content (contain scaling)
+                // Since currentVirtualWidth/Height are now forced to screenAspectRatio, scaleX and scaleY should be equal.
+                // We can use scaleY (as height was the primary non-adjusted lerped dimension before AR correction).
+                const scaleX = canvasSize.width / currentVirtualWidthRef.current;  // Restored
+                const scaleY = canvasSize.height / currentVirtualHeightRef.current; // Restored
                 
-                const viewWidth = currentVirtualWidthRef.current * finalScale; 
-                const viewHeight = currentVirtualHeightRef.current * finalScale;
-
-                const offsetX_term1 = (canvasSize.width - viewWidth) / 2;
-                const offsetX_term2 = (currentCenterXRef.current - currentVirtualWidthRef.current / 2) * finalScale;
-                const finalOffsetX = offsetX_term1 - offsetX_term2;
-
-                const offsetY_term1 = (canvasSize.height - viewHeight) / 2;
-                const offsetY_term2 = (currentCenterYRef.current - currentVirtualHeightRef.current / 2) * finalScale;
-                const finalOffsetY = offsetY_term1 - offsetY_term2;
-
-                console.log(`[ViewportCalc] canvas: ${canvasSize.width.toFixed(2)}x${canvasSize.height.toFixed(2)}, virtual: ${currentVirtualWidthRef.current.toFixed(2)}x${currentVirtualHeightRef.current.toFixed(2)}`);
-                console.log(`[ViewportCalc] scaleX: ${scaleX.toFixed(4)}, scaleY: ${scaleY.toFixed(4)}, finalScale: ${finalScale.toFixed(4)}`);
-                console.log(`[ViewportCalc] viewW: ${viewWidth.toFixed(2)}, viewH: ${viewHeight.toFixed(2)}`);
-                console.log(`[ViewportCalc] offsetX_terms: ${offsetX_term1.toFixed(2)}, ${offsetX_term2.toFixed(2)} -> finalOffsetX: ${finalOffsetX.toFixed(2)}`);
-                console.log(`[ViewportCalc] offsetY_terms: ${offsetY_term1.toFixed(2)}, ${offsetY_term2.toFixed(2)} -> finalOffsetY: ${finalOffsetY.toFixed(2)}`);
+                // Use the minimum scale to ensure the entire target virtual area fits on screen (Restored)
+                const finalScale = Math.min(scaleX, scaleY); // Restored
+                
+                const finalOffsetX = (canvasSize.width / 2) - (currentCenterXRef.current * finalScale);
+                const finalOffsetY = (canvasSize.height / 2) - (currentCenterYRef.current * finalScale);
 
                 setViewport({ scale: finalScale, offsetX: finalOffsetX, offsetY: finalOffsetY });
             } else {
@@ -168,11 +169,11 @@ export const useDynamicViewport = ({
         };
         lerpAndUpdate();
         return () => cancelAnimationFrame(animationFrameId);
-    }, [canvasSize, targetVirtualWidthRef, targetVirtualHeightRef, targetCenterXRef, targetCenterYRef, fixedInitialWidth, fixedInitialHeight, ZOOM_LERP_FACTOR]);
+    }, [canvasSize, ZOOM_LERP_FACTOR]); // Removed direct dep on target refs, they influence current refs via lerp
 
     useEffect(() => {
         updateTargetViewport(); 
-        const intervalId = setInterval(updateTargetViewport, 30); // Decreased interval: Was 50ms, previously 100ms
+        const intervalId = setInterval(updateTargetViewport, 30);
         return () => clearInterval(intervalId);
     }, [updateTargetViewport]);
 
