@@ -335,6 +335,22 @@ This sprint focused on aligning the visual gameplay area with logical definition
   - Updated path references in manifest.json and index.html
 - **Outcome:** The application now correctly loads all assets when deployed to GitHub Pages with the `/ZapSlingers/` base path.
 
+## Interaction - Width Debugging (YYYY-MM-DD)
+User reported black bars on the sides of the game, indicating a width issue. Requested several files to investigate potential causes:
+- `src/components/game/GameRenderer.tsx`: To verify canvas size setup and Matter.js rendering.
+- `src/index.css`: To check CSS styles affecting the canvas container.
+- `src/App.tsx`: To verify the DOM hierarchy (as parent of `GameScreen.tsx`).
+- `src/hooks/useGameInitialization.ts`: To check `gameViewWidthFactor`, `gameViewHeightFactor`, and virtual world dimensions.
+- `src/config/gameSettings.ts`: To verify the initial game view dimensions.
+- `src/components/ui_overlays/PlayerHUD.tsx`: To check if UI overlays affect perceived game area width.
+- `src/components/ui_overlays/AimingInterface.tsx`: To check if UI overlays affect perceived game area width.
+- `src/components/ui_overlays/ActionButtons.tsx`: To check if UI overlays affect perceived game area width.
+- Screenshot of browser developer tools (Elements tab) for canvas dimensions (informed user this cannot be provided by the assistant).
+
+Provided the content of the requested files.
+
+**Update (YYYY-MM-DD):** Changed virtual world dimensions in `src/config/gameSettings.ts` from 3600x1800 (2:1) to 3200x1800 (16:9) to better match common screen aspect ratios. **Note:** This change alone did not resolve the observed pillarboxing (black bars on sides), suggesting the root cause is likely related to the canvas element's own styling or its parent container's dimensions, preventing it from occupying the full screen width. Further investigation into `GameRenderer.tsx` (canvas element styling) and `App.tsx` (container styling) is indicated.
+
 ## Gameplay Area Definition, Camera & Planet Placement Refinements (YYYY-MM-DD)
 
 This sprint focused on aligning the visual gameplay area with logical definitions, refining camera behavior for better projectile tracking, and adjusting planet placement rules.

@@ -408,7 +408,10 @@ function App() {
 
   // Apply the main layout wrapper around the rendered content
   return (
-    <div className="flex flex-col min-h-screen bg-black text-white">
+    // Ensure the main App container takes full width and height
+    <div className="App w-full h-full bg-black text-white flex flex-col min-h-screen">
+      {/* Original conditional rendering for NDK connection status and login view was handled inside renderContent or by view transitions. */} 
+      {/* We should ensure renderContent is called as it was before the previous incorrect edit. */} 
       {renderContent()} 
     </div>
   );

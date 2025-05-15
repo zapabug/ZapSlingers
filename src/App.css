@@ -1,8 +1,8 @@
 #root {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
+  /* max-width: 1280px; */ /* Removed to allow full width */
+  /* margin: 0 auto; */   /* Removed as centering is not desired for full screen */
+  /* padding: 2rem; */    /* Removed to allow full width/height usage */
+  text-align: center; /* This might still be desired for some text content if App wasn't full screen */
 }
 
 .logo {

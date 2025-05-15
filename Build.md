@@ -162,3 +162,19 @@
   - Adjusted viewport scaling in `useDynamicViewport.ts` to a "contain" strategy (fitting to the most constrained dimension) instead of "fit width", improving aspect ratio handling on various screen sizes.
   - Enhanced planet rendering to make visual radius 2px larger than physics radius, ensuring collision visuals match gameplay expectations. This addresses an issue where projectiles appeared to collide before visually touching the planet surface.
   - Fixed GitHub Pages deployment by implementing proper asset path handling that adjusts based on deployment environment.
+
+### Debugging & Investigation (YYYY-MM-DD)
+*   **Width Issue Investigation:**
+    *   User reported black bars (letterboxing) on the sides of the game area, suggesting the canvas or viewport is not utilizing the full screen width.
+    *   To aid debugging, provided the following files as requested by the user:
+        *   `src/components/game/GameRenderer.tsx`
+        *   `src/index.css`
+        *   `src/App.tsx` (as parent of `GameScreen.tsx`)
+        *   `src/hooks/useGameInitialization.ts`
+        *   `src/config/gameSettings.ts`
+        *   `src/components/ui_overlays/PlayerHUD.tsx`
+        *   `src/components/ui_overlays/AimingInterface.tsx`
+        *   `src/components/ui_overlays/ActionButtons.tsx`
+    *   Informed the user that a screenshot of developer tools cannot be provided by the assistant.
+    *   This investigation is ongoing to determine if the issue stems from canvas size propagation, Matter.js render options, CSS/DOM layout, game view factor misconfiguration, virtual world dimension misalignment, browser quirks, or UI overlays obscuring content.
+    *   **Virtual Aspect Ratio Change (Attempted Fix for Pillarboxing):** Updated `VIRTUAL_WIDTH` in `src/config/gameSettings.ts` from 3600 to 3200 (keeping `VIRTUAL_HEIGHT` at 1800) to change the virtual world aspect ratio from 2:1 to 16:9. This was an attempt to better align with typical screen aspect ratios. **Outcome:** This change did not resolve the pillarboxing. The issue is now suspected to be primarily with the HTML canvas element in `GameRenderer.tsx` not being styled to 100% width of its container, or its container(s) (e.g., in `App.tsx`) not being full-width.
