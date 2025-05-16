@@ -47,6 +47,23 @@ We've got the core local gameplay loop working, including practice mode (best-of
 
 *(See `src/docs/` for more details)*
 
+## Recent Progress (May 15, 2024)
+
+*   **GitHub Pages Deployment:** Successfully configured the project for deployment to GitHub Pages. This involved:
+    *   Setting the `base` path to `'/ZapSlingers/'` in `vite.config.ts`.
+    *   Adding `homepage: "https://zapabug.github.io/ZapSlingers/"` to `package.json`.
+    *   Ensuring the `vite-plugin-pwa` was correctly configured for the `/ZapSlingers/` subdirectory, including manifest scope, start_url, and icon paths.
+    *   Troubleshooting and resolving initial deployment issues (blank page, MIME type errors) by ensuring the `vite build` command was executed *after* the `base` path was correctly set in `vite.config.ts`.
+*   **Slinger Placement Enhancements:**
+    *   Added new game settings (`SLINGGER_CORNER_OFFSET_X` and `SLINGGER_CORNER_OFFSET_Y`) to `gameSettings.ts` for finer control over Slinger placement in corners.
+    *   Updated `useGameInitialization.ts` to utilize these new offset settings.
+    *   Implemented an iterative Slinger placement strategy: if a Slinger's primary target corner is blocked (e.g., by a ship or planet), it will now attempt to place itself in the diagonally opposite corner.
+*   **Camera Logic:** After experimentation, the camera logic was reverted to its original state where it zooms out immediately upon projectile fire if projectiles are active, to better suit the planned multiplayer turn structure.
+*   **File Structure & Component Updates:**
+    *   Refactored `GameScreen` component location and updated imports in `App.tsx`.
+    *   `App.tsx` now passes necessary `settings` and `mode` props to `GameScreen`.
+*   **Code Cleanup:** Addressed various linter warnings and removed unused imports.
+
 ## Nostr Notes
 
 *   Uses NDK singleton pattern + `useNDKInit`.

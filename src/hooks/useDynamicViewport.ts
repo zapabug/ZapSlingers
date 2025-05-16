@@ -3,7 +3,7 @@ import Matter from 'matter-js';
 
 // --- Constants ---
 const MAX_VIEW_FACTOR = 2.75;   // Temporarily increased: Maximum view size multiplier - Was 1.5
-const VIEWPORT_PADDING = 200;  // Increased Padding: around objects when projectiles expand the view - Was 300
+const VIEWPORT_PADDING = 250;  // User updated: around objects when projectiles expand the view
 
 // Props for the dynamic viewport hook that manages camera and scaling
 interface UseDynamicViewportProps {
@@ -62,77 +62,61 @@ export const useDynamicViewport = ({
     const updateTargetViewport = useCallback(() => {
         if (!engine || canvasSize.width === 0 || canvasSize.height === 0) return;
 
-        // Define the center of the fixed base game view
-        const fixedViewCenterX = (virtualWidth - (virtualWidth * gameViewWidthFactor)) / 2 + (virtualWidth * gameViewWidthFactor) / 2;
-        const fixedViewCenterY = (virtualHeight - fixedBaseGameViewHeight) / 2 + fixedBaseGameViewHeight / 2;
-        
-        // Initialize target viewport to the fixed base game view
-        let targetWidth = fixedBaseGameViewWidth;
-        let targetHeight = fixedBaseGameViewHeight;
-        let currentTargetCenterX = fixedViewCenterX;
-        let currentTargetCenterY = fixedViewCenterY;
+        // Default to fixed game view center and dimensions initially
+        let currentTargetCenterX = (virtualWidth - (virtualWidth * gameViewWidthFactor)) / 2 + (virtualWidth * gameViewWidthFactor) / 2;
+        let currentTargetCenterY = (virtualHeight - fixedBaseGameViewHeight) / 2 + fixedBaseGameViewHeight / 2;
         
         const activeProjectiles = bodies.filter(body => body.label.startsWith('projectile-'));
 
+        let finalRequiredWidth;
+        let finalRequiredHeight;
+
         if (activeProjectiles.length > 0) {
-            let projMinX = Infinity, projMaxX = -Infinity, projMinY = Infinity, projMaxY = -Infinity;
+            // Start with the bounds of the fixedBaseGameView
+            let dynamicMinX = currentTargetCenterX - fixedBaseGameViewWidth / 2;
+            let dynamicMaxX = currentTargetCenterX + fixedBaseGameViewWidth / 2;
+            let dynamicMinY = currentTargetCenterY - fixedBaseGameViewHeight / 2;
+            let dynamicMaxY = currentTargetCenterY + fixedBaseGameViewHeight / 2;
 
+            // Expand these bounds to include all active projectiles
             activeProjectiles.forEach(proj => {
-                projMinX = Math.min(projMinX, proj.bounds.min.x);
-                projMaxX = Math.max(projMaxX, proj.bounds.max.x);
-                projMinY = Math.min(projMinY, proj.bounds.min.y);
-                projMaxY = Math.max(projMaxY, proj.bounds.max.y);
+                dynamicMinX = Math.min(dynamicMinX, proj.bounds.min.x);
+                dynamicMaxX = Math.max(dynamicMaxX, proj.bounds.max.x);
+                dynamicMinY = Math.min(dynamicMinY, proj.bounds.min.y);
+                dynamicMaxY = Math.max(dynamicMaxY, proj.bounds.max.y);
             });
+            
+            // Add padding to the combined bounds
+            finalRequiredWidth = (dynamicMaxX - dynamicMinX) + 2 * VIEWPORT_PADDING;
+            finalRequiredHeight = (dynamicMaxY - dynamicMinY) + 2 * VIEWPORT_PADDING;
 
-            // Define the actual boundaries of the fixed base game view
-            const fixedViewActualMinX = fixedViewCenterX - fixedBaseGameViewWidth / 2;
-            const fixedViewActualMaxX = fixedViewCenterX + fixedBaseGameViewWidth / 2;
-            const fixedViewActualMinY = fixedViewCenterY - fixedBaseGameViewHeight / 2;
-            const fixedViewActualMaxY = fixedViewCenterY + fixedBaseGameViewHeight / 2;
+            // Update target center to the center of the new dynamic (and padded) bounds
+            currentTargetCenterX = dynamicMinX + (finalRequiredWidth - 2 * VIEWPORT_PADDING) / 2;
+            currentTargetCenterY = dynamicMinY + (finalRequiredHeight - 2 * VIEWPORT_PADDING) / 2;
 
-            // Check if all projectiles are completely within the fixed base game view
-            const projectilesInFixedView = 
-                projMinX >= fixedViewActualMinX &&
-                projMaxX <= fixedViewActualMaxX &&
-                projMinY >= fixedViewActualMinY &&
-                projMaxY <= fixedViewActualMaxY;
-
-            if (!projectilesInFixedView) { // Only adjust if projectiles are outside
-                // Calculate bounds to include the fixed view AND all projectiles
-                const combinedMinX = Math.min(fixedViewActualMinX, projMinX);
-                const combinedMaxX = Math.max(fixedViewActualMaxX, projMaxX);
-                const combinedMinY = Math.min(fixedViewActualMinY, projMinY);
-                const combinedMaxY = Math.max(fixedViewActualMaxY, projMaxY);
-
-                targetWidth = (combinedMaxX - combinedMinX) + 2 * VIEWPORT_PADDING;
-                targetHeight = (combinedMaxY - combinedMinY) + 2 * VIEWPORT_PADDING;
-
-                // Update target center to the center of the new dynamic bounds
-                currentTargetCenterX = combinedMinX + (targetWidth - 2 * VIEWPORT_PADDING) / 2;
-                currentTargetCenterY = combinedMinY + (targetHeight - 2 * VIEWPORT_PADDING) / 2;
-
-                // Adjust final dimensions to maintain designAspectRatio
-                if (targetWidth / targetHeight > designAspectRatio) {
-                    targetHeight = targetWidth / designAspectRatio;
-                } else {
-                    targetWidth = targetHeight * designAspectRatio;
-                }
+            // Adjust final dimensions to maintain designAspectRatio
+            if (finalRequiredWidth / finalRequiredHeight > designAspectRatio) {
+                finalRequiredHeight = finalRequiredWidth / designAspectRatio;
+            } else {
+                finalRequiredWidth = finalRequiredHeight * designAspectRatio;
             }
-            // If projectilesInFixedView is true, targetWidth, targetHeight,
-            // currentTargetCenterX, and currentTargetCenterY remain as the fixed view values.
+        } else {
+            // No projectiles, view is the fixed base game view
+            finalRequiredWidth = fixedBaseGameViewWidth;
+            finalRequiredHeight = fixedBaseGameViewHeight;
+            // currentTargetCenterX and currentTargetCenterY are already set to the fixed view center
         }
-        // If no activeProjectiles, the viewport also remains as the fixed base game view.
         
         // Prevent zooming out too much (MAX_VIEW_FACTOR relative to virtual world size)
-        targetWidth = Math.min(targetWidth, virtualWidth * MAX_VIEW_FACTOR);
-        targetHeight = Math.min(targetHeight, virtualHeight * MAX_VIEW_FACTOR);
+        finalRequiredWidth = Math.min(finalRequiredWidth, virtualWidth * MAX_VIEW_FACTOR);
+        finalRequiredHeight = Math.min(finalRequiredHeight, virtualHeight * MAX_VIEW_FACTOR);
         
-        targetVirtualWidthRef.current = targetWidth;
-        targetVirtualHeightRef.current = targetHeight;
+        targetVirtualWidthRef.current = finalRequiredWidth;
+        targetVirtualHeightRef.current = finalRequiredHeight;
         targetCenterXRef.current = currentTargetCenterX;
         targetCenterYRef.current = currentTargetCenterY;
 
-    }, [engine, canvasSize.width, canvasSize.height, virtualHeight, gameViewHeightFactor, virtualWidth, gameViewWidthFactor, bodies, fixedBaseGameViewWidth, fixedBaseGameViewHeight, designAspectRatio]);
+    }, [engine, canvasSize.width, canvasSize.height, virtualHeight, virtualWidth, gameViewWidthFactor, bodies, fixedBaseGameViewWidth, fixedBaseGameViewHeight, designAspectRatio]);
 
     useEffect(() => {
         let animationFrameId: number;

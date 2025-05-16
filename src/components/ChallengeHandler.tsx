@@ -80,8 +80,17 @@ export default function ChallengeHandler({
     const sentChallengeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const receivedChallengeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const subscriptionRef = useRef<NDKSubscription | null>(null);
-    const activeSentChallengeRef = useRef(activeSentChallenge); // ADD: Ref for timeout check
-    const activeReceivedChallengeRef = useRef(activeReceivedChallenge); // <-- ADD Ref
+    const activeSentChallengeRef = useRef(activeSentChallenge);
+    const activeReceivedChallengeRef = useRef(activeReceivedChallenge);
+
+    // Refs to store previous versions of props/callbacks for identity checking
+    const prevNdkRef = useRef(ndk);
+    const prevLoggedInPubkeyRef = useRef(loggedInPubkey);
+    const prevOnChallengeAcceptedRef = useRef(onChallengeAccepted);
+    const prevHandleDMEventRef = useRef<typeof handleDMEvent | undefined>(); // Initialize with undefined
+    const prevHandleEoseRef = useRef<typeof handleEose | undefined>();     // Initialize with undefined
+    const prevClearSentRef = useRef<typeof clearSentChallengeState | undefined>(); // Initialize with undefined
+    const prevClearReceivedRef = useRef<typeof clearReceivedChallengeState | undefined>();// Initialize with undefined
 
     // ADD: Effect to keep ref updated
     useEffect(() => {
@@ -169,7 +178,7 @@ export default function ChallengeHandler({
              console.log("[ChallengeHandler] Restored challenge state set.");
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []); // Run only on mount
+    }, []); // Run only on mount. Explicitly disable lint warning for this line.
     // --- END Load Effect ---
 
     // WRAP handleDMEvent in useCallback
@@ -231,6 +240,9 @@ export default function ChallengeHandler({
             // <-- Use refs instead of state variables here
             const currentActiveSentChallenge = activeSentChallengeRef.current;
             const currentActiveReceivedChallenge = activeReceivedChallengeRef.current;
+
+            // Add this log for diagnostics
+            console.log('[ChallengeHandler] Checking acceptance. currentActiveSentChallenge:', JSON.stringify(currentActiveSentChallenge), 'event.pubkey:', event.pubkey, 'challengeTag:', challengeTag);
 
             if (currentActiveSentChallenge && event.pubkey === currentActiveSentChallenge.recipientPubkey && challengeTag && challengeTag[1] === currentActiveSentChallenge.eventId) {
                 const isAcceptMessage = (payload && payload.type === 'accept') || content.toLowerCase() === 'accept';
@@ -314,21 +326,58 @@ export default function ChallengeHandler({
 
     // --- Main Subscription Effect ---
     useEffect(() => {
-        console.log("[ChallengeHandler][Main Effect RUNNING] loggedInPubkey:", loggedInPubkey, "subscribeToDMs changed:", subscribeToDMs !== subscriptionRef.current?.on);
-        subscribeToDMs(); // Call subscribe, it handles the ref internally
+        console.log("[ChallengeHandler][Main Effect Deps Check]");
+        if (prevNdkRef.current !== ndk) console.log("--- NDK prop changed identity ---");
+        if (prevLoggedInPubkeyRef.current !== loggedInPubkey) console.log("--- loggedInPubkey prop changed identity ---");
+        if (prevOnChallengeAcceptedRef.current !== onChallengeAccepted) console.log("--- onChallengeAccepted prop changed identity ---");
+        if (prevHandleDMEventRef.current !== handleDMEvent) console.log("--- handleDMEvent callback changed identity ---");
+        if (prevHandleEoseRef.current !== handleEose) console.log("--- handleEose callback changed identity ---");
+        if (prevClearSentRef.current !== clearSentChallengeState) console.log("--- clearSentChallengeState callback changed identity ---");
+        if (prevClearReceivedRef.current !== clearReceivedChallengeState) console.log("--- clearReceivedChallengeState callback changed identity ---");
+
+        prevNdkRef.current = ndk;
+        prevLoggedInPubkeyRef.current = loggedInPubkey;
+        prevOnChallengeAcceptedRef.current = onChallengeAccepted;
+        prevHandleDMEventRef.current = handleDMEvent;
+        prevHandleEoseRef.current = handleEose;
+        prevClearSentRef.current = clearSentChallengeState;
+        prevClearReceivedRef.current = clearReceivedChallengeState;
+
+        console.log("[ChallengeHandler][Main Effect RUNNING] For NDK/User:", loggedInPubkey);
+
+        // subscribeToDMs will be recreated if its own dependencies changed (handleDMEvent, etc.)
+        // but the effect itself only re-runs if ndk or loggedInPubkey changes primarily, or if the key callbacks change identity.
+        const subHandle = subscribeToDMs(); 
 
         const cleanup = () => {
-            console.log('[ChallengeHandler] Main Effect Cleanup: Stopping final DM subscription and clearing state.');
-            subscriptionRef.current?.stop(); // Stop the ref'd subscription on unmount
+            console.log('[ChallengeHandler] Main Effect Cleanup: Stopping DM subscription for NDK/User:', loggedInPubkey);
+            subHandle?.stop(); // Stop the specific subscription from this effect instance
+            
+            // Also ensure the global ref is cleared if it was this subscription
+            // This check might be overly cautious if subscribeToDMs always updates subscriptionRef.current
+            if (subscriptionRef.current === subHandle) {
+                subscriptionRef.current = null;
+            }
+            // Defensive: ensure any subscription potentially stored in ref is stopped too,
+            // though subHandle should be the one created by this effect instance.
+            subscriptionRef.current?.stop();
             subscriptionRef.current = null;
+
             clearSentChallengeState();
             clearReceivedChallengeState();
         };
 
         return cleanup;
-    // Dependencies now include stable callbacks
-    // We trigger via subscribeToDMs callback identity if needed, but mainly via loggedInPubkey change
-    }, [loggedInPubkey, subscribeToDMs, clearSentChallengeState, clearReceivedChallengeState]);
+    }, [
+        ndk, 
+        loggedInPubkey, 
+        subscribeToDMs, // ADDED as it's called in the effect
+        onChallengeAccepted, // ADDED as it's read in the effect (for prevOnChallengeAcceptedRef)
+        handleDMEvent, 
+        handleEose,    
+        clearSentChallengeState, 
+        clearReceivedChallengeState 
+    ]);
     // --- End Main Subscription Effect ---
 
     // Restore Manual Refresh Handler and related useEffect
@@ -435,13 +484,12 @@ export default function ChallengeHandler({
         ndk,
         loggedInPubkey,
         recipientNpubOrHex,
-        // activeSentChallenge, // REMOVE: No longer needed, use ref in timeout
-        // activeReceivedChallenge, // No longer needed directly, check before calling
+        activeSentChallenge, // ADDED based on direct read
+        activeReceivedChallenge, // ADDED based on direct read
         setRecipientNpubOrHex,
-        // clearTimeouts, // Use specific clear functions now
+        clearTimeouts, // ADDED based on direct call
         clearSentChallengeState,
         clearReceivedChallengeState,
-        // activeSentChallenge // FIX: Re-add activeSentChallenge as it IS read in the timeout callback -- REMOVE AGAIN
     ]);
 
     const handleAcceptChallenge = useCallback(async () => {

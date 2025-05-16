@@ -20,10 +20,6 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ ndk, currentUser, onChallenge
     const [isScannerOpen, setIsScannerOpen] = useState(false);
     const [showPermissionHelper, setShowPermissionHelper] = useState(false);
 
-    const handleChallengeAccepted = (opponentPubkey: string, matchId: string) => {
-        onChallengeAccepted(opponentPubkey, matchId);
-    };
-
     const handleScanSuccess = (scannedText: string) => {
             console.log('Scanned QR Code:', scannedText);
             if (scannedText && scannedText.startsWith('nostr:npub1')) {
@@ -146,7 +142,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ ndk, currentUser, onChallenge
                 <ChallengeHandler 
                     ndk={ndk} 
                     loggedInPubkey={currentUser.pubkey} 
-                    onChallengeAccepted={handleChallengeAccepted}
+                    onChallengeAccepted={onChallengeAccepted}
                     recipientNpubOrHex={recipientNpubOrHex}
                     setRecipientNpubOrHex={setRecipientNpubOrHex}
                 />

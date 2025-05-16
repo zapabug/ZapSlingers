@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 // Use the standard hooks from the library
 // import { useNDK, useNDKInit } from '@nostr-dev-kit/ndk-hooks'
 // Import NDKNip46Signer
@@ -11,7 +11,7 @@ import './App.css'
 // Remove unused ChallengeHandler import
 // import { ChallengeHandler } from './components/ChallengeHandler'
 // import { PlayerHUD } from './components/ui_overlays/PlayerHUD'
-import GameScreen from './components/game/GameScreen'
+import GameScreen from './components/screens/GameScreen'; // Corrected import path
 // import { NostrLogin } from 'nostr-login';
 // Import QRCode component
 import { QRCodeCanvas } from 'qrcode.react';
@@ -28,6 +28,7 @@ import PracticeScreen from './components/screens/PracticeScreen'; // Corrected i
 import { isMobileDevice } from './utils/mobileDetection'; // <-- Import the utility
 import DeveloperSandboxScreen from './components/screens/DeveloperSandboxScreen'; // Import the new screen
 import { NDKUser } from '@nostr-dev-kit/ndk'; // Import NDKUser for type checking
+import { gameSettings } from './config/gameSettings'; // <-- Import gameSettings
 
 // Remove local relay definition
 // const explicitRelayUrls = [...] 
@@ -65,6 +66,10 @@ interface FullscreenElement extends HTMLElement {
   mozRequestFullScreen?: () => Promise<void>; // Firefox prefix (optional)
   msRequestFullscreen?: () => Promise<void>; // IE/Edge prefix (optional)
 }
+
+// Define keys for localStorage
+const ACTIVE_MATCH_ID_KEY = 'activeZapSlingersMatchId';
+const ACTIVE_OPPONENT_PUBKEY_KEY = 'activeZapSlingersOpponentPubkey';
 
 function App() { 
   // Initialize ndk-hooks with the singleton instance
@@ -158,6 +163,36 @@ function App() {
     }
   }, [isNdkReady, isLoggedIn, currentView, currentUser?.pubkey]); // Added currentUser?.pubkey dependency
 
+  // --- Effect to restore active game session ---
+  useEffect(() => {
+    if (isNdkReady && isLoggedIn && currentView !== 'game' && !opponentPubkey && !matchId) { // Only run if NDK/auth ready, not already in game, and session not already in state
+        console.log("[App Restore Check] Checking for active game session in localStorage...");
+        try {
+            const storedMatchId = localStorage.getItem(ACTIVE_MATCH_ID_KEY);
+            const storedOpponentPubkey = localStorage.getItem(ACTIVE_OPPONENT_PUBKEY_KEY);
+
+            if (storedMatchId && storedOpponentPubkey) {
+                console.log(`[App Restore Check] Found active game session: Match ID ${storedMatchId}, Opponent ${storedOpponentPubkey}. Restoring...`);
+                
+                if (currentUser?.pubkey === storedOpponentPubkey) {
+                     console.warn("[App Restore Check] Stored opponent pubkey is same as current user. Clearing invalid session.");
+                     localStorage.removeItem(ACTIVE_MATCH_ID_KEY);
+                     localStorage.removeItem(ACTIVE_OPPONENT_PUBKEY_KEY);
+                     return;
+                }
+
+                setOpponentPubkey(storedOpponentPubkey);
+                setMatchId(storedMatchId);
+                setCurrentView('game');
+            } else {
+                console.log("[App Restore Check] No active game session found in localStorage.");
+            }
+        } catch (e) {
+            console.error("Failed to restore active game session from localStorage", e);
+        }
+    }
+  }, [isNdkReady, isLoggedIn, currentUser?.pubkey, currentView, opponentPubkey, matchId]); // Added opponentPubkey and matchId to prevent re-triggering if already set by normal flow
+
   // --- Event Handlers for Navigation/Login --- 
   // REMOVED handleNip46Login as the button now directly calls initiateNip46Login
   // const handleNip46Login = () => {
@@ -184,27 +219,47 @@ function App() {
       }
   };
 
-  const handleBackToMenu = () => {
+  const clearActiveGameSession = useCallback(() => {
+    try {
+        localStorage.removeItem(ACTIVE_MATCH_ID_KEY);
+        localStorage.removeItem(ACTIVE_OPPONENT_PUBKEY_KEY);
+        console.log("[App] Cleared active game session from localStorage.");
+    } catch (e) {
+        console.error("Failed to clear active game session from localStorage", e);
+    }
+  }, []);
+
+  const handleBackToMenu = useCallback(() => {
       setCurrentView('menu');
       setOpponentPubkey(null); // Clear opponent on back
       setMatchId(null);      // Clear match ID on back
-  };
+      clearActiveGameSession();
+  }, [clearActiveGameSession]);
 
-  const handleChallengeAccepted = (opponent: string, confirmedMatchId: string) => {
+  const handleChallengeAccepted = useCallback((opponent: string, confirmedMatchId: string) => {
       console.log(`[App] Starting multiplayer game against: ${opponent}, Match ID: ${confirmedMatchId}`);
       setOpponentPubkey(opponent);
       setMatchId(confirmedMatchId); // Store the match ID
+      
+      try {
+        localStorage.setItem(ACTIVE_MATCH_ID_KEY, confirmedMatchId);
+        localStorage.setItem(ACTIVE_OPPONENT_PUBKEY_KEY, opponent);
+        console.log("[App] Saved active game session to localStorage.");
+      } catch (e) {
+          console.error("Failed to save active game session to localStorage", e);
+      }
       setCurrentView('game');
-  };
+  }, []);
 
-  const handleGameEnd = () => {
+  const handleGameEnd = useCallback(() => {
       console.log("[App] Multiplayer game ended, returning to menu."); // Go back to menu after game
       setOpponentPubkey(null);
       setMatchId(null); // Clear match ID on game end
+      clearActiveGameSession();
       setCurrentView('menu');
-  };
+  }, [clearActiveGameSession]);
 
-  const handleNip46Connect = () => {
+  const handleNip46Connect = useCallback(() => {
     if (isMobileDevice()) {
       console.log("[App] Mobile device detected, initiating NIP-46 deeplink flow.");
       initiateNip46MobileDeepLinkLogin(); // Call the new mobile-specific function
@@ -212,7 +267,7 @@ function App() {
       console.log("[App] Desktop device detected, initiating NIP-46 QR code flow.");
       initiateNip46QrCodeLogin(); // Call the existing QR code function
     }
-  };
+  }, [initiateNip46MobileDeepLinkLogin, initiateNip46QrCodeLogin]);
 
   // --- Render Logic --- 
   const renderContent = () => {
@@ -382,6 +437,8 @@ function App() {
                       matchId={matchId} 
                       onGameEnd={handleGameEnd} 
                       onBackToMenu={handleBackToMenu}
+                      settings={gameSettings} // <-- Provide gameSettings
+                      mode="multiplayer" // <-- Provide mode
                     />;
           } else {
             console.warn("[App Render] Trying to render game but opponentPubkey or matchId is undefined");

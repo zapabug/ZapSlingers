@@ -1,5 +1,275 @@
 # Vibe Coding Planning Log
 
+## Interaction 1: 2025-07-26 10:00 (Placeholder Time)
+**User Input:** "@https://github.com/ryanakca/slingshot i want to recreate this game using nostr for a multiplayer interactive game where users wage sats to play each other the app will take a cut of winnings"
+**VibeStorm Questions:**
+1. Normie-Friendly Experience? (Easy setup/UI, retro or modern style?)
+2. Wagering Mechanics? (Fixed/variable sats, escrow/payout method?)
+3. Nostr for Real-time? (How critical is perfect sync vs. using Nostr mainly for matchmaking?)
+**VibeStorm Response:** Acknowledged the concept of recreating Slingshot on Nostr with sats wagering. Outlined key areas: Game Physics (suggested Matter.js), Nostr Integration (nostr-tools, NIP-07/NIP-46), Lightning Payments (API integration needed), Real-time Multiplayer (potential Nostr latency challenge). Confirmed tech stack (Vite, React, TS, Tailwind).
+**Decisions:** Proposed initial concept: Multiplayer Slingshot on Nostr + Lightning. Tech stack confirmed. Physics engine (Matter.js) suggested. Need user input on UX, wagering, and real-time approach.
+**Steps Explained:** Highlighted the need for a physics engine, Nostr tools for communication, Lightning integration for payments, and the challenge of real-time sync over Nostr relays. 
+
+## Interaction 2: 2025-07-26 10:15 (Placeholder Time)
+**User Input:** "basically real time as is turn based eveyplayer has 60s to draw when all playes have submitted their arrows the game renders the pathways calculates hits and all users can see the paths of the arrows"
+**VibeStorm Questions:**
+1. UX Style & Normie-Friendliness? (Retro vs Modern? Onboarding needed?)
+2. Wagering Details? (Fixed/variable sats? Payout method - NWC zaps or escrow?)
+3. Matchmaking Flow? (Lobby channel/kind? Direct invites?)
+**VibeStorm Response:** Clarified that turn-based gameplay (60s turns, submit moves, then render) is suitable for Nostr. Proposed using custom Nostr kinds for matchmaking (e.g., 30078) and move submission (e.g., 30079 tagged with game ID and turn number). Each client fetches moves and runs physics locally.
+**Decisions:** Confirmed turn-based game flow. Agreed to use Nostr events for move submissions within a turn time limit. Physics calculation will happen client-side after fetching moves.
+**Steps Explained:** Explained how Nostr events can manage turn-based state without needing perfect real-time sync. Clients subscribe to game-specific events, process moves locally. Suggested specific Nostr kind numbers and tagging conventions. 
+
+## Interaction 3: 2025-07-26 10:30 (Placeholder Time)
+**User Input:** "ux syfi best out of 3  5 arrows each diferent levels increasing in dificulty"
+**VibeStorm Questions:**
+1. Normie-Friendly within Sci-Fi? (Tutorials, tooltips?)
+2. Wagering Details? (Fixed 1000 sats? Post-game NWC zap?)
+3. Matchmaking Flow? (Public lobby via `kind:30078`?)
+**VibeStorm Response:** Confirmed Sci-Fi UX direction. Defined game structure: Best of 3 rounds, 5 shots/round per player, increasing difficulty levels. Proposed combining sci-fi with normie-friendly elements (tutorials/tooltips), a fixed wager (e.g., 1000 sats) settled via post-game NWC zap, and a public lobby using a dedicated Nostr kind.
+**Decisions:** Agreed on Sci-Fi UX theme. Set game structure: Best of 3 rounds, 5 shots/player/round, increasing level difficulty. Pending confirmation on normie-friendliness specifics, fixed wager amount/method, and public lobby approach.
+**Steps Explained:** Clarified how the game format (rounds, shots, levels) defines the core gameplay loop. Reiterated the remaining decisions needed for UX details, wagering implementation, and matchmaking mechanics. 
+
+## Interaction 4: 2025-07-26 10:45 (Placeholder Time)
+**User Input:** "always random gravity on plannets  some plannets might move after each turn ensure theres always a path to target availabe ie gravety cant be too strong and jus iman the arrows"
+**VibeStorm Questions:** Confirmation requested on:
+1. Normie-Friendly Sci-Fi (Tutorials/Tooltips)? - Assumed Yes
+2. Wagering (Fixed 1000 sats, NWC Zap)? - Assumed Yes
+3. Matchmaking (Public Lobby `kind:30078`)? - Assumed Yes
+**VibeStorm Response:** Agreed to add random planet gravity, moving planets, ensuring level solvability (design constraint), and displaying predicted shot trajectory during aiming. Clarified how these would be implemented (random range for gravity, predefined movement patterns, local simulation for trajectory preview).
+**Decisions:** Added random gravity per level load. Added moving planets with predefined paths. Added requirement for predicted trajectory display during aiming. Confirmed level design must ensure solvability. Assumed confirmation on normie-friendliness (tutorials/tooltips), fixed 1000 sat wager via NWC zap, and public lobby (`kind:30078`).
+**Steps Explained:** Explained implementation details: gravity as a random multiplier, moving planets handled by physics engine based on level data, trajectory preview via local simulation. Emphasized path guarantee as a level design principle. 
+
+## Interaction 5: 2025-07-26 11:15 (Placeholder Time)
+**User Input:** "theres no matchmaking loby users can log adn send a not im ready to play, mostly for now it will be featured on meet ups or something of its sort should be mobile friendly"
+**VibeStorm Questions:** Clarified how players connect without a lobby (proposed Direct Messages - `kind:4`).
+**VibeStorm Response:** Agreed to remove the public lobby (`kind:30078`). Proposed using Nostr Direct Messages (`kind:4`) for challenges between players who exchange pubkeys (e.g., via QR at meetups). Confirmed the shift to a mobile-first responsive design approach.
+**Decisions:** Removed public lobby concept. Adopted Nostr DMs (`kind:4`) for peer-to-peer matchmaking. Changed UX focus to mobile-first responsive design. Updated LLD accordingly.
+**Steps Explained:** Explained the DM challenge flow (exchange pubkey, send DM, accept DM) and how it fits the meetup scenario. Emphasized that mobile-first design means focusing on small screen layouts initially using Tailwind CSS. 
+
+## Interaction 6: 2025-07-26 11:30 (Placeholder Time)
+**User Input:** "no users can go to the games npub, post a gm swap @https://github.com/vstabile/gm-swap with app taking a cut"
+**VibeStorm Questions:** Clarified matchmaking flow (use game npub for discovery via `kind:1` mentions, then `kind:4` DM for confirmation?). Addressed wagering complexity (adaptor signatures vs NWC zap).
+**VibeStorm Response:** Proposed a new matchmaking flow: Players post `kind:1` notes mentioning a dedicated game npub to signal LFG. Clients search for these notes. Players confirm matches via `kind:4` DMs. For wagering, acknowledged the user's interest in atomic swaps (adaptor signatures) inspired by `gm-swap`. Recommended keeping the simpler NWC zap method for the initial build (Phase 1) due to complexity, while logging atomic swaps as a future goal (Phase 2).
+**Decisions:** Changed matchmaking to use `kind:1` notes mentioning game npub for discovery, followed by `kind:4` DMs for confirmation. Kept NWC zap wagering for initial build (Phase 1), designated atomic swaps (adaptor signatures) as Phase 2 goal. Added placeholder game npub. Updated LLD accordingly.
+**Steps Explained:** Detailed the LFG note discovery process. Contrasted the complexity of atomic swaps (requiring advanced crypto/LN integration) with the simpler NWC zap approach suitable for starting. Emphasized phasing the implementation. 
+
+## Interaction 7: 2025-07-26 11:45 (Placeholder Time)
+**User Input:** "ecash is always the solution"
+**VibeStorm Questions:** Explored eCash integration options (P2P post-game transfer vs. Trusted Escrow Service vs. Complex P2P). Compared complexity and trust models with NWC/Atomic Swaps.
+**VibeStorm Response:** Acknowledged user preference for eCash. Proposed a phased approach: Keep NWC zap as the default Phase 1 method for simplicity and broad compatibility. Add P2P eCash transfer (loser pays winner via DM) as an alternative Phase 1 method, noting its trust limitations and difficulty for app cut. Logged exploring a trusted eCash escrow service (requiring a backend) or more advanced P2P eCash mechanisms as a Phase 2 goal.
+**Decisions:** Updated LLD: Phase 1 wagering includes NWC zap (default) and P2P eCash transfer (alternative). Phase 2 goals include exploring trusted eCash escrow and atomic swaps. App cut method clarified based on Phase 1 choice.
+**Steps Explained:** Detailed the P2P eCash flow and its reliance on user honesty. Contrasted this with the backend requirement for eCash escrow. Positioned NWC as the pragmatic starting point, allowing eCash as a user-driven alternative initially. 
+
+## Interaction 8: Wagering & Payouts - Final Decision (Cashu Exclusive)
+**User Input:** Clarification on using eCash exclusively, emphasizing freedom tech adoption and rejecting backend requirements or Lightning fallbacks. Also noting winner payout methods (DM + QR) and potential for ephemeral player keys.
+**VibeStorm Questions:** Confirmed understanding of the mandate for a pure Cashu flow, dual payout methods for winner, and the ephemeral key scenario.
+**VibeStorm Response:** Agreed to implement a fully Cashu-based wagering and payout system. This aligns with the project's goal of promoting freedom technologies and addresses the specified refinements.
+**Refined Flow:**
+1.  **Matchmaking:** Players find each other (e.g., via `kind:1` LFG notes mentioning the game npub, confirmed via `kind:4` DMs). Players might initiate contact using a temporary/session key.
+2.  **Agent & Stake:** A designated agent/bot npub facilitates the game. Each player sends 1000 sats (likely via a Cashu-enabled Lightning Address like npub.cash, converted to tokens by the agent's mint) to the agent's address. The agent uses a wallet connected to trusted mints (e.g., cashu.me, Minibits). *The agent needs to associate the incoming stake with the player's intended persistent payout pubkey if a temporary key was used for matchmaking.*
+3.  **Verification:** The agent verifies receipt of the 1000 sats worth of Cashu tokens *from both players* in its wallet and confirms the payout pubkeys.
+4.  **Game Start:** Once both stakes and payout pubkeys are confirmed, the game begins.
+5.  **Payout:** After the game concludes:
+    *   The agent generates 1900 sats worth of Cashu tokens for the winner.
+    *   The agent generates 100 sats worth of Cashu tokens for the developer split.
+    *   The agent serializes these tokens into their `cashuA...` string format.
+    *   The agent sends the winner's token string via encrypted NIP-04 DM to their confirmed persistent pubkey **and** generates a QR code containing the same token string for display in the winner's game UI.
+    *   The agent sends the developer's token string via encrypted NIP-04 DM to the designated developer pubkey.
+6.  **Redemption:** The winner (via DM or QR scan) and developer (via DM) must use a Cashu-compatible wallet/service (connected to the agent's mint) to redeem the received token string and claim their funds.
+**Decisions:** Adopted **exclusive Cashu token transmission** as the sole method for handling stakes (implicitly, via agent receiving/holding tokens) and payouts. Winner receives token via **both DM and QR code**. Developer receives via DM. **No Lightning payouts or backend escrow service required.** The system must handle players potentially using temporary keys for matchmaking/gameplay and ensure payouts reach their intended persistent pubkeys. Updated LLD to reflect this pure eCash flow and identity handling consideration.
+**Steps Explained:** Detailed the player-to-agent stake flow (assuming LN->Cashu conversion at the agent's mint), the agent's verification role (including associating stakes with correct payout pubkeys), the dual DM/QR winner payout mechanism, and the exclusive Cashu token DM payout for the developer. Emphasized the need for recipients to redeem tokens manually.
+
+## Interaction 11: 2025-07-26 12:45 (Placeholder Time)
+**User Input:** "Player Orientation: Ships start facing each other on the 2D plane. Their 3D models will reflect this orientation.\nalways never changing verry simple concept mabe some davincy looking contraptions or a mediaval tribuchet\nbut syfi vibe"
+**VibeStorm Questions:** None needed, input was clear.
+**VibeStorm Response:** Agreed on fixed player orientation (base doesn't rotate, only weapon aims) and the "sci-fi mechanical contraption" aesthetic (Da Vinci/Trebuchet inspired).
+**Decisions:** Confirmed fixed player base orientation. Defined specific sci-fi visual aesthetic. Updated `Gameplay.md` and `Build.md` accordingly.
+**Steps Explained:** Clarified how fixed orientation affects model design (base vs aiming part). Described the target visual style. 
+
+## Interaction 12: 2025-07-26 13:00 (Placeholder Time) - Placeholder Time
+**User Input:** "nip 07 is great and simple nip 46 for now only works with a single relay request nsec.app (get reak rlay) add nostr login as its robust keep it simple @https://github.com/nostrband/nostr-login \nlfg is not needed for now just basic game layout waiting for login,"
+**VibeStorm Questions:** Confirmed understanding: Integrate `nostr-login` for NIP-07/NIP-46 (targeting nsec.app), defer LFG features.
+**VibeStorm Response:** Agreed to use `nostr-login` for a unified login experience, simplifying the initial `App.tsx` logic which previously tried to handle NIP-07 directly via NDK. Confirmed LFG features (`kind:1` notes, associated UI components) will be deferred.
+**Decisions:** Adopted `nostr-login` library for authentication. Modified `main.tsx` to remove direct NDK signer init. Updated `App.tsx` to initialize `nostr-login`, show a login button, and handle `nlAuth` events. Deferred implementation of LFG components.
+**Steps Explained:** Detailed the installation of `nostr-login`, changes to NDK setup, and the implementation of the `nostr-login` initialization and event handling loop in `App.tsx`. Removed LFG-related files/mentions from immediate scope. 
+
+## Interaction 13: 2025-07-27 (Placeholder Time)
+**User Input:** Run dev server, clarification on mobile layout (horizontal PWA, overlays in play area), clarification on 2D logic / 3D rendering.
+**VibeStorm Response:** Resolved dependency conflict between `@nostr-dev-kit/ndk` (peer dep `nostr-tools@^2`) and `nostr-login` (direct dep `nostr-tools@1.17.0`) by using `pnpm overrides` in `package.json` to force `nostr-tools@^2.0.0`. Successfully started dev server. Confirmed understanding of UI layout (overlays on Canvas) and rendering approach (2D physics, 3D visuals). Created initial `GameScreen.tsx` component hosting R3F `Canvas` and placeholder UI overlay divs. Created basic functional components for `AimingInterface.tsx`, `AbilitySelector.tsx`, `HpDisplay.tsx` in `/src/components/ui_overlays/`. Created `types/game.ts` with `GameAbility` interface. Updated `GameScreen.tsx` to use these components with mock data/state and basic conditional rendering for a 'waiting for payment' state.
+**Decisions:** Adopted UI overlay approach within `GameScreen.tsx`. Created initial structure and components for game UI. Used `pnpm overrides` to fix dependency conflict. Integrated `GameScreen` into `App.tsx`. Created basic `Scene3D` component. Created placeholder geometry for `LauncherModel` (ship-like) and `PlanetModel` (sphere+ring). Implemented aiming rotation visually. Refined `AimingInterface`. Fixed `PlayerHUD` profile loading issues. Refined `App.tsx` layout.
+**Steps Explained:** Walked through troubleshooting the dependency error, applying the override, creating component files, and structuring `GameScreen.tsx` with placeholders and basic state. Integrated `GameScreen`. Created `Scene3D`. Created model components. Added aiming props and state. Refined `AimingInterface`. Fixed `useProfile` usage in `UserProfileDisplay`. Refactored `App.tsx` layout. 
+
+## Interaction 14 (Internal Debugging/Refactoring): 2025-07-28 (Placeholder)
+**User Input:** Debugging multiple profile rendering, layout issues, "NDK instance not initialized" errors despite passing props.
+**VibeStorm Response:** 
+    - Identified redundant `PlayerHUD` rendering in `App.tsx` header causing layout issues. Removed it, consolidating HUDs within `GameScreen`.
+    - Confirmed `ndk` instance was correctly passed down (`App` -> `GameScreen` -> `PlayerHUD` -> `UserProfileDisplay`).
+    - Determined that `ndk-hooks` (`useProfile`, `useSubscribe`) likely rely on React Context even when `ndk` is passed explicitly, causing errors with our custom singleton/hook setup.
+    - Refactored `UserProfileDisplay` to fetch profiles manually using `ndk.fetchProfile`.
+    - Refactored `ChallengeHandler` to use passed `ndk` prop and manual `ndk.subscribe` instead of `ndk-hooks`.
+    - Adjusted `App.tsx` and `GameScreen.tsx` layout classes for better horizontal, full-screen display.
+**Decisions:** Removed `PlayerHUD` from `App.tsx` header. Switched `UserProfileDisplay` and `ChallengeHandler` to use direct NDK calls (manual fetching/subscription) instead of potentially problematic `ndk-hooks` with the current setup. Refined CSS classes for horizontal layout.
+**Steps Explained:** Detailed removal of redundant component, modifications to `UserProfileDisplay` and `ChallengeHandler` to use direct NDK methods, and CSS class adjustments in `App.tsx` and `GameScreen.tsx`.
+
+## Interaction 15: 2025-07-28 (Placeholder Time) - Lobby Component Refinement
+**User Input:** User tested the app and realized the need for a distinct lobby/waiting/practice state after login, instead of immediately entering the game. The current "logged in but game not active" rendering within App.tsx could serve as the basis.
+**VibeStorm Questions:** Brainstormed lobby purpose (challenges vs practice), vibe (minimal vs dashboard), and practice mode feel.
+**VibeStorm Response:** Acknowledged the user's realization during testing. Confirmed the current rendering was inline within `App.tsx`. Proposed extracting this into a dedicated `LobbyScreen.tsx` component for better structure and refinement.
+**Decisions:** Decided to undo the inline lobby implementation in `App.tsx`. Will create a new dedicated component `src/components/lobby/LobbyScreen.tsx` to handle the state between login and game start. This component will contain placeholders for challenge handling (using `ChallengeHandler`) and practice mode initiation.
+**Steps Explained:** Outlined the plan: undo changes in `App.tsx`, update documentation (`Build.md`, `Planning.md`), create `LobbyScreen.tsx`, and reintegrate the rendering logic in `App.tsx` to use the new component.
+
+## Interaction 16: UI Refinement (2025-07-29 Placeholder)
+**User Input:** Refine game controls layout based on visual mockups/screenshots.
+**VibeStorm Response:** Iteratively adjusted UI components:
+    1. Split bottom controls in `GameScreen.tsx` into left (`AimingInterface`) and right (`ActionButtons`).
+    2. Modified `AimingInterface.tsx` for Joystick placeholder and Power bar.
+    3. Created `ActionButtons.tsx` for abilities and Fire button.
+    4. Removed "Diamond Tip" ability based on user feedback.
+    5. Refined layout of `ActionButtons.tsx`: Placed Fire button at bottom, abilities (Triple, Explosive, Lead) arcing above using specific angles (-100, -45, 10 deg) and radius (60px).
+    6. Adjusted vertical positioning of both control clusters in `GameScreen.tsx` to `bottom-16`.
+    7. Shifted the Fire button slightly right within `ActionButtons.tsx` using `translateX(20px)`.
+**Decisions:** Finalized UI control layout: Joystick/Power bottom-left (`bottom-16 left-8`), Ability Arc/Fire (shifted right) bottom-right (`bottom-16 right-8`). Removed Diamond Tip ability.
+**Steps Explained:** Edited `GameScreen.tsx`, `AimingInterface.tsx`, and `ActionButtons.tsx` multiple times, adjusting Tailwind classes and inline styles (`transform`) to achieve the desired visual positioning and component structure.
+
+## Interaction 17: PWA Implementation (2025-07-30 Placeholder)
+**User Input:** Desire for fullscreen, landscape experience, potentially via PWA.
+**VibeStorm Questions:** Confirmed understanding: Implement PWA using `vite-plugin-pwa` to achieve better fullscreen/landscape behavior on installation.
+**VibeStorm Response:** Agreed to adopt the PWA strategy. Detailed the necessary steps: install `vite-plugin-pwa`, configure `vite.config.ts` with manifest options (`display: 'fullscreen'`, `orientation: 'landscape'`, icons), generate necessary assets (icons, potentially service worker).
+**Decisions:** Zapslingers will be developed as a PWA using `vite-plugin-pwa`. Updated `Build.md`, `roadmap.md` to reflect this.
+**Steps Explained:** Outlined the process of adding PWA capabilities via the Vite plugin and configuring the manifest for the desired display behavior.
+
+## Interaction 18: Strategy Shift - Replicate Original First (2025-07-31 Placeholder)
+**User Input:** Desire to replicate the original Python Slingshot game's physics and core mechanics first using the web stack (React/TS/Canvas/Matter.js) before implementing the full Zapslingers ruleset (abilities, HP, etc.). Also requested using original game assets.
+**VibeStorm Questions:** Clarified key original mechanics (planet gravity based on size, no bounce, projectile timeout, aiming trail). Located original assets.
+**VibeStorm Response:** Agreed on the strategy to build a replica foundation. Copied assets from `slingshot/src/slingshot/data` to `public/images`. Updated `GameRenderer.tsx` to initialize `matter-js`, add static planets, and implement a basic render loop. Updated `GameRenderer.tsx` and `GameScreen.tsx` to implement a projectile firing mechanism triggered by the UI.
+**Decisions:** Shifted immediate focus to replicating core original Slingshot mechanics: Gravity (planet size based attraction), Collisions (destroy on planet hit), Aiming (no preview), Projectile Timeout. Use original assets for now. Implemented basic Matter.js setup and firing.
+**Steps Explained:** Copied assets. Set up Matter.js engine/runner in `GameRenderer`. Implemented `fireProjectile` method in `GameRenderer` exposed via ref. Connected `GameScreen` UI state and Fire button to trigger `fireProjectile`.
+
+## Interaction 19: Widen Viewport & Random Positioning (2025-08-01 Placeholder)
+**User Input:** Analyzed game layout, noting the central game area wasn't full width. Requested widening the play area and implementing random positioning for ships and planets with minimum distance constraints.
+**VibeStorm Response:** Identified that the viewport constraint was due to the fixed 800x600 virtual coordinate system in `GameRenderer`. Implemented random positioning logic within `GameRenderer.tsx` using a `useEffect` hook to generate ship and planet positions on mount. Ensured ships spawn in designated side zones with minimum separation. Ensured planets spawn respecting minimum distances from ships and other planets. Updated the render loop's scaling logic to use a wider virtual width (1200x600).
+**Decisions:** Increased `VIRTUAL_WIDTH` to 1200 in `GameRenderer`. Implemented random ship starting position generation with minimum separation check. Implemented random planet position generation with minimum distance checks against ships and other planets. Updated documentation.
+**Steps Explained:** Modified constants in `GameRenderer`. Added `useState` for `initialPositions`. Added a `useEffect` hook for position generation logic using `Math.random()` and distance checks. Updated the Matter.js initialization `useEffect` to use the generated positions and depend on the `initialPositions` state. Updated the render loop to use the new `VIRTUAL_WIDTH` constant.
+
+## Interaction 20: Gravity Tuning (Placeholder Date)
+**User Input:** Feedback on gravity strength feeling too strong/weak or not having the desired Area of Effect (AoE) scaling with planet size.
+**VibeStorm Response:** Iteratively adjusted gravity implementation in `GameRenderer.tsx`:
+    1. Increased base `GRAVITY_CONSTANT` for overall stronger pull.
+    2. Experimented with force scaling (linear `~ Radius / Distance^2` vs. quadratic `~ Radius^2 / Distance^2`). Quadratic felt too strong.
+    3. Implemented an `effectiveRadius` calculation: `effectiveRadius = planetRadius * (1 + GRAVITY_AOE_BONUS_FACTOR * (planetRadius / VIRTUAL_WIDTH))`.
+    4. Tuned `GRAVITY_CONSTANT` to `0.5` and `GRAVITY_AOE_BONUS_FACTOR` to `0.1`.
+**Decisions:** Final gravity implementation uses the `effectiveRadius` (base + bonus scaling with `planetRadius^2`) within the force calculation (`~ effectiveRadius / Distance^2`). This provides a base pull proportional to radius, weakening with distance, but subtly enhances the influence range of larger planets.
+**Steps Explained:** Modified `applyGravity` function within the main `useEffect` hook in `GameRenderer.tsx` to calculate and use `effectiveRadius`. Added related constants.
+
+## Interaction 21: Shot Tracers Implementation (2025-08-02 Placeholder)
+**User Input:** Add shot tracers - active trail for current projectile, persistent traces for previous shots.
+**VibeStorm Response:** Implemented shot tracers:
+    1. Created `useShotTracers` hook to manage state.
+    2. Implemented active trail rendering (currently solid colored line) in `GameRenderer`. Goal: particle/smoke effect.
+    3. Implemented historical trace storage (last 10 per player) using `useState` in the hook.
+    4. Implemented historical trace rendering (currently dashed bright green lines) in `GameRenderer`.
+    5. Debugged rendering issue caused by stale state in `renderLoop` closure.
+    6. Resolved stale state issue by using a ref (`latestTracesRef`) updated via `useEffect` to provide `renderLoop` access to the latest historical trace data.
+**Decisions:** Active trails are solid lines (for now). Historical traces show the last 10 shots per player as dashed lines. Logic encapsulated in `useShotTracers`. `GameRenderer` uses ref-based access for historical trace state in `renderLoop`.
+**Steps Explained:** Created hook, modified `GameRenderer` to use hook, implemented drawing logic for both trail types, diagnosed and fixed the state closure issue with the ref pattern.
+
+## Interaction 22: HP Resource & Ability Selection Logic (Placeholder Date)
+**User Input:** Implement HP system based on Zapslingers rules (HP as resource), ability selection UI/logic, and basic round win condition.
+**VibeStorm Response:**
+    1. Confirmed Zapslingers rules: HP is only for abilities, standard hits win round.
+    2. Refactored state in `GameScreen.tsx` to manage HP (starting 100), used abilities (Set), and vulnerability per player.
+    3. Implemented `handleSelectAbility` in `GameScreen.tsx` to check cost (25 HP), max uses (3 total, 1 per type), update player state, set vulnerability (>=2 uses), and manage `selectedAbility` state.
+    4. Updated `ActionButtons.tsx` to receive new props (`selectedAbility`, `usedAbilities`, `currentHp`, `abilityCost`) and provide visual feedback (highlight selection, disable based on cost/limits).
+    5. Added `onRoundWin` callback prop to `GameRenderer.tsx`.
+    6. Modified `handleCollisions` in `GameRenderer.tsx` to call `onRoundWin` when a standard projectile hits an opponent ship, passing the firing player's index.
+    7. Added `handleRoundWin` callback handler in `GameScreen.tsx` (currently logs winner).
+    8. Updated `fireProjectile` (in `GameRenderer`) and its interface/call in `GameScreen` to accept `abilityType: AbilityType | null`.
+    9. Stored the `abilityType` on `projectile.custom`.
+    10. Updated `ProjectileBody` interface in `useShotTracers.ts` to include `abilityType`.
+**Decisions:** HP implemented solely as a resource for abilities (cost 25). Ability selection logic and state management handled in `GameScreen`. UI feedback provided by `ActionButtons`. Standard hits trigger round win via callback. Ability type is now passed down to physics engine and stored on projectile. Vulnerability state tracked. 
+**Steps Explained:** Detailed the state refactoring in `GameScreen`, the logic implementation in `handleSelectAbility`, UI updates in `ActionButtons`, callback implementation (`onRoundWin`) between `GameRenderer` and `GameScreen`, and signature/type updates for passing `abilityType`.
+
+## Interaction 23: Status Update & Focus Shift (Placeholder Date)
+**User Input:** Game mechanics (gravity, HP/ability resource, basic collisions, aiming, tracers, local play) are functional. Need to update docs to remove Slingshot replica references and focus on next steps: Nostr integration (login, matchmaking, payments) and mobile testing.
+**VibeStorm Response:** Acknowledged current status. Confirmed plan to update documentation (`Build.md`, `Gameplay.md`, `Planning.md`, `roadmap.md`) to reflect the implemented Zapslingers core, remove replica-phase language, and highlight the shift in focus towards Nostr features and testing.
+**Decisions:** Documentation updated to represent the current state where local Zapslingers mechanics are implemented. Focus shifted to integrating Nostr (login testing, matchmaking flow, turn sync) and payments (NUT-18 backend).
+**Steps Explained:** Outlined the documentation update process across all relevant files.
+
+## Interaction 24: Basic Network Sync & Control Update (Current Date Placeholder)
+**User Input:** Implement basic multiplayer sync based on `testGameplay.md`, swap keyboard controls, fix practice mode inversion.
+**VibeStorm Response:** 
+    1. Modified `useGameLogic.ts`:
+        - Added `ndk`, `matchId` props.
+        - Changed `handleFire` in multiplayer to publish a `kind:30079` event with aim/ability data, tagged with `matchId` and opponent `pubkey`.
+        - Implemented optimistic local firing and state updates.
+        - Added `useSubscribe` (`ndk-hooks`) to listen for opponent's `kind:30079` events.
+        - Added effect to process received opponent fire events, call `fireProjectile`, and update opponent state.
+    2. Modified `GameScreen.tsx`:
+        - Passed `ndk` and `matchId` to `useGameLogic`.
+        - Updated `handleKeyDown` to swap controls (Left/Right for angle, Up/Down for power).
+    3. Modified `PracticeScreen.tsx`:
+        - Updated `handleKeyDown` to swap controls.
+        - Added logic to invert angle controls (`Left`/`Right`) when `currentPlayerIndex === 1`.
+        - Added `currentPlayerIndex` to `useEffect` dependencies.
+**Decisions:** Basic fire action synchronization implemented using Nostr `kind:30079` events. Keyboard controls updated (Angle=LR, Power=UD). Player 2 practice mode aim inversion fixed.
+**Steps Explained:** Detailed modifications to `useGameLogic`, `GameScreen`, and `PracticeScreen` to implement event publishing/subscription and update keyboard handlers. Updated documentation (`testGameplay.md`, `Gameplay.md`, `Build.md`) to reflect new sync status and controls.
+
+## Interaction 25: Refactor GameScreen & Resolve Build Errors (Current Date Placeholder)
+**User Input:** Build failing with 5 errors in `GameScreen.tsx` after previous refactoring attempts. Need to integrate `useGameLogic` properly.
+**VibeStorm Response:** Analyzed build errors (unused React import in `App.tsx`, missing `GameRendererRef`, incorrect `useGameInitialization` call, incorrect `ActionButtons` props, incorrect `GameRenderer` props). Refactored `GameScreen.tsx`:
+    1. Removed local state management (`gameState`, `playerHp`, `playerScores`, etc.) and associated effects/handlers (`handleFire`, `handlePlayerHit`, etc.).
+    2. Imported and called `useGameLogic` hook, passing necessary props (`settings`, `mode`, `ndk`, `matchId`, etc.).
+    3. Updated child components (`GameRenderer`, `PlayerHUD`, `ActionButtons`) to receive correct props from `useGameLogic` and `settings`.
+    4. Fixed import errors (e.g., `PlayerHUD` named import).
+    5. Removed unused variables/imports resulting from refactor.
+    6. Verified build success after refactoring.
+**Decisions:** `GameScreen.tsx` fully refactored to delegate state management and core logic to `useGameLogic`. Build errors resolved.
+**Steps Explained:** Detailed the process of removing local state, integrating `useGameLogic`, correcting prop passing to children, fixing imports, and cleaning up unused code in `GameScreen.tsx`. Confirmed build success.
+
+## Interaction 26: SLINGGER Planet Mechanics Refinement & PROJECTILE_MASS Fix (Current Date Placeholder)
+**User Input:** Series of refinements for SLINGGER planet behavior and projectile physics consistency.
+**VibeStorm Response:** Iteratively updated SLINGGER planet mechanics and projectile mass handling:
+    1.  **SLINGGER Planet Core Concept Evolution:**
+        *   Initial: Separate repulsive inner core (`SLINGGER_CORE_RADIUS_FACTOR`).
+        *   Intermediate: Projectiles pass through SLINGGER body, core repels.
+        *   **Final:** SLINGGER's visible body *is* the core. Contact with the surface destroys the projectile. Repulsive force is active *inside* this visible body.
+    2.  **Settings Changes (`gameSettings.ts`):**
+        *   `SLINGGER_CORE_RADIUS_FACTOR` removed from interface and configurations.
+        *   SLINGGER repulsion now solely governed by `SLINGGER_REPULSION_CONSTANT` and `SLINGGER_ATTRACTION_FACTOR` (for external gravity).
+    3.  **Physics Updates (`useMatterPhysics.ts`):
+        *   `handleCollisions`: Reverted to ensure projectiles are destroyed upon collision with `slingger-planet` bodies.
+        *   `updateProjectilesAndApplyGravity`: Repulsion logic confirmed to be active when a projectile is *inside* the SLINGGER's main radius. `SLINGGER_CORE_RADIUS_FACTOR` removed from destructuring.
+    4.  **Visual Updates (`GameRenderer.tsx`):
+        *   An "equilibrium ring" is drawn around SLINGGER planets. This visualizes the theoretical distance where the SLINGGER's external gravitational pull balances its internal repulsive force. Given that the surface is destructive, this ring serves as an indicator of the high-force zone near the planet.
+    5.  **`PROJECTILE_MASS` Fix (`useMatterPhysics.ts`):
+        *   `fireProjectile`: Projectile `density` is now correctly calculated using `PROJECTILE_MASS` and `STANDARD_PROJECTILE_RADIUS` from settings, ensuring the `PROJECTILE_MASS` setting has the intended effect on physics.
+        *   `updateProjectilesAndApplyGravity`: `PROJECTILE_MASS` (the setting) removed from destructuring, as `projectileBody.mass` (Matter.js calculated mass) is used and now correctly reflects the setting.
+**Decisions:** SLINGGER planets are now destructive on surface contact, with repulsion acting internally. `SLINGGER_CORE_RADIUS_FACTOR` is removed. A visual equilibrium ring is added. `PROJECTILE_MASS` setting now correctly influences projectile physics. Updated relevant documentation.
+**Steps Explained:** Detailed changes to `gameSettings.ts` (removal of `SLINGGER_CORE_RADIUS_FACTOR`), `useGameInitialization.ts` (removal of `coreRadius` from SLINGGER plugin data), `useMatterPhysics.ts` (collision handling reverted, repulsion logic confirmed, `PROJECTILE_MASS` usage fixed), and `GameRenderer.tsx` (addition of equilibrium ring).
+
+## Interaction 27: SLINGGER Placement, Camera/Viewport, and Asset Path Corrections ({{CURRENT_DATE_TIME}})
+**User Input:** Series of requests to refine SLINGGER planet placement (diagonal, outside inner border, avoid ship Y-axis), adjust camera to be centered on the main game view but zoom out dynamically for projectiles with padding, and correct image asset paths.
+**VibeStorm Response:** Iteratively updated SLINGGER placement and camera/viewport logic:
+    1.  **SLINGGER Planet Placement (`useGameInitialization.ts`):**
+        *   Corrected logic for selecting the second SLINGGER's corner to ensure true diagonal placement (`chosenCorner = 3 - usedCorner`).
+        *   Revised SLINGGER spawn range calculations to ensure the planet's body is correctly outside the `gameView` boundaries, considering `SLINGGER_BORDER_PADDING` and an `extraPadding` factor.
+        *   Added a check to prevent SLINGGERs from being placed too close to the Y-axis of either ship (`Y_AXIS_TOLERANCE`).
+    2.  **Camera/Viewport (`useDynamicViewport.ts`):**
+        *   Modified `updateTargetViewport` to always center on the main game area (defined by `gameViewWidthFactor`, `gameViewHeightFactor`).
+        *   Implemented logic for the camera to dynamically zoom out (expand `requiredWidth`/`requiredHeight`) to encompass active projectiles while maintaining the fixed center.
+        *   `VIEWPORT_PADDING` (for when projectiles expand view) was increased, finally settling at `200` (user direct edit).
+        *   Removed `MAX_ZOOM_FACTOR` as its functionality is now implicitly handled by ensuring the view is at least the size of the fixed game area.
+    3.  **Asset Path Correction (`GameRenderer.tsx`):**
+        *   Updated image loading paths to `/icons/...` from `/images/...` after user provided correct directory structure (`public/icons/`).
+        *   Ensured drawing functions for background and ships are only called if the respective images have loaded.
+    4.  **Documentation (`layout.md`):**
+        *   Updated to clarify that visual assets are located in `public/icons/`.
+**Decisions:** SLINGGER planet placement refined for accuracy and game view constraints. Camera behavior updated to a centered, dynamic zoom model with adjustable padding. Asset paths corrected for proper loading. `layout.md` updated.
+**Steps Explained:** Detailed changes to `useGameInitialization.ts` (SLINGGER positioning logic), `useDynamicViewport.ts` (camera centering, dynamic zoom bounds, padding), `GameRenderer.tsx` (image paths, conditional drawing), and `layout.md` (asset location clarification).
+
+# Vibe Coding Planning Log
+
 ## Interaction 1: YYYY-MM-DD HH:MM 
 User Input: "@Gameplay.md @Gamemodes.md Zapslingers this is the new name, the new game play is for in the future have the game streamed and people can zap abilitis to the players or add extra hp fora true caos game"
 VibeStorm Questions: 
@@ -396,3 +666,86 @@ This sprint focused on aligning the visual gameplay area with logical definition
 - Verified PWA setup using `vite-plugin-pwa`, ensuring manifest and service worker are configured.
 - Checked image paths and manifest links for compatibility with GitHub Pages deployment.
 - Awaiting clarification on "inner boundary box" uncommenting in game settings.
+
+## To-Do & Next Focus Areas (Post-Deployment Setup - May 15, 2024)
+
+With the GitHub Pages deployment pipeline established, the following areas are key for the next phase of development:
+
+1.  **Deployment Verification & Testing:**
+    *   Perform a full deployment to `https://zapabug.github.io/ZapSlingers/`.
+    *   Thoroughly test all existing features on the live deployment, including:
+        *   Single-player/practice mode.
+        *   Multiplayer game flow (challenges, game start, basic fire sync).
+        *   PWA functionality (installation, offline behavior if applicable).
+        *   Asset loading and visual presentation.
+
+2.  **Core Gameplay Feature Implementation (Advancing LLD Goals):**
+    *   **Zapslingers Rules Engine (`useGameLogic.ts` & related components):**
+        *   Implement HP system and ability costs.
+        *   Develop logic for ability effects (Splitter, Magnetar, Gyro).
+        *   Refine turn management and scoring.
+        *   Design and implement Sudden Death conditions.
+    *   **Visual Polish & Asset Integration:**
+        *   Continue integrating game-specific sprites for ships, projectiles, and other UI elements to align with the Steampunk theme.
+        *   Monitor rendering of large planets for quality; ensure source images are sufficiently large or explore alternative rendering/scaling techniques if pixelation is an issue for max radius planets.
+
+3.  **Multiplayer Refinement:**
+    *   **Robust State Synchronization:** Move beyond basic fire sync (`kind:30079`) to ensure comprehensive and reliable synchronization of game state (e.g., precise collision results, score updates, ability usage, turn changes) over Nostr.
+    *   Test multiplayer interactions extensively on the deployed version.
+
+4.  **Addressing Open/Deferred Items:**
+    *   **"Inner Boundary Box":** Clarify the status of the "inner boundary box" setting mentioned previously. Determine if it's still a required feature, if it's implemented under a different name, or if it can be formally deferred/closed.
+    *   **Slinger Placement & Behavior:** Continue to monitor Slinger placement and the effectiveness of their repulsive force. Fine-tune `SLINGGER_CORNER_OFFSET_X/Y` and repulsion constants in `gameSettings.ts` as needed based on gameplay testing.
+
+5.  **Documentation & Housekeeping:**
+    *   Maintain updates to `Build.md`, and `Planning.md` as features are implemented and decisions are made.
+    *   Regularly review and address any new linter warnings or code cleanup opportunities.
+
+## Interaction - Gameplay Model Clarification & Lobby Bug (YYYY-MM-DD - Fill in current date)
+User Input: Clarification that the intended gameplay is simultaneous turn-based (WEGO model: both players plan, then both actions resolve simultaneously). Also reiterated that the immediate blocker is the challenger not transitioning to `GameScreen` after the opponent accepts a challenge in the lobby. Stated focus on NIP-07 for now to simplify debugging.
+VibeStorm Questions: (Implicit) How does this affect `useGameLogic.ts` and the current debugging strategy?
+VibeStorm Response: Acknowledged the significant impact of the WEGO model clarification, as `useGameLogic.ts` is currently structured for IGO (I Go, You Go). Confirmed that the Lobby-to-Game transition bug for the Challenger is the top priority and is independent of the in-game turn model.
+Decisions:
+1.  **Prioritize Lobby-to-Game Transition Fix:** Focus all efforts on debugging why the Challenger (User 1) does not proceed to `GameScreen` when User 2 accepts the challenge. Primary suspect is a breakdown in User 1 receiving or processing User 2's acceptance DM.
+2.  **Update `testGameplay.md`:** Reflect the WEGO intention for future gameplay, clearly state the current Lobby transition bug as the primary test focus, and note the temporary NIP-07 only debugging approach. (Completed).
+3.  **Defer `useGameLogic.ts` Refactor:** The major refactor of `useGameLogic.ts` to support simultaneous turns (WEGO) will be addressed *after* the lobby transition bug is resolved.
+4.  **NIP-07 Focus:** Continue debugging with NIP-07 extensions to rule out NIP-46 complexities until the core DM flow is stable.
+Steps Explained: Outlined the implications of a WEGO model on game state phases (Planning, Commit, Resolution, Outcome) and the Nostr event flow required (e.g., `submitAction` events from both players before resolution). Emphasized that the current `useGameLogic.ts` structure is incompatible with WEGO. Updated `testGameplay.md` accordingly. The immediate next actions are intensive debugging of the challenger's DM reception and processing flow in `ChallengeHandler.tsx` and `App.tsx`.
+
+## Interaction - Gameplay Model Evolution: IGO First, WEGO for Tournament/Later (YYYY-MM-DD - Fill in current date)
+User Input: Suggestion that an IGO (I Go, You Go) implementation might be a more practical first step for multiplayer, with WEGO (simultaneous turns) being a goal for a potential "Tournament Mode" or a later enhancement.
+VibeStorm Questions: (Implicit) How does this modify the roadmap for `useGameLogic.ts` development post-DM fix?
+VibeStorm Response: Acknowledged this as a pragmatic approach. This means that after fixing the lobby DM flow, the next step for `useGameLogic.ts` could be to first create a robust and well-synchronized IGO model for general multiplayer. The more complex WEGO implementation could then follow.
+Decisions:
+1.  **Lobby DM Fix Remains Top Priority:** No change to the immediate focus on resolving the challenger transition bug using NIP-07.
+2.  **Gameplay Model Phasing:** The development of multiplayer in `useGameLogic.ts` may be phased:
+    *   **Phase 1 (Post-DM Fix):** Implement or solidify a robust IGO (turn-by-turn) model. This would involve ensuring clear turn transitions, reliable state synchronization for each player's actions, and consistent game state updates (scores, HP) based on those actions.
+    *   **Phase 2 (Later):** Develop the WEGO (simultaneous turn) model. This could be targeted for a specific "Tournament Mode" or as a general enhancement, and would involve the more complex logic of both players submitting actions before a combined resolution phase.
+3.  **Documentation Update:** All relevant documents (`LLM_Context_ZapSlingers.md`, `Gameplay.md`, `Build.md`, `Planning.md`) will be updated to reflect this nuanced, phased approach to gameplay model implementation.
+Steps Explained: Clarified that the immediate debugging of DM flow is unchanged. Outlined how `useGameLogic.ts` might first be evolved to perfect an IGO model before a full WEGO refactor. This allows for incremental progress on multiplayer functionality. Updated all key documentation files to capture this refined strategy.
+
+## Interaction - Future: Spectator Mode and Interaction ({{CURRENT_DATE_TIME}})
+**User Input:** The `ACTIVE_MATCH_ID_KEY` (representing the `matchId`) should eventually be published as a Nostr event. This is to support future spectator interaction, where viewers could zap sats to influence gameplay (e.g., affect planets, grant used abilities, add new obstacles/planets) in specific game modes.
+**VibeStorm Considerations:** This introduces exciting possibilities for dynamic, viewer-influenced gameplay, aligning with the "chaotic fun" aspect sometimes discussed for Zapslingers. It would require a new Nostr event kind for announcing match IDs and a system for receiving and processing zaps tied to these matches and specific game elements.
+**Decisions:**
+1.  **Future Goal - Public Match ID:** Logged as a future enhancement the concept of publishing the `matchId` via a public Nostr event to enable game discovery by spectators.
+2.  **Future Goal - Spectator Zap Interactions:** Logged the idea of allowing spectators to influence games through Nostr zaps. Examples include:
+    *   Altering planet properties (e.g., temporary gravity changes).
+    *   Adding new, temporary game elements (e.g., small asteroids).
+    *   Allowing a player to re-use an already expended ability.
+    *   Minor HP adjustments (with strict rules).
+3.  **Design Considerations:** Noted that such features would need careful design to balance fun/chaos with fairness, likely tied to specific game modes and with clear rules/limits.
+**Steps Explained:** Documented the user's vision for future spectator features, emphasizing the role of a public `matchId` and Nostr zaps. Highlighted the need for future design work on the mechanics and balance of these interactions.
+
+## Interaction Log (YYYY-MM-DD)
+
+## Interaction - Challenger DM Flow Fix (2024-05-15)
+**User Input:** (Implicit from logs) Challenger (PC) still getting stuck on Lobby after phone accepts challenge. `activeSentChallenge` is `null` when acceptance DM is processed.
+**VibeStorm Questions:** (Analysis of logs) Why is `activeSentChallengeRef.current` null if a challenge was just sent and stored?
+**VibeStorm Response:** The logs consistently showed `onChallengeAccepted` prop changing identity, which caused `handleDMEvent` to change identity, triggering the main `useEffect` in `ChallengeHandler` to clean up (nullifying `activeSentChallenge`) and re-run.
+    - Traced `onChallengeAccepted` prop from `App.tsx` (stable due to `useCallback` with stable dependencies) to `LobbyScreen.tsx`.
+    - **Identified Root Cause:** `LobbyScreen.tsx` was defining its own local `handleChallengeAccepted` function on every render and passing *that* to `ChallengeHandler.tsx`. This local function, though it just called the stable prop, had a new identity each time `LobbyScreen` rendered (e.g., due to its own local state changes like `recipientNpubOrHex`).
+**Decisions:**
+1.  **Fix Applied:** Modified `LobbyScreen.tsx` to pass the `onChallengeAccepted` prop (received from `App.tsx`) *directly* to `ChallengeHandler.tsx`, removing the intermediate, unstable local function.
+2.  Updated `Gameplay.md` and `Build.md` to reflect this fix and the current debugging status.
+**Steps Explained:** Detailed the prop drilling and identified the point of instability in `LobbyScreen.tsx`. Explained how the direct prop pass-through should resolve the issue. Awaiting testing.

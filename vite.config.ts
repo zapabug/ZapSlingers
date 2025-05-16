@@ -47,7 +47,7 @@ export default defineConfig({
             purpose: 'any maskable'
           },
           {
-            src: '/ZapSlingers/assets/icon-512.png', // Updated for GitHub Pages
+            src: '/ZapSlingers/assets/icon-192.png', // Updated for GitHub Pages
             sizes: '512x512',
             type: 'image/png'
           }

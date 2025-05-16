@@ -36,7 +36,8 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
         SHIP_ZONE_WIDTH_FACTOR, PLANET_SPAWN_AREA_FACTOR,
         NUM_SLINGGERS,
         SLINGGER_MAX_RADIUS,
-        GAME_VIEW_WIDTH_FACTOR, GAME_VIEW_HEIGHT_FACTOR
+        GAME_VIEW_WIDTH_FACTOR, GAME_VIEW_HEIGHT_FACTOR,
+        SLINGGER_CORNER_OFFSET_X, SLINGGER_CORNER_OFFSET_Y
     } = settings;
 
     // --- Calculate Initial View Bounds and Center ---
@@ -147,6 +148,10 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
             const gameViewMinY = (VIRTUAL_HEIGHT - gameViewHeight) / 2;
             const gameViewMaxY = gameViewMinY + gameViewHeight;
 
+            // Use the new offset settings, defaulting to 0 if not provided
+            const offsetX = SLINGGER_CORNER_OFFSET_X || 0;
+            const offsetY = SLINGGER_CORNER_OFFSET_Y || 0;
+
             // Determine Slinger corner targets based on Blue Ship's Y position
             const blueShipMidPointY = shipMinY + (shipMaxY - shipMinY) / 2;
             let slinger0Target: { x: number, y: number, cornerName: string };
@@ -155,25 +160,25 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
             if (ships[0].y < blueShipMidPointY) { // Blue ship in upper half
                 console.log("[InitDebug] Blue ship in upper half. Slingers: BL, TR");
                 slinger0Target = { 
-                    x: gameViewMinX - radiusForAttempt, 
-                    y: gameViewMaxY + radiusForAttempt, 
+                    x: gameViewMinX - radiusForAttempt - offsetX, // Apply offset
+                    y: gameViewMaxY + radiusForAttempt + offsetY, // Apply offset
                     cornerName: "Bottom-Left"
                 };
                 slinger1Target = { 
-                    x: gameViewMaxX + radiusForAttempt, 
-                    y: gameViewMinY - radiusForAttempt, 
+                    x: gameViewMaxX + radiusForAttempt + offsetX, // Apply offset
+                    y: gameViewMinY - radiusForAttempt - offsetY, // Apply offset
                     cornerName: "Top-Right"
                 };
             } else { // Blue ship in lower half
                 console.log("[InitDebug] Blue ship in lower half. Slingers: TL, BR");
                 slinger0Target = { 
-                    x: gameViewMinX - radiusForAttempt, 
-                    y: gameViewMinY - radiusForAttempt, 
+                    x: gameViewMinX - radiusForAttempt - offsetX, // Apply offset
+                    y: gameViewMinY - radiusForAttempt - offsetY, // Apply offset
                     cornerName: "Top-Left"
                 };
                 slinger1Target = { 
-                    x: gameViewMaxX + radiusForAttempt, 
-                    y: gameViewMaxY + radiusForAttempt, 
+                    x: gameViewMaxX + radiusForAttempt + offsetX, // Apply offset
+                    y: gameViewMaxY + radiusForAttempt + offsetY, // Apply offset
                     cornerName: "Bottom-Right"
                 };
             }

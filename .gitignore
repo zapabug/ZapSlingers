@@ -12,7 +12,7 @@ dist
 dist-ssr
 *.local
 slingshot
-
+.run
 
 # Editor directories and files
 .vscode/*

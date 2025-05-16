@@ -13,6 +13,9 @@ description: Overview and context for LLM and developer onboarding.
 
 Zapslingers is a 2-player, turn-based steampunk space artillery game. It features physics-based projectiles influenced by standard planets and unique **SLINGGER** planets, rendered on an HTML Canvas. **SLINGGER planets have a destructive surface and an internal repulsive force, with their gravitational attraction modified by `SLINGGER_ATTRACTION_FACTOR`. A visual "equilibrium ring" is drawn to indicate a theoretical balance point of forces.** The game emphasizes a physics-grounded steampunk aesthetic, utilizes Nostr for matchmaking and basic gameplay communication, and is designed with a mobile-first approach. The camera is centered on the main game view ("inner dashed border") and dynamically zooms out with padding to keep projectiles in view.
 
+**Key Infrastructure:**
+*   **Game Relay:** `wss://relay.degmods.com` (This should be a primary relay for game-related communications if general relays prove unreliable for DMs or specific game events).
+
 **2. Planning & Decision Summary (See @<documentation/docs/Planning.md> for full history):**
 
 *   **Origin:** Branched from the "Zapslingers" concept.
@@ -30,6 +33,11 @@ Zapslingers is a 2-player, turn-based steampunk space artillery game. It feature
     *   **UX:** No intro pop-up, no tooltips. Added explicit end-of-round score display (e.g., "1 - 0").
     *   **Camera/Viewport:** Centered on the main game area (inner border), dynamically zooms out with padding (currently 200 units) to keep projectiles visible.
     *   **Asset Paths:** Confirmed visual assets (icons, backgrounds) are served from `public/icons/`.
+    *   **Gameplay Model Evolution:** 
+        *   The current `useGameLogic.ts` has a basic IGO (I Go, You Go) style sync for multiplayer fire actions.
+        *   A more robust IGO model may be the initial target for multiplayer after DM fixes.
+        *   A simultaneous turn execution (WEGO) model is a future goal, potentially for a specific "Tournament Mode" or as a later phase enhancement. This would require a significant refactor of `useGameLogic.ts`.
+    *   **Current Blocker & Focus:** Ensuring reliable Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow, specifically resolving the issue where the challenger does not transition to the `GameScreen` after the opponent accepts. Debugging is currently focused on NIP-07 to simplify variables.
 
 **3. Final Low-Level Design (LLD):**
 
@@ -41,7 +49,7 @@ Zapslingers is a 2-player, turn-based steampunk space artillery game. It feature
 To provide full context, ensure the system processes the following links along with this summary and @<documentation/docs/Build.md>:
 
 *   @<documentation/docs/Planning.md> : Complete history of the brainstorming and decision-making process.
-*   @<documentation/docs/Gameplay.md> : Describes the original core game mechanics, rules, and systems.
+*   @<documentation/docs/Gameplay.md> : Describes the core game mechanics and rules. (Note: This will need updates to detail both IGO and the target WEGO models).
 *   @<documentation/docs/Gamemodes.md> : Outlines the different game modes/screens.
 *   @<documentation/docs/layout.md> : **Crucial** for understanding the existing project structure, key components, and custom hooks (also clarifies asset locations in `public/icons/`).
 
@@ -52,11 +60,13 @@ To provide full context, ensure the system processes the following links along w
 
 **5. Instructions for LLM/Developer:**
 
-1.  Start with this `LLM_Context_Zapslingers.md` overview.
-2.  Refer to @<documentation/docs/Build.md> for the detailed **target LLD**.
-3.  Consult @<documentation/docs/Planning.md> to understand the rationale behind decisions.
+1.  Start with this `LLM_Context_ZapSlingers.md` overview.
+2.  Refer to @<documentation/docs/Build.md> for the detailed **target LLD** (keeping in mind the evolving gameplay model for `useGameLogic.ts`).
+3.  Consult @<documentation/docs/Planning.md> to understand the rationale behind decisions, especially recent clarifications on gameplay models (IGO first, then WEGO) and the current focus on DM reliability.
 4.  Use @<documentation/docs/layout.md> to understand the existing code structure, component responsibilities, and confirmed asset locations in `public/icons/`.
-5.  Use @<documentation/docs/Gameplay.md> and @<documentation/docs/Gamemodes.md> for foundational rules and mode descriptions.
-6.  Implement features according to the LLD, placing code within the structure outlined in @<documentation/docs/layout.md>. Modify hooks like `useMatterPhysics` and `useGameInitialization` as specified in the LLD.
+5.  Use @<documentation/docs/Gameplay.md> and @<documentation/docs/Gamemodes.md> for foundational rules and mode descriptions, noting that `Gameplay.md` will evolve to detail both IGO and WEGO approaches.
+6.  **Immediate Priority:** Focus on diagnosing and fixing the Nostr DM communication issue in `ChallengeHandler.tsx` and related components (`App.tsx`) to ensure the challenger reliably transitions to the `GameScreen`. Utilize NIP-07 for this debugging phase.
+7.  **Next Major Step (Post-DM Fix):** Determine and implement the next iteration for `useGameLogic.ts` – this could be refining the IGO model for robust general multiplayer or beginning the refactor for a WEGO model (e.g., for a tournament mode).
+8.  Implement other features according to the LLD, placing code within the structure outlined in @<documentation/docs/layout.md>. Modify hooks like `useMatterPhysics` and `useGameInitialization` as specified in the LLD.
 
 --- 
