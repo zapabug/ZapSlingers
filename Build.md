@@ -349,53 +349,48 @@
     *   This investigation is ongoing to determine if the issue stems from canvas size propagation, Matter.js render options, CSS/DOM layout, game view factor misconfiguration, virtual world dimension misalignment, browser quirks, or UI overlays obscuring content.
     *   **Virtual Aspect Ratio Change (Attempted Fix for Pillarboxing):** Updated `VIRTUAL_WIDTH` in `src/config/gameSettings.ts` from 3600 to 3200 (keeping `VIRTUAL_HEIGHT` at 1800) to change the virtual world aspect ratio from 2:1 to 16:9. This was an attempt to better align with typical screen aspect ratios. **Outcome:** This change did not resolve the pillarboxing. The issue is now suspected to be primarily with the HTML canvas element in `GameRenderer.tsx` not being styled to 100% width of its container, or its container(s) (e.g., in `App.tsx`) not being full-width.
 
-## GitHub Pages Deployment Readiness
+## Project Update & Review (May 17, 2024, ~12:30 PM)
 
-- **Vite Configuration**: The `base` path in `vite.config.ts` has been set to `/ZapSlingers/` to ensure all assets are correctly referenced when deployed to `username.github.io/ZapSlingers/`.
-- **PWA Setup**: The project utilizes `vite-plugin-pwa`, which will automatically generate and register a service worker. The `manifest.json` is configured with `scope` and `start_url` pointing to `/ZapSlingers/` and icon paths also correctly prefixed.
-- **Image Paths**: Images are located in `public/assets` and referenced in a way that should be compatible with the GitHub Pages subdirectory deployment, assuming the `base` path is correctly set in Vite.
-- **Next Steps**: Verify the "inner boundary box" setting in `src/config/gameSettings.ts` or clarify its location/name if the initial check was insufficient.
+### Recent Debugging & Changes:
 
-## Project Update & Review (May 15, 2024)
+*   **HTTPS & Asset Loading (Mobile):**
+    *   Successfully configured Vite dev server for HTTPS using `basicSsl()` plugin and `host: '0.0.0.0'`.
+    *   Modified `src/utils/assetPath.ts` to correctly resolve asset paths when the dev server is accessed via IP address.
+*   **Challenge Flow & Game Entry:**
+    *   The core challenge flow (`ChallengeHandler.tsx`) is stable for NIP-07, with both players transitioning to `GameScreen`.
+    *   ESLint warnings in `ChallengeHandler.tsx` (related to `useEffect` deps) were addressed post-fix of the primary prop identity issue.
+*   **Deterministic Seed Generation (Primary Current Focus):**
+    *   **Strategy:** "Two-Way Seed Part Exchange in Payload" is being implemented to ensure both players initialize their game with the same seed, leading to identical procedural generation of game elements.
+        *   Challenger sends `seedPart1` (derived from its challenge `nevent`) in the challenge DM payload.
+        *   Challenged receives `seedPart1`, derives `seedPart2` (from its perspective of the challenge `nevent`), and sends `seedPart2` back in the acceptance DM payload.
+        *   Both clients combine `seedPart1` and `seedPart2` to form the `finalSeed`.
+    *   **Implementation:**
+        *   `ChallengeHandler.tsx` is the main file for this logic: modifying DM payloads, deriving/extracting seed parts, and passing them via `onChallengeAccepted`.
+        *   `App.tsx` receives seed parts, computes `finalSeed`, and passes it to `GameScreen` -> `useGameLogic` -> `useGameInitialization`.
+        *   `useGameInitialization.ts` uses this seed with `mulberry32` PRNG.
+        *   A helper `deriveSeedPartFromString` (e.g., `nevent.slice(-16)`) is used.
+        *   Linter errors in `ChallengeHandler.tsx` concerning payload typing and the missing helper have been addressed.
+*   **Development Environment & Logging:**
+    *   Verbose logging in `GameRenderer.tsx` commented out.
+    *   Resolved "no space left on device" error.
 
-### Key Changes Implemented:
+### Current Issues & Next Steps:
 
-*   **GitHub Pages Deployment Success:**
-    *   Configured `vite.config.ts` with `base: '/ZapSlingers/'`.
-    *   Added `homepage: "https://zapabug.github.io/ZapSlingers/"` to `package.json`.
-    *   Ensured `vite-plugin-pwa` manifest (`scope`, `start_url`, icon paths) correctly uses the `/ZapSlingers/` prefix.
-    *   Successfully troubleshooted and resolved deployment issues related to incorrect build-time `base` path configuration, ensuring `dist/index.html` now has correctly prefixed asset paths. The application should now be deployable and functional at `https://zapabug.github.io/ZapSlingers/`.
-*   **Slinger Placement Enhancements:**
-    *   Added `SLINGGER_CORNER_OFFSET_X` and `SLINGGER_CORNER_OFFSET_Y` to `gameSettings.ts` for better control over Slinger positioning relative to game view corners.
-    *   Updated Slinger placement logic in `useGameInitialization.ts` to use these offsets and to attempt placing in a diagonally opposite corner if the primary target corner is blocked.
-*   **Camera Logic Reverted:** After experimentation with alternative zoom behaviors, the camera logic in `useDynamicViewport.ts` was reverted to its original state. It zooms out immediately upon projectile fire if projectiles are active, which is deemed more suitable for the planned multiplayer turn structure.
-*   **Component and Configuration Updates:**
-    *   Refactored `GameScreen` component usage: deleted `src/components/game/GameScreen.tsx` and updated `App.tsx` to use `src/components/screens/GameScreen.tsx`.
-    *   `App.tsx` now correctly passes `settings={gameSettings}` and `mode="multiplayer"` props to the `GameScreen` component.
-*   **Code Maintenance:** Addressed various linter warnings and removed unused imports for better code health.
+*   **Verify Game Generation Synchronization (TOP PRIORITY):**
+    *   **Issue:** Ensure the implemented seed mechanism results in identical game worlds for both players.
+    *   **Next Step:** Thoroughly test the seed exchange and game initialization. Confirm that planet placements, sizes, ship positions, etc., are identical on both clients.
+*   **Missing UI Controls (After Seed Sync):**
+    *   **Issue (PC):** Keyboard controls non-functional.
+    *   **Issue (Mobile):** Joystick/action buttons non-functional.
+    *   **Next Step:** Investigate `GameScreen.tsx` and UI components (`AimingInterface.tsx`, `ActionButtons.tsx`) for rendering/logic errors.
+*   **IGO Gameplay (After Seed Sync & Controls):**
+    *   **Next Step:** Test and refine basic IGO fire action synchronization on the now-identical game worlds.
+*   **Overall Stability & Refinement:**
+    *   Continue refining `useGameLogic.ts` for the full IGO turn-based flow.
 
-### LLM Review of Current Situation & Outlook:
+### Outlook:
 
-The project has achieved a significant milestone with the successful configuration for GitHub Pages deployment. This enables broader testing and demonstration of the game.
-
-**Current Strengths & Progress:**
-*   **Deployability:** The main blocker for GitHub Pages deployment (asset pathing) has been resolved.
-*   **Core Gameplay Foundation:** The LLD 1 outlines a solid core, and many pieces are in place (physics, basic Nostr sync, Slinger mechanics, PWA setup).
-*   **Iterative Refinement:** Recent work on Slinger placement and camera logic shows good iterative development and response to arising issues.
-*   **Modularity (Hooks & Components):** The use of custom hooks for distinct functionalities (`useMatterPhysics`, `useGameInitialization`, `useDynamicViewport`, etc.) and clear component structure is beneficial for ongoing development.
-
-**Potential Next Focus Areas & Considerations:**
-*   **Thorough Deployment Testing:** The immediate next step should be to deploy the latest build and rigorously test all features on GitHub Pages (`https://zapabug.github.io/ZapSlingers/`), especially multiplayer interactions.
-*   **Advancing LLD Goals:**
-    *   **Zapslingers Rules Implementation:** Focus on the detailed game rules (HP costs for abilities, ability effects like Splitter, Gravity, Plastic, turn management, scoring, sudden death) as outlined in the `README.md` and LLD.
-    *   **Visual Polish:** Continue replacing placeholder visuals with game-specific sprites for ships, projectiles, and environmental details to match the Steampunk theme. The planet image integration was a good step in this direction.
-    *   **Robust Multiplayer Sync:** While basic fire sync exists, ensuring full game state synchronization (collisions, turn changes, scores, ability effects) over Nostr is crucial for a seamless multiplayer experience.
-*   **Addressing Open Questions:**
-    *   **"Inner Boundary Box":** The item in "GitHub Pages Deployment Readiness" about verifying an "inner boundary box" setting in `src/config/gameSettings.ts` should be addressed—either confirm its status, implement it if necessary, or document why it's no longer relevant.
-    *   **Planet Image Scaling:** Monitor the rendering of large planets to ensure the source images are adequate for `PLANET_MAX_RADIUS` to avoid excessive pixelation.
-*   **Documentation:** Keep `Planning.md` and `Build.md` updated with decisions and progress.
-
-Overall, the project is well-positioned to move towards richer gameplay feature implementation and multiplayer refinement now that the deployment pipeline is clearer.
+The project has successfully stabilized the Lobby-to-GameScreen transition for NIP-07 users. The current critical path is the implementation and verification of the deterministic seed generation mechanism. Once players reliably see the same game world, attention can shift to restoring UI controls and then advancing the IGO multiplayer gameplay logic.
 
 ## Game UI Enhancements
 

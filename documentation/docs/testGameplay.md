@@ -2,27 +2,46 @@
 # Testing Current Gameplay & Connection Flow
 
 This document describes how to test the Nostr challenge handshake, the transition to the `GameScreen`, and initial multiplayer interactions.
-**Update (May 16, 2024): The primary bug where the Challenger (User 1) was getting stuck in the Lobby after User 2 accepted HAS BEEN RESOLVED. Both users now successfully transition to `GameScreen`.**
 
-**Current Test Goals (Post Lobby Fix):**
-1.  Verify both users transition to `GameScreen` smoothly after challenge acceptance.
-2.  **Verify game generation synchronization:** Ensure both players see the identical game world (planet placements, etc.). **This is the NEW primary bug.**
-3.  **Verify UI controls:**
-    *   PC: Keyboard controls for aiming, power, and abilities are functional.
-    *   Mobile: Joystick for aiming/power and Action Buttons for abilities are functional.
-    **These are also NEW primary bugs.**
-4.  Once game state is synced and controls are working, verify basic IGO (turn-by-turn) fire actions are seen by both players.
+**Update (LATEST - May 17): The Nostr challenge/acceptance flow (Lobby-to-GameScreen transition) is STABLE and RELIABLE for NIP-07. Both users consistently transition to the `GameScreen`. The current primary focus is implementing and verifying a deterministic game world generation mechanism.**
+
+**Current Test Goals & To-Do List:**
+
+1.  **Implement & Verify Deterministic Seed Generation (PRIMARY FOCUS):**
+    *   **Strategy:** "Two-Way Seed Part Exchange in Payload"
+        *   Challenger derives `seedPart1` from its challenge `nevent` (before encryption, using `event.encode().slice(-16)`) and includes it in the challenge DM payload.
+        *   Challenged receives `seedPart1`. It derives `seedPart2` from the challenge `nevent` *as it received it* (using `event.encode().slice(-16)` on the incoming event).
+        *   Challenged sends `seedPart2` back in the acceptance DM payload.
+        *   Challenger receives `seedPart2`.
+        *   Both combine `seedPart1 + seedPart2` (or similar deterministic method) to form the final game seed.
+    *   **Files Involved:** Primarily `ChallengeHandler.tsx` (payload modification, seed part derivation/storage, passing to `onChallengeAccepted`) and `App.tsx` (final seed computation, passing to `GameScreen`).
+    *   **To-Do:**
+        *   [ ] Finalize implementation in `ChallengeHandler.tsx` (ensure seed parts are correctly included/extracted from encrypted DM payloads).
+        *   [ ] Ensure `App.tsx` correctly receives both seed parts and combines them into `activeGameSeed`.
+        *   [ ] Verify `activeGameSeed` is passed to `GameScreen` -> `useGameLogic` -> `useGameInitialization`.
+        *   [ ] Confirm `useGameInitialization` uses the `activeGameSeed` with the `mulberry32` PRNG to generate identical game worlds (planets, ship positions) for both players.
+        *   [ ] Test this entire flow thoroughly with two clients.
+
+2.  **Verify UI Controls (After Seed Sync is Confirmed):**
+    *   [ ] PC: Keyboard controls for aiming, power, and abilities are functional.
+    *   [ ] Mobile: Joystick for aiming/power and Action Buttons for abilities are functional.
+
+3.  **Verify Basic IGO Fire Sync (After Seed Sync & Controls Confirmed):**
+    *   [ ] Once game state is synced and controls work, verify basic IGO (turn-by-turn) fire actions are published and seen by both players, resulting in identical projectile paths on their synchronized game worlds.
+
+**Previously Verified (Considered Stable):**
+*   **Lobby-to-GameScreen Transition:** Both users (Challenger and Challenged using NIP-07) successfully transition to the `GameScreen` after the challenge/acceptance flow.
 
 **Prerequisites:**
 
 - [x] Two separate devices or browser profiles/windows (e.g., PC and a mobile phone).
-- [x] Two distinct Nostr accounts, accessible via NIP-07 extension (for PC) or a NIP-46 signer (for mobile, if testing that flow specifically). **HTTPS setup for local dev server is now working, which should improve NIP-46 reliability over LAN.**
-- [x] Access to the running Zapslingers application on both instances (e.g., `https://localhost:5173` on PC, `https://<YOUR_PC_IP>:5173` on mobile).
+- [x] Two distinct Nostr accounts, accessible via NIP-07 extension (for PC) or a NIP-46 signer (for mobile). HTTPS setup for local dev server is functional.
+- [x] Access to the running Zapslingers application on both instances.
 - [x] Know the `npub` or hex `pubkey` of the other player.
 - [x] Both clients configured to use at least one common, reliable, public Nostr relay.
-- [ ] **Ensure images/assets load correctly on both devices.** (This was a previous issue, now believed to be resolved with `assetPath.ts` and HTTPS fixes).
+- [ ] **Ensure images/assets load correctly on both devices.** (Believed resolved, but good to keep an eye on).
 
-**Test Procedure:**
+**Test Procedure (Lobby Flow - Considered Stable):**
 
 - [x] **Login (Both Users):**
     - [x] Both users log in to Zapslingers.
@@ -38,44 +57,45 @@ This document describes how to test the Nostr challenge handshake, the transitio
     - [x] **Expected for User 2:** Navigates to `GameScreen`.
 - [x] **Verify Challenger's Transition (User 1 - Challenger):**
     - [x] **Expected for User 1 (upon User 2's acceptance):** Navigates to `GameScreen`.
-    - [ ] **(Verification Step):** Confirm both players are on the `GameScreen`.
+    - [x] **(Verification Step):** Confirm both players are on the `GameScreen`.
 
-- [ ] **Once Both in GameScreen:**
-    - [ ] **BUG 1: Game State Synchronization:**
-        - [ ] **Action:** Carefully compare the game setup on both screens. Are planet positions, sizes, and types identical? Are ship starting positions identical?
-        - [ ] **Expected:** The game world should be an exact mirror on both devices.
-        - [ ] **Current Bug:** Planet placements (and potentially other game elements) are different.
-    - [ ] **BUG 2: UI Controls - PC (User 1 or User 2, whoever is on PC):**
-        - [ ] **Action:** Attempt to use keyboard controls (Left/Right for angle, Up/Down for power, A/S/D for abilities if applicable to the current player).
-        - [ ] **Expected:** Ship aims, power changes, abilities can be selected/activated via keyboard.
-        - [ ] **Current Bug:** Keyboard controls are reported as missing or non-functional.
-    - [ ] **BUG 3: UI Controls - Mobile (User 1 or User 2, whoever is on Mobile):**
-        - [ ] **Action:** Attempt to use the on-screen joystick for aiming/power and the action buttons for abilities (if applicable).
-        - [ ] **Expected:** Joystick controls ship aim/power. Action buttons select/activate abilities.
-        - [ ] **Current Bug:** Joystick and/or action buttons are reported as missing or non-functional.
+**Next Focus: In-Game Bugs (After Seed Sync Verified):**
+
+- [ ] **BUG 1 (PRIMARY - ADDRESSED BY SEEDING): Game State Synchronization:**
+    - [ ] **Action:** Carefully compare the game setup on both screens. Are planet positions, sizes, and types identical? Are ship starting positions identical?
+    - [ ] **Expected:** The game world should be an exact mirror on both devices *due to the shared seed*.
+    - [ ] **Previous Bug:** Planet placements were different. This should be resolved by the seed implementation.
+- [ ] **BUG 2: UI Controls - PC (User 1 or User 2, whoever is on PC):**
+    - [ ] **Action:** Attempt to use keyboard controls (Left/Right for angle, Up/Down for power, A/S/D for abilities if applicable to the current player).
+    - [ ] **Expected:** Ship aims, power changes, abilities can be selected/activated via keyboard.
+    - [ ] **Current Bug:** Keyboard controls are reported as missing or non-functional.
+- [ ] **BUG 3: UI Controls - Mobile (User 1 or User 2, whoever is on Mobile):**
+    - [ ] **Action:** Attempt to use the on-screen joystick for aiming/power and the action buttons for abilities (if applicable).
+    - [ ] **Expected:** Joystick controls ship aim/power. Action buttons select/activate abilities.
+    - [ ] **Current Bug:** Joystick and/or action buttons are reported as missing or non-functional.
 
     - [ ] **Testable State (Basic Fire Sync - IGO remnant, *after above bugs are fixed*):**
-        - [ ] **Player 0:** Use controls. Verify their assigned ship responds. Fire. Projectile should appear on both screens (and follow the same path, assuming physics are deterministic with same inputs).
+        - [ ] **Player 0:** Use controls. Verify their assigned ship responds. Fire. Projectile should appear on both screens (and follow the same path, assuming physics are deterministic with same inputs on a synced world).
         - [ ] **Player 1:** (After Player 0's turn) Use controls. Verify their ship responds. Fire. Projectile should appear on both screens.
 
 **Expected Outcome (After ALL Bug Fixes & For This Test Document):**
 
 *   **Lobby Flow Success:** Both players transition to the `GameScreen` smoothly.
-*   **Game State Synchronized:** Both players see the exact same level layout (planets, ships).
+*   **Game State Synchronized:** Both players see the exact same level layout (planets, ships) *due to shared seed*.
 *   **Controls Functional:** PC keyboard controls and Mobile joystick/buttons work as intended for the active player.
-*   **Basic IGO Sync:** Fire actions from one player are reflected on the other player's screen.
+*   **Basic IGO Sync:** Fire actions from one player are reflected on the other player's screen with identical outcomes.
 *   **Future Goal (Simultaneous Turns):** Both players can independently plan their shots, submit them, and then see both shots resolve simultaneously.
 
 **Known Limitations (General):**
 
-*   **Full Game State Sync:** Beyond initial fire/action submission, comprehensive synchronization of physics results, HP, score, etc., for a WEGO model is not yet implemented. The current simulation is largely client-side after initial action broadcast.
+*   **Full Game State Sync:** Beyond initial setup and fire/action submission, comprehensive synchronization of physics results, HP, score, etc., for a WEGO model is not yet implemented. The current simulation is largely client-side after initial action broadcast.
 
-This test document focuses on resolving the Lobby-to-Game transition and then moving towards testing the (eventual) simultaneous turn mechanics.
+This test document focuses on resolving the Lobby-to-Game transition, **implementing deterministic game world generation via a shared seed**, and then moving towards testing UI controls and basic action synchronization.
 
 ## Troubleshooting Mobile DM Sending Failures
 
 (This section remains as is, but preface it with a note that current debugging is focused on NIP-07 on desktop/laptop for simplicity).
-**Note:** Current primary debugging for the Lobby-to-Game flow is focused on NIP-07 on desktop/laptop environments to simplify troubleshooting. NIP-46 issues can be revisited once the core flow is stable.
+**Note:** Current primary debugging for the Lobby-to-Game flow and seed generation is focused on NIP-07 on desktop/laptop environments to simplify troubleshooting. NIP-46 issues can be revisited once the core flow is stable.
 
 - [ ] **Mobile Relay Connections:**
     - [ ] Check the mobile browser's developer console. Are there errors related to WebSocket disconnections or failures to connect to specific relays?

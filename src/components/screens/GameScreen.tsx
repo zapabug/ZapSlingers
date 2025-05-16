@@ -5,29 +5,31 @@ import { PlayerHUD } from '../ui_overlays/PlayerHUD';
 import AimingInterface from '../ui_overlays/AimingInterface';
 import { useGameLogic } from '../../hooks/useGameLogic';
 import { GameSettingsProfile } from '../../config/gameSettings';
-import NDK from '@nostr-dev-kit/ndk';
+import NDK, { NDKUser } from '@nostr-dev-kit/ndk';
 import { GameEndResult } from '../../types/game';
 
-interface GameScreenProps {
+export interface GameScreenProps {
   ndk: NDK;
-  localPlayerPubkey: string;
+  currentUser: NDKUser;
   opponentPubkey: string;
   matchId: string;
   onGameEnd: (result: GameEndResult) => void;
   onBackToMenu: () => void;
   settings: GameSettingsProfile;
   mode: 'practice' | 'multiplayer' | 'custom';
+  activeGameSeed: string;
 }
 
 const GameScreen: React.FC<GameScreenProps> = ({
   ndk,
-  localPlayerPubkey,
+  currentUser,
   opponentPubkey,
   matchId,
   onGameEnd,
   onBackToMenu,
   settings,
   mode,
+  activeGameSeed,
 }) => {
   const [isJoystickActive, setIsJoystickActive] = useState(false);
 
@@ -45,11 +47,12 @@ const GameScreen: React.FC<GameScreenProps> = ({
   } = useGameLogic({
     settings,
     mode,
-    localPlayerPubkey,
+    localPlayerPubkey: currentUser.pubkey,
     opponentPubkey,
     onGameEnd,
     ndk,
     matchId,
+    activeGameSeed,
   });
 
   const showPlayer0Controls = myPlayerIndex === 0 && currentPlayerIndex === 0;
@@ -58,8 +61,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const currentAim = aimStates[myPlayerIndex];
 
   // Derive player pubkeys based on my index
-  const player0Pubkey = myPlayerIndex === 0 ? localPlayerPubkey : opponentPubkey;
-  const player1Pubkey = myPlayerIndex === 1 ? localPlayerPubkey : opponentPubkey;
+  const player0Pubkey = myPlayerIndex === 0 ? currentUser.pubkey : opponentPubkey;
+  const player1Pubkey = myPlayerIndex === 1 ? currentUser.pubkey : opponentPubkey;
 
   // Keyboard controls for abilities
   useEffect(() => {

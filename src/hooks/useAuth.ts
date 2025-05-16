@@ -364,6 +364,7 @@ export const useAuth = (): UseAuthReturn => {
             const metadata = { name: "Zapslingers" }; // Basic metadata
             const authUrl = tempSigner.getNostrConnectURI(metadata);
             console.log("[useAuth] Generated NIP-46 Auth URL for mobile deeplink:", authUrl);
+            setNip46AuthUrl(authUrl); // Make URL available to UI
 
             // 3. Attempt to trigger the deeplink
             console.log("[useAuth] Attempting to open mobile deeplink using window.open...");
@@ -371,13 +372,11 @@ export const useAuth = (): UseAuthReturn => {
             const appWindow = window.open(authUrl, '_blank'); 
             if (!appWindow) {
                 // Handle pop-up blocker or inability to open
-                console.error("[useAuth] Failed to open deeplink window/tab. Pop-up blocker?");
-                // Maybe provide fallback instructions here?
-                setAuthError(new Error("Could not open signer app. Please ensure pop-ups are allowed or try manually copying the URI."));
-                // Don't cleanup immediately, maybe user can still copy/paste?
-                // Set status back? Or add a new status?
-                setNip46Status('failed'); // Or a specific 'deeplink_failed' status?
-                return; 
+                console.warn("[useAuth] Failed to open deeplink window/tab automatically. This might be due to a pop-up blocker. The app will still listen for a connection if your signer app opens manually or if you use the displayed URI.");
+                // Set a non-fatal error, advising to check signer or use URI
+                setAuthError(new Error("Could not auto-open signer. If it didn't open, check your pop-up settings or use the URI if displayed. Listening for connection..."));
+                // DO NOT setNip46Status to 'failed' here
+                // DO NOT return; proceed to blockUntilReady
             }
 
             // 4. Wait for the user to approve in the mobile app and connect back

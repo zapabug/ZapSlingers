@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 // Use the standard hooks from the library
 // import { useNDK, useNDKInit } from '@nostr-dev-kit/ndk-hooks'
 // Import NDKNip46Signer
@@ -11,7 +11,7 @@ import './App.css'
 // Remove unused ChallengeHandler import
 // import { ChallengeHandler } from './components/ChallengeHandler'
 // import { PlayerHUD } from './components/ui_overlays/PlayerHUD'
-import GameScreen from './components/screens/GameScreen'; // Corrected import path
+import GameScreen, { GameScreenProps } from './components/screens/GameScreen'; // Corrected import path
 // import { NostrLogin } from 'nostr-login';
 // Import QRCode component
 import { QRCodeCanvas } from 'qrcode.react';
@@ -21,13 +21,13 @@ import { QRCodeCanvas } from 'qrcode.react';
 // Removed unused import
 // import { ChallengeHandler } from './components/ChallengeHandler'; 
 // Import LobbyScreen
-import LobbyScreen from './components/lobby/LobbyScreen';
+import LobbyScreen, { LobbyScreenProps } from './components/lobby/LobbyScreen';
 // Import the new screen components from the correct location
 // import MainMenuScreen from './components/MainMenuScreen'; // Commented out - File missing
 import PracticeScreen from './components/screens/PracticeScreen'; // Corrected import path
 import { isMobileDevice } from './utils/mobileDetection'; // <-- Import the utility
 import DeveloperSandboxScreen from './components/screens/DeveloperSandboxScreen'; // Import the new screen
-import { NDKUser } from '@nostr-dev-kit/ndk'; // Import NDKUser for type checking
+import { NDKUser, NDK } from '@nostr-dev-kit/ndk'; // Import NDKUser and NDK
 import { gameSettings } from './config/gameSettings'; // <-- Import gameSettings
 
 // Remove local relay definition
@@ -70,6 +70,19 @@ interface FullscreenElement extends HTMLElement {
 // Define keys for localStorage
 const ACTIVE_MATCH_ID_KEY = 'activeZapSlingersMatchId';
 const ACTIVE_OPPONENT_PUBKEY_KEY = 'activeZapSlingersOpponentPubkey';
+const ACTIVE_GAME_SEED_KEY = 'activeZapSlingersGameSeed'; // Key for persisting seed
+
+// Helper to derive a seed part from a nevent string (moved to top level for clarity)
+const deriveSeedPartFromNevent = (nevent: string): string => {
+    if (!nevent || typeof nevent !== 'string' || nevent.length < 16) {
+        console.warn(`[App Seed Gen] Invalid nevent for seed part derivation: '${nevent}'. Using fallback.`);
+        // Create a somewhat unique fallback string of 16 chars
+        const timestampPart = Date.now().toString().slice(-8);
+        const randomPart = Math.random().toString(36).substring(2, 10); // 8 chars
+        return (timestampPart + randomPart).slice(0, 16);
+    }
+    return nevent.slice(-16);
+};
 
 function App() { 
   // Initialize ndk-hooks with the singleton instance
@@ -108,23 +121,15 @@ function App() {
   const [opponentPubkey, setOpponentPubkey] = useState<string | null>(null);
   // State for the unique identifier of the match (derived from the challenge event)
   const [matchId, setMatchId] = useState<string | null>(null);
+  // State for the shared game seed
+  const [activeGameSeed, setActiveGameSeed] = useState<string | null>(null);
 
   // --- Fullscreen Request Handler (Moved here) ---
   const handleRequestFullscreen = () => {
     const element = document.documentElement as FullscreenElement;
-    if (element.requestFullscreen) {
-      element.requestFullscreen();
-    } else if (element.webkitRequestFullscreen) { // Safari
-      element.webkitRequestFullscreen();
-    // Optional: Add checks for other prefixes if needed
-    // } else if (element.mozRequestFullScreen) { // Firefox
-    //   element.mozRequestFullScreen();
-    // } else if (element.msRequestFullscreen) { // IE/Edge
-    //   element.msRequestFullscreen();
-    } else {
-      console.warn("Fullscreen API not supported by this browser.");
-      // Optionally display a message to the user
-    }
+    if (element.requestFullscreen) element.requestFullscreen().catch(err => console.warn(err));
+    else if (element.webkitRequestFullscreen) element.webkitRequestFullscreen().catch(err => console.warn(err));
+    else console.warn("Fullscreen API not supported by this browser.");
   };
 
   // --- Effects to manage view transitions based on NDK and Auth state --- 
@@ -165,33 +170,36 @@ function App() {
 
   // --- Effect to restore active game session ---
   useEffect(() => {
-    if (isNdkReady && isLoggedIn && currentView !== 'game' && !opponentPubkey && !matchId) { // Only run if NDK/auth ready, not already in game, and session not already in state
+    if (isNdkReady && isLoggedIn && currentView !== 'game' && !(opponentPubkey && matchId && activeGameSeed)) { 
         console.log("[App Restore Check] Checking for active game session in localStorage...");
-        try {
-            const storedMatchId = localStorage.getItem(ACTIVE_MATCH_ID_KEY);
-            const storedOpponentPubkey = localStorage.getItem(ACTIVE_OPPONENT_PUBKEY_KEY);
+        const storedMatchId = localStorage.getItem(ACTIVE_MATCH_ID_KEY);
+        const storedOpponentPubkey = localStorage.getItem(ACTIVE_OPPONENT_PUBKEY_KEY);
+        const storedGameSeed = localStorage.getItem(ACTIVE_GAME_SEED_KEY);
 
-            if (storedMatchId && storedOpponentPubkey) {
-                console.log(`[App Restore Check] Found active game session: Match ID ${storedMatchId}, Opponent ${storedOpponentPubkey}. Restoring...`);
-                
-                if (currentUser?.pubkey === storedOpponentPubkey) {
-                     console.warn("[App Restore Check] Stored opponent pubkey is same as current user. Clearing invalid session.");
-                     localStorage.removeItem(ACTIVE_MATCH_ID_KEY);
-                     localStorage.removeItem(ACTIVE_OPPONENT_PUBKEY_KEY);
-                     return;
-                }
-
-                setOpponentPubkey(storedOpponentPubkey);
-                setMatchId(storedMatchId);
-                setCurrentView('game');
-            } else {
-                console.log("[App Restore Check] No active game session found in localStorage.");
+        if (storedMatchId && storedOpponentPubkey && storedGameSeed) {
+            console.log(`[App Restore Check] Found active game session: Match ID ${storedMatchId}, Opponent ${storedOpponentPubkey}, Seed ${storedGameSeed}. Restoring...`);
+            
+            if (currentUser?.pubkey === storedOpponentPubkey) {
+                 console.warn("[App Restore Check] Stored opponent pubkey is same as current user. Clearing invalid session.");
+                 localStorage.removeItem(ACTIVE_MATCH_ID_KEY);
+                 localStorage.removeItem(ACTIVE_OPPONENT_PUBKEY_KEY);
+                 localStorage.removeItem(ACTIVE_GAME_SEED_KEY);
+                 return;
             }
-        } catch (e) {
-            console.error("Failed to restore active game session from localStorage", e);
+
+            setOpponentPubkey(storedOpponentPubkey);
+            setMatchId(storedMatchId);
+            setActiveGameSeed(storedGameSeed);
+            setCurrentView('game');
+        } else if (storedMatchId || storedOpponentPubkey || storedGameSeed) {
+            // If any part of a session is found but not all, clear it to prevent inconsistent states.
+            console.log("[App Restore Check] Partial/incomplete session found in localStorage. Clearing.");
+            localStorage.removeItem(ACTIVE_MATCH_ID_KEY);
+            localStorage.removeItem(ACTIVE_OPPONENT_PUBKEY_KEY);
+            localStorage.removeItem(ACTIVE_GAME_SEED_KEY);
         }
     }
-  }, [isNdkReady, isLoggedIn, currentUser?.pubkey, currentView, opponentPubkey, matchId]); // Added opponentPubkey and matchId to prevent re-triggering if already set by normal flow
+  }, [isNdkReady, isLoggedIn, currentUser?.pubkey, currentView, opponentPubkey, matchId, activeGameSeed]); // Added opponentPubkey and matchId to prevent re-triggering if already set by normal flow
 
   // --- Event Handlers for Navigation/Login --- 
   // REMOVED handleNip46Login as the button now directly calls initiateNip46Login
@@ -223,6 +231,7 @@ function App() {
     try {
         localStorage.removeItem(ACTIVE_MATCH_ID_KEY);
         localStorage.removeItem(ACTIVE_OPPONENT_PUBKEY_KEY);
+        localStorage.removeItem(ACTIVE_GAME_SEED_KEY); // Clear seed from localStorage
         console.log("[App] Cleared active game session from localStorage.");
     } catch (e) {
         console.error("Failed to clear active game session from localStorage", e);
@@ -233,17 +242,40 @@ function App() {
       setCurrentView('menu');
       setOpponentPubkey(null); // Clear opponent on back
       setMatchId(null);      // Clear match ID on back
+      setActiveGameSeed(null); // Clear game seed
       clearActiveGameSession();
   }, [clearActiveGameSession]);
 
-  const handleChallengeAccepted = useCallback((opponent: string, confirmedMatchId: string) => {
-      console.log(`[App] Starting multiplayer game against: ${opponent}, Match ID: ${confirmedMatchId}`);
+  const handleChallengeAccepted = useCallback(( 
+      opponent: string, 
+      confirmedMatchId: string,
+      challengeNevent: string, // Nevent of the original challenge
+      acceptanceNevent: string // Nevent of the acceptance event itself
+    ) => {
+      console.log(`[App] Challenge accepted. Opponent: ${opponent}, Match ID: ${confirmedMatchId}`);
+      console.log(`[App] Received for seed gen: challengeNevent=${challengeNevent}, acceptanceNevent=${acceptanceNevent}`);
+
+      const seedPart1 = deriveSeedPartFromNevent(challengeNevent);
+      const seedPart2 = deriveSeedPartFromNevent(acceptanceNevent);
+      
+      // Ensure canonical order for combining seed parts.
+      // For example, sort by lexicographical order of the parts themselves,
+      // or by comparing player pubkeys if roles (challenger/challenged) are not strictly fixed for ordering.
+      // Here, we'll concatenate in a fixed order: challenge-related first, then acceptance-related.
+      // This assumes challengeNevent is always from the "initiator" side of the seed pair, 
+      // and acceptanceNevent from the "responder" side.
+      const finalSeed = seedPart1 + seedPart2;
+      
+      console.log(`[App] Derived seed parts: Part1='${seedPart1}', Part2='${seedPart2}'. Final Seed: '${finalSeed}'`);
+
       setOpponentPubkey(opponent);
-      setMatchId(confirmedMatchId); // Store the match ID
+      setMatchId(confirmedMatchId);
+      setActiveGameSeed(finalSeed); // Set the derived seed
       
       try {
         localStorage.setItem(ACTIVE_MATCH_ID_KEY, confirmedMatchId);
         localStorage.setItem(ACTIVE_OPPONENT_PUBKEY_KEY, opponent);
+        localStorage.setItem(ACTIVE_GAME_SEED_KEY, finalSeed); // Persist seed
         console.log("[App] Saved active game session to localStorage.");
       } catch (e) {
           console.error("Failed to save active game session to localStorage", e);
@@ -255,6 +287,7 @@ function App() {
       console.log("[App] Multiplayer game ended, returning to menu."); // Go back to menu after game
       setOpponentPubkey(null);
       setMatchId(null); // Clear match ID on game end
+      setActiveGameSeed(null); // Clear game seed
       clearActiveGameSession();
       setCurrentView('menu');
   }, [clearActiveGameSession]);
@@ -425,20 +458,19 @@ function App() {
             </div>
           );
         case 'practice':
-          return <PracticeScreen ndk={ndk} currentUser={currentUser} onBackToMenu={handleBackToMenu} />;
+          return <PracticeScreen ndk={ndk} currentUser={currentUser} onBackToMenu={handleBackToMenu} settings={gameSettings} />;
         case 'lobby':
           return <LobbyScreen ndk={ndk} currentUser={currentUser} onChallengeAccepted={handleChallengeAccepted} onBackToMenu={handleBackToMenu} />;
         case 'game':
-          if (opponentPubkey && matchId) {
+          if (opponentPubkey && matchId && ndk && currentUser && activeGameSeed) {
             return <GameScreen 
-                      ndk={ndk} 
-                      localPlayerPubkey={currentUser.pubkey} 
-                      opponentPubkey={opponentPubkey} 
                       matchId={matchId} 
-                      onGameEnd={handleGameEnd} 
-                      onBackToMenu={handleBackToMenu}
-                      settings={gameSettings} // <-- Provide gameSettings
-                      mode="multiplayer" // <-- Provide mode
+                      opponentPubkey={opponentPubkey} 
+                      currentUser={currentUser} 
+                      ndk={ndk} 
+                      onBackToMenu={handleBackToMenu} 
+                      onGameEnd={handleGameEnd}
+                      activeGameSeed={activeGameSeed}
                     />;
           } else {
             console.warn("[App Render] Trying to render game but opponentPubkey or matchId is undefined");

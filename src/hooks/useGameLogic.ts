@@ -25,10 +25,10 @@ export interface UseGameLogicProps {
     mode: 'practice' | 'multiplayer' | 'custom'; // Added 'custom' mode
     localPlayerPubkey: string;
     opponentPubkey?: string; // Optional for practice/custom?
-    // gameRendererRef: React.RefObject<GameRendererRef | null>; // Renderer ref is internal now
     onGameEnd: (result: GameEndResult) => void;
     ndk?: NDK;
     matchId?: string;
+    activeGameSeed: string; // Added for deterministic game generation
 }
 
 // Return value of the hook
@@ -56,10 +56,10 @@ export function useGameLogic({
     mode,
     localPlayerPubkey,
     opponentPubkey,
-    // gameRendererRef,
     onGameEnd,
     ndk,
     matchId,
+    activeGameSeed,
 }: UseGameLogicProps): UseGameLogicReturn {
 
     // Extract needed settings
@@ -115,7 +115,7 @@ export function useGameLogic({
 
     // --- Hooks ---
     const shotTracerHandlers = useShotTracers(); // Tracer hook
-    const { levelData, regenerateLevel } = useGameInitialization(settings); // Initialization hook (pass settings)
+    const { levelData, regenerateLevel } = useGameInitialization(settings, activeGameSeed);
 
     // --- Core Game Logic Callbacks (Defined BEFORE useMatterPhysics) ---
     const handleRoundCompletion = useCallback((winningPlayerIndex: 0 | 1 | null) => {

@@ -24,9 +24,24 @@ export interface UseGameInitializationReturn {
     regenerateLevel: () => void; // Function to trigger regeneration
 }
 
+// --- Mulberry32 PRNG ---
+function mulberry32(a: number) {
+    return function() {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    }
+}
+
 // --- Exportable Generation Function (Now accepts settings) ---
-export const generateInitialPositions = (settings: GameSettingsProfile): InitialGamePositions => {
-    console.log("[generateInitialPositions] Generating new level layout with provided settings...");
+export const generateInitialPositions = (settings: GameSettingsProfile, seed: string): InitialGamePositions => {
+    let seedAsNumber = 0;
+    for (let i = 0; i < seed.length; i++) {
+        seedAsNumber = (seedAsNumber + seed.charCodeAt(i) * (i + 1)) % 2**32;
+    }
+    const random = mulberry32(seedAsNumber);
+    console.log(`[generateInitialPositions] Generating with settings and seed: "${seed}" (numeric: ${seedAsNumber})`);
 
     // Destructure all required settings for use in this hook
     const {
@@ -75,13 +90,13 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
 
     do {
         // Random X and Y for Ship 1
-        const x1 = Math.random() * (ship1MaxX - ship1MinX) + ship1MinX;
-        const y1 = Math.random() * (shipMaxY - shipMinY) + shipMinY;
+        const x1 = random() * (ship1MaxX - ship1MinX) + ship1MinX;
+        const y1 = random() * (shipMaxY - shipMinY) + shipMinY;
         ship1Pos = { x: x1, y: y1 };
 
         // Random X and Y for Ship 2
-        const x2 = Math.random() * (ship2MaxX - ship2MinX) + ship2MinX;
-        const y2 = Math.random() * (shipMaxY - shipMinY) + shipMinY;
+        const x2 = random() * (ship2MaxX - ship2MinX) + ship2MinX;
+        const y2 = random() * (shipMaxY - shipMinY) + shipMinY;
         ship2Pos = { x: x2, y: y2 };
 
         attemptsShips++;
@@ -130,8 +145,8 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
         const attemptIsOrange = isOrangeCandidate; 
         
         const radiusForAttempt = attemptIsOrange ? 
-            Math.random() * (SLINGGER_MAX_RADIUS - Math.min(PLANET_MIN_RADIUS, SLINGGER_MAX_RADIUS)) + Math.min(PLANET_MIN_RADIUS, SLINGGER_MAX_RADIUS) :
-            Math.random() * (PLANET_MAX_RADIUS - PLANET_MIN_RADIUS) + PLANET_MIN_RADIUS;
+            random() * (SLINGGER_MAX_RADIUS - Math.min(PLANET_MIN_RADIUS, SLINGGER_MAX_RADIUS)) + Math.min(PLANET_MIN_RADIUS, SLINGGER_MAX_RADIUS) :
+            random() * (PLANET_MAX_RADIUS - PLANET_MIN_RADIUS) + PLANET_MIN_RADIUS;
         
         let x: number = 0; 
         let y: number = 0; 
@@ -348,35 +363,34 @@ export const generateInitialPositions = (settings: GameSettingsProfile): Initial
 };
 
 // --- The Hook (Now returns level data and a regeneration function) ---
-export const useGameInitialization = (settings: GameSettingsProfile): UseGameInitializationReturn => {
+export const useGameInitialization = (settings: GameSettingsProfile, seed: string): UseGameInitializationReturn => {
     const [levelData, setLevelData] = useState<InitialGamePositions | null>(null);
-    const settingsRef = useRef(settings);
+    const initialSeedRef = useRef(seed); // Store the initial seed
 
-    // Update settings ref when settings change
-    useEffect(() => {
-        settingsRef.current = settings;
-    }, [settings]);
-
-    const regenerateLevel = useCallback(() => {
-        if (!settingsRef.current) {
-            console.error("[useGameInitialization] Settings are required for level generation");
-            return;
-        }
-        const newLevelData = generateInitialPositions(settingsRef.current);
+    // Function to generate and set level data
+    const generateLevel = useCallback(() => {
+        // Use the seed stored in the ref for all generations within this hook instance
+        console.log(`[useGameInitialization] Calling generateInitialPositions with seed: "${initialSeedRef.current}"`);
+        const newLevelData = generateInitialPositions(settings, initialSeedRef.current);
         setLevelData(newLevelData);
-    }, []);
+    }, [settings]); // Dependency on settings, initialSeedRef.current is stable for the hook instance
 
     // Initial level generation
     useEffect(() => {
-        if (!settingsRef.current) {
-            console.error("[useGameInitialization] Settings are required for initial level generation");
-            return;
+        // Check if seed has changed since last generation (e.g. if hook re-runs with new seed prop)
+        // This ensures that if App.tsx somehow provides a new seed, we re-gen.
+        if (seed !== initialSeedRef.current) {
+            console.log(`[useGameInitialization] Seed prop changed from "${initialSeedRef.current}" to "${seed}". Regenerating.`);
+            initialSeedRef.current = seed; // Update the ref to the new seed
         }
-        regenerateLevel();
-    }, [regenerateLevel]);
+        generateLevel();
+    }, [settings, seed, generateLevel]); // Add seed to dependency array to react to its changes
 
-    return {
-        levelData,
-        regenerateLevel,
-    };
+    // Exposed function to allow consumers to regenerate the level
+    const regenerateLevel = useCallback(() => {
+        console.log("[useGameInitialization] regenerateLevel called.");
+        generateLevel(); // This will use the seed logic within generateLevel
+    }, [generateLevel]);
+
+    return { levelData, regenerateLevel };
 }; 
