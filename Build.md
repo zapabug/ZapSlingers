@@ -414,3 +414,37 @@ Overall, the project is well-positioned to move towards richer gameplay feature 
     - 'a' for Splitter
     - 's' for Gravity (Magnet)
     - 'd' for Plastic
+
+## Project Update & Review (May 16, 2024, ~1:30 AM)
+
+### Recent Debugging & Changes:
+
+*   **HTTPS & Asset Loading (Mobile):**
+    *   Successfully configured Vite dev server for HTTPS using `basicSsl()` plugin and `host: '0.0.0.0'`.
+    *   Modified `src/utils/assetPath.ts` to correctly resolve asset paths when the dev server is accessed via IP address (e.g., from a mobile device on the local network). This resolved the issue of images not loading on the phone.
+    *   This also helps with NIP-46 signer communication when testing across devices on a local network.
+*   **Challenge Flow & Game Entry:**
+    *   The primary challenge flow (`ChallengeHandler.tsx`) is now working reliably, with both players (challenger and challenged) successfully transitioning to the `GameScreen`.
+    *   ESLint warnings regarding `useEffect` dependencies in `ChallengeHandler.tsx` were addressed by re-adding necessary dependencies. The root cause of earlier instability (prop identity for `onChallengeAccepted`) had been previously fixed.
+*   **Development Environment & Logging:**
+    *   Commented out verbose canvas dimension and viewport logging in `GameRenderer.tsx` to clean up console output.
+    *   Resolved a "no space left on device" error that was preventing Vite from building dependencies, allowing development to proceed.
+*   **Minor Layout Adjustment:**
+    *   Added `flex` display to the parent `div` of `GameRenderer` in `src/components/screens/GameScreen.tsx` as part of layout troubleshooting (impact on current issues TBD).
+
+### Current Issues & Next Steps:
+
+*   **Game Generation Synchronization:**
+    *   **Issue:** The most critical current problem is that the game environment (planet placement, sizes, etc.) is not identical on both players' devices when entering a multiplayer match.
+    *   **Next Step:** Implement a mechanism where the challenger generates a unique seed for the game, sends it to the opponent (likely as part of the game initiation DM or a subsequent event), and both clients use this seed in `useGameInitialization.ts` to ensure identical level generation.
+*   **Missing UI Controls:**
+    *   **Issue (PC):** Keyboard controls for player actions (aiming, firing, abilities) are reportedly missing or non-functional on the PC.
+    *   **Issue (Mobile):** Joystick and action buttons are reportedly missing or non-functional on mobile devices.
+    *   **Next Step:** Investigate `GameScreen.tsx` and related UI components (`AimingInterface.tsx`, `ActionButtons.tsx`) to determine why these controls are not rendering or functioning as expected on their respective platforms. Check for conditional rendering logic that might be misbehaving.
+*   **Overall Stability & Refinement:**
+    *   Once game generation is synchronized and UI controls are restored, further testing of the IGO (turn-by-turn) gameplay model will be necessary.
+    *   Refine `useGameLogic.ts` to handle the full turn-based flow, including synchronized state updates for actions, physics outcomes, scores, and ability usage.
+
+### Outlook:
+
+Significant progress has been made in stabilizing the challenge flow and resolving critical asset loading issues for cross-device testing. The immediate priorities are to ensure both players experience the *same* game world and have functional controls. After these foundational elements are in place, the focus can shift back to implementing the full Zapslingers gameplay rules and refining the multiplayer experience.

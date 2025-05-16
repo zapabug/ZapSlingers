@@ -141,7 +141,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
       </div>
 
       {/* Game Renderer */}
-      <div className="absolute inset-0 z-0">
+      <div className="absolute inset-0 z-0 flex">
         <GameRenderer physicsHandles={physicsHandles} shotTracerHandlers={shotTracerHandlers} settings={settings} aimStates={aimStates} currentPlayerIndex={currentPlayerIndex} />
       </div>
     </div>

@@ -427,101 +427,92 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
 
   // --- Render Loop ---
   useEffect(() => {
-    let animationFrameId: number;
-    const renderLoop = () => {
-        const canvas = canvasRef.current;
-        const engine = physicsHandles?.engine; // Keep optional chaining
-        const bodiesGetter = physicsHandles?.getAllBodies; // Keep optional chaining
+    const canvas = canvasRef.current;
+    const engine = physicsHandles?.engine; // Keep optional chaining
+    const bodiesGetter = physicsHandles?.getAllBodies; // Keep optional chaining
 
-        if (!canvas || !engine || !bodiesGetter) {
-            animationFrameId = requestAnimationFrame(renderLoop);
-            return;
-        }
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-            animationFrameId = requestAnimationFrame(renderLoop);
-            return;
-        }
+    if (!canvas || !engine || !bodiesGetter) {
+        return;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        return;
+    }
 
-        // Reset the current transformation matrix to identity
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Reset the current transformation matrix to identity
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-        ctx.save();
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // Log values just before transform
-        console.log(`[Renderer] Canvas: ${canvas.width.toFixed(2)}x${canvas.height.toFixed(2)}`);
-        console.log(`[Renderer] Applying Viewport: scale=${viewport.scale.toFixed(4)}, offsetX=${viewport.offsetX.toFixed(2)}, offsetY=${viewport.offsetY.toFixed(2)}`);
+    // Log values just before transform
+    // console.log(`[Renderer] Canvas: ${canvas.width.toFixed(2)}x${canvas.height.toFixed(2)}`);
+    // console.log(`[Renderer] Applying Viewport: scale=${viewport.scale.toFixed(4)}, offsetX=${viewport.offsetX.toFixed(2)}, offsetY=${viewport.offsetY.toFixed(2)}`);
 
-        ctx.translate(viewport.offsetX, viewport.offsetY);
-        ctx.scale(viewport.scale, viewport.scale);
+    ctx.translate(viewport.offsetX, viewport.offsetY);
+    ctx.scale(viewport.scale, viewport.scale);
 
-        // Draw Background and Border first
-        if (backgroundImg) {
-            drawBackground(ctx, backgroundImg);
-        }
-        drawBorder(ctx, viewport.scale, settings);
-        drawInnerBorder(ctx, viewport.scale, settings);
+    // Draw Background and Border first
+    if (backgroundImg) {
+        drawBackground(ctx, backgroundImg);
+    }
+    drawBorder(ctx, viewport.scale, settings);
+    drawInnerBorder(ctx, viewport.scale, settings);
 
-        // TEST: Draw a bright green rectangle at virtual (0,0) with a larger size, ON TOP -- REMOVED
-        // ctx.fillStyle = 'lime';
-        // ctx.fillRect(0, 0, 100 / viewport.scale, 100 / viewport.scale); 
+    // TEST: Draw a bright green rectangle at virtual (0,0) with a larger size, ON TOP -- REMOVED
+    // ctx.fillStyle = 'lime';
+    // ctx.fillRect(0, 0, 100 / viewport.scale, 100 / viewport.scale); 
 
-        // Get bodies and remove conditional logging
-        const bodies = bodiesGetter();
+    // Get bodies and remove conditional logging
+    const bodies = bodiesGetter();
 
-        // Iterate and draw
-        bodies.forEach((body: Matter.Body) => {
-            if (body.label.startsWith('planet-') || body.label === 'slingger-planet') {
-                 drawPlanet(ctx, body, settings, planetImages, slingerImage);
-            } else if (body.label.startsWith('ship-')) {
-                if (blueShipImg && redShipImg) {
-                    drawShip(ctx, body, blueShipImg, redShipImg, settings); 
-                }
-                
-                // Aiming indicator based on settings.SHIP_RADIUS and aim power
-                const playerIndex = parseInt(body.label.split('-')[1], 10) as 0 | 1;
-                const currentPower = aimStates[playerIndex]?.power || 0; // Get power for this ship
-                const minIndicatorLength = settings.SHIP_RADIUS * 0.5; 
-                const maxIndicatorLength = settings.SHIP_RADIUS * 2.5; 
-                const aimLength = minIndicatorLength + (maxIndicatorLength - minIndicatorLength) * (currentPower / 100);
-                
-                // Use the RAW physics angle for the indicator direction
-                const angle = body.angle;
-                // Increase startOffset to create a gap between ship and line start
-                const startOffset = settings.SHIP_RADIUS * 1.;
-                const centerOffsetX = Math.cos(angle) * startOffset;
-                const centerOffsetY = Math.sin(angle) * startOffset;
-                const startX = body.position.x + centerOffsetX;
-                const startY = body.position.y + centerOffsetY;
-                const endX = startX + Math.cos(angle) * aimLength; 
-                const endY = startY + Math.sin(angle) * aimLength;
-                ctx.beginPath();
-                ctx.moveTo(startX, startY);
-                ctx.lineTo(endX, endY);
-                ctx.strokeStyle = 'rgba(251, 126, 17, 0.86)';
-                ctx.lineWidth = 2 / viewport.scale;
-                // Invert dash pattern (gap longer than dash) and scale
-                ctx.setLineDash([8 / viewport.scale, 3 / viewport.scale]);
-                ctx.stroke();
-                // Reset line dash for other drawing operations
-                ctx.setLineDash([]);
-            } else if (body.label.startsWith('projectile-')) {
-                drawProjectile(ctx, body as Matter.Body & ProjectileBody, settings);
+    // Iterate and draw
+    bodies.forEach((body: Matter.Body) => {
+        if (body.label.startsWith('planet-') || body.label === 'slingger-planet') {
+             drawPlanet(ctx, body, settings, planetImages, slingerImage);
+        } else if (body.label.startsWith('ship-')) {
+            if (blueShipImg && redShipImg) {
+                drawShip(ctx, body, blueShipImg, redShipImg, settings); 
             }
-        });
+            
+            // Aiming indicator based on settings.SHIP_RADIUS and aim power
+            const playerIndex = parseInt(body.label.split('-')[1], 10) as 0 | 1;
+            const currentPower = aimStates[playerIndex]?.power || 0; // Get power for this ship
+            const minIndicatorLength = settings.SHIP_RADIUS * 0.5; 
+            const maxIndicatorLength = settings.SHIP_RADIUS * 2.5; 
+            const aimLength = minIndicatorLength + (maxIndicatorLength - minIndicatorLength) * (currentPower / 100);
+            
+            // Use the RAW physics angle for the indicator direction
+            const angle = body.angle;
+            // Increase startOffset to create a gap between ship and line start
+            const startOffset = settings.SHIP_RADIUS * 1.;
+            const centerOffsetX = Math.cos(angle) * startOffset;
+            const centerOffsetY = Math.sin(angle) * startOffset;
+            const startX = body.position.x + centerOffsetX;
+            const startY = body.position.y + centerOffsetY;
+            const endX = startX + Math.cos(angle) * aimLength; 
+            const endY = startY + Math.sin(angle) * aimLength;
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(endX, endY);
+            ctx.strokeStyle = 'rgba(251, 126, 17, 0.86)';
+            ctx.lineWidth = 2 / viewport.scale;
+            // Invert dash pattern (gap longer than dash) and scale
+            ctx.setLineDash([8 / viewport.scale, 3 / viewport.scale]);
+            ctx.stroke();
+            // Reset line dash for other drawing operations
+            ctx.setLineDash([]);
+        } else if (body.label.startsWith('projectile-')) {
+            drawProjectile(ctx, body as Matter.Body & ProjectileBody, settings);
+        }
+    });
 
-        // Draw Historical Traces (Corrected iteration)
-        const currentTraces = latestTracesRef.current;
-        currentTraces[0].forEach((trace: Matter.Vector[]) => drawHistoricalTrace(ctx, trace)); // Player 0 traces
-        currentTraces[1].forEach((trace: Matter.Vector[]) => drawHistoricalTrace(ctx, trace)); // Player 1 traces
+    // Draw Historical Traces (Corrected iteration)
+    const currentTraces = latestTracesRef.current;
+    currentTraces[0].forEach((trace: Matter.Vector[]) => drawHistoricalTrace(ctx, trace)); // Player 0 traces
+    currentTraces[1].forEach((trace: Matter.Vector[]) => drawHistoricalTrace(ctx, trace)); // Player 1 traces
 
-        ctx.restore(); 
-        animationFrameId = requestAnimationFrame(renderLoop);
-    };
-
-    animationFrameId = requestAnimationFrame(renderLoop);
-    return () => cancelAnimationFrame(animationFrameId);
+    ctx.restore(); 
   }, [viewport, physicsHandles, backgroundImg, blueShipImg, redShipImg, settings, aimStates, planetImages, slingerImage]); 
 
   // Log relevant settings for debugging

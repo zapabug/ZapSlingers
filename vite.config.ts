@@ -56,6 +56,10 @@ export default defineConfig({
     }),
     basicSsl()
   ],
+  server: {
+    // https: true, // basicSsl plugin should handle this
+    host: '0.0.0.0', // Listen on all addresses, including LAN and public addresses
+  },
   resolve: {
     alias: {
       '@': pathDefault.resolve(__dirname, './src')

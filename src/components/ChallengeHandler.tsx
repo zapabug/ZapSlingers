@@ -242,25 +242,61 @@ export default function ChallengeHandler({
             const currentActiveReceivedChallenge = activeReceivedChallengeRef.current;
 
             // Add this log for diagnostics
-            console.log('[ChallengeHandler] Checking acceptance. currentActiveSentChallenge:', JSON.stringify(currentActiveSentChallenge), 'event.pubkey:', event.pubkey, 'challengeTag:', challengeTag);
+            console.log('[ChallengeHandler] Checking DM. currentActiveSentChallenge:', JSON.stringify(currentActiveSentChallenge), 'currentActiveReceivedChallenge:', JSON.stringify(currentActiveReceivedChallenge), 'event.pubkey:', event.pubkey, 'challengeTag:', challengeTag, 'payload:', payload, 'content:', content);
 
-            if (currentActiveSentChallenge && event.pubkey === currentActiveSentChallenge.recipientPubkey && challengeTag && challengeTag[1] === currentActiveSentChallenge.eventId) {
-                const isAcceptMessage = (payload && payload.type === 'accept') || content.toLowerCase() === 'accept';
-                if (isAcceptMessage) {
-                    console.log(`[ChallengeHandler] Received ACCEPTANCE ${event.encode()} for our challenge ${currentActiveSentChallenge.eventId} from ${event.pubkey}`);
-                    const opponentPubkey = currentActiveSentChallenge.recipientPubkey;
-                    const matchIdentifier = currentActiveSentChallenge.eventId;
-                    clearSentChallengeState(); // Clear state AND localStorage
-                    onChallengeAccepted(opponentPubkey, matchIdentifier);
-                    return;
+            const sentChallenge = activeSentChallengeRef.current; // Use a local var for clarity
+            const isPubkeyMatch = sentChallenge && event.pubkey === sentChallenge.recipientPubkey;
+            const isEventIdMatch = sentChallenge && challengeTag && challengeTag[1] === sentChallenge.eventId;
+
+            console.log("######## PHONE DEBUG ACCEPTANCE CONDITION (WHEN PC ACCEPTS) ########");
+            console.log("sentChallenge exists:", !!sentChallenge);
+            if (sentChallenge) {
+                console.log("  event.pubkey (from PC's acceptance DM):", event.pubkey);
+                console.log("  sentChallenge.recipientPubkey (PC\'s pubkey, as stored by Phone when it sent challenge):\", sentChallenge.recipientPubkey);
+                console.log("  sentChallenge.eventId (original challenge event_id, as stored by Phone):\", sentChallenge.eventId);
+                console.log("  challengeTag (on PC's acceptance DM) exists:", !!challengeTag);
+                if (challengeTag) {
+                    console.log("    challengeTag[1] (event_id from PC's acceptance t-tag):", challengeTag[1]);
                 }
             }
+            console.log("CALCULATED isPubkeyMatch:", isPubkeyMatch);
+            console.log("CALCULATED isEventIdMatch:", isEventIdMatch);
+            console.log("Overall Condition that needs to be true:", sentChallenge && isPubkeyMatch && isEventIdMatch);
+            console.log("######################################################################");
 
+            // Attempt to process as an ACCEPTANCE first
+            if (sentChallenge && isPubkeyMatch && isEventIdMatch) { // Simplified condition using above vars
+                // ADD MORE LOGS HERE FOR DEBUGGING
+                console.log("[ChallengeHandler] DEBUG ACCEPTANCE BLOCK ENTERED. Event:", event.encode());
+                console.log("[ChallengeHandler] DEBUG currentActiveSentChallenge.recipientPubkey:", currentActiveSentChallenge.recipientPubkey, "vs event.pubkey:", event.pubkey, "Match:", event.pubkey === currentActiveSentChallenge.recipientPubkey);
+                console.log("[ChallengeHandler] DEBUG challengeTag[1]:", challengeTag[1], "vs currentActiveSentChallenge.eventId:", currentActiveSentChallenge.eventId, "Match:", challengeTag[1] === currentActiveSentChallenge.eventId);
+                console.log("[ChallengeHandler] DEBUG payload:", JSON.stringify(payload));
+                console.log("[ChallengeHandler] DEBUG content:", content);
+
+                const isAcceptMessage = (payload && payload.type === 'accept') || content.toLowerCase() === 'accept';
+                console.log("[ChallengeHandler] DEBUG isAcceptMessage:", isAcceptMessage, "(payload && payload.type === 'accept'):", (payload && payload.type === 'accept'), "content.toLowerCase() === 'accept':", (content.toLowerCase() === 'accept'));
+
+                if (isAcceptMessage) {
+                    console.log(`[ChallengeHandler] Received ACCEPTANCE ${event.encode()} for our challenge ${sentChallenge.eventId} from ${event.pubkey}`);
+                    const opponentPubkey = sentChallenge.recipientPubkey;
+                    const matchIdentifier = sentChallenge.eventId;
+                    clearSentChallengeState(); // Clear state AND localStorage
+                    onChallengeAccepted(opponentPubkey, matchIdentifier);
+                    return; // Processed as acceptance
+                } else {
+                    console.log(`[ChallengeHandler] DM from ${event.pubkey} matched sent challenge ${sentChallenge.eventId} via t-tag, BUT IS_ACCEPT_MESSAGE WAS FALSE. Content:`, content, "Payload:", payload);
+                }
+            } else {
+                // Log which part of the outer condition failed
+                console.log("[ChallengeHandler] DEBUG ACCEPTANCE BLOCK SKIPPED. Event:", event.encode(), "Reason for skip was one of the 'false' flags logged above in ### PHONE DEBUG ###. Double check the Overall Condition value.");
+            }
+
+            // If NOT a valid acceptance, try to process as a new CHALLENGE OFFER
             const isChallengeMessage = (payload && payload.type === 'challenge') || content.toLowerCase() === 'challenge';
-            if (isChallengeMessage && !challengeTag) {
-                // <-- Use ref here
+            if (isChallengeMessage) {
+                // It's a challenge message. Now check if we can accept a new challenge.
                 if (!currentActiveSentChallenge && !currentActiveReceivedChallenge) {
-                    console.log(`[ChallengeHandler] Received new CHALLENGE ${event.encode()} from ${event.pubkey}`);
+                    console.log(`[ChallengeHandler] Received new CHALLENGE ${event.encode()} from ${event.pubkey} (t-tag presence: ${!!challengeTag})`);
                     clearReceivedChallengeState(); // Clear any lingering received timeout
 
                     const newReceivedChallenge = { challengerPubkey: event.pubkey, eventId: event.encode() };
@@ -273,11 +309,13 @@ export default function ChallengeHandler({
                         receivedChallengeTimeoutRef.current = null;
                     }, CHALLENGE_EXPIRY_MS);
                 } else {
-                     // <-- Use ref here (optional, for logging consistency)
-                    console.log(`[ChallengeHandler] Ignoring new challenge ${event.encode()} while already in an active challenge state (Sent: ${!!currentActiveSentChallenge}, Received: ${!!currentActiveReceivedChallenge}).`);
+                    console.log(`[ChallengeHandler] Ignoring new challenge ${event.encode()} from ${event.pubkey} while already in an active challenge state (Sent: ${!!currentActiveSentChallenge}, Received: ${!!currentActiveReceivedChallenge}). t-tag presence: ${!!challengeTag}`);
                 }
-                return;
+                return; // Processed (or ignored) as a challenge offer
             }
+
+            // If it's neither a valid acceptance for a challenge we sent, nor a recognizable challenge offer to us
+            console.log(`[ChallengeHandler] DM ${event.encode()} from ${event.pubkey} was not a recognized acceptance for an active sent challenge, nor a new challenge offer. Content:`, content, "Payload:", payload, "t-tag:", challengeTag);
 
         } catch (err) {
             console.error(`[ChallengeHandler] Failed to process DM ${event.encode()}:`, err);
@@ -371,8 +409,8 @@ export default function ChallengeHandler({
     }, [
         ndk, 
         loggedInPubkey, 
-        subscribeToDMs, // ADDED as it's called in the effect
-        onChallengeAccepted, // ADDED as it's read in the effect (for prevOnChallengeAcceptedRef)
+        subscribeToDMs, 
+        onChallengeAccepted, 
         handleDMEvent, 
         handleEose,    
         clearSentChallengeState, 

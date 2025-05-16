@@ -4,30 +4,34 @@ This document outlines the core gameplay loop and dynamics for Zapslingers.
 
 **Current Status (Implementation):**
 *   Core game state management and logic handlers (aim, fire, abilities, hit detection, round structure, scoring) extracted to `useGameLogic` hook.
-*   `PracticeScreen` uses `useGameLogic` in `'practice'` mode. ***Status: Needs testing after refactor.*** Expected: Provides a turn-based local gameplay loop on a **2D Canvas** featuring:
+*   `PracticeScreen` uses `useGameLogic` in `\'practice\'` mode. ***Status: Needs testing after refactor.*** Expected: Provides a turn-based local gameplay loop on a **2D Canvas** featuring:
     *   Best of 3 rounds format.
     *   Scoring based on round wins.
     *   HP tie-breaker if scores are tied after 3 rounds.
     *   Alternating starting player each round.
     *   Opponent profile display based on a predefined Npub.
     *   Keyboard controls updated: Left/Right for angle, Up/Down for power. Player 2 controls inverted.
-*   `GameScreen` uses `useGameLogic` in `'multiplayer'` mode. **Successfully refactored and builds.**
+*   `GameScreen` uses `useGameLogic` in `\'multiplayer\'` mode. **Successfully refactored and builds.**
     *   Allows simultaneous local control (each player controls their assigned ship).
     *   Basic network sync for individual fire actions (`kind:30079`) is implemented within `useGameLogic`. This currently functions as a temporary IGO (I Go, You Go) style sync.
-    *   **Current Priority:** Stabilize Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow to ensure both players reliably reach the `GameScreen`.
-    *   **Next Major Step (Post-DM Fix):** Refactor `useGameLogic.ts`. The immediate goal might be to create a robust IGO (turn-by-turn) multiplayer experience. Subsequently, a WEGO (simultaneous turn execution) model could be developed, potentially for a tournament mode.
+    *   **Challenge Flow Update:** Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow is significantly improved. Both players successfully reach the `GameScreen`. Image loading issues on mobile (related to HTTPS and asset paths) have been resolved.
+    *   **Current Debugging Focus:**
+        *   Game generation is not synchronized between devices (e.g., planet placement differs).
+        *   Keyboard controls are missing on the PC.
+        *   Joystick and action buttons are missing on mobile devices.
+    *   **Next Major Step:**
+        *   Implement synchronized game generation using a shared seed sent via Nostr.
+        *   Resolve the missing UI controls on PC and mobile.
+        *   Once controls and sync are stable, refine `useGameLogic.ts` for a robust IGO (turn-by-turn) multiplayer experience. Subsequently, a WEGO (simultaneous turn execution) model could be developed.
 *   Physics engine (`matter-js` via `useMatterPhysics` hook, called by `useGameLogic`) handles custom planetary gravity, collisions, projectile timeout, and dynamic viewport.
-*   Random level generation (`useGameInitialization` hook, called by `useGameLogic`) places ships and planets.
-*   Aiming controls (**Left/Right for angle, Up/Down for power** via UI/keyboard) and firing are functional (routed via `useGameLogic`).
+*   Random level generation (`useGameInitialization` hook, called by `useGameLogic`) places ships and planets. **Currently not synchronized in multiplayer.**
+*   Aiming controls (**Left/Right for angle, Up/Down for power** via UI/keyboard) and firing are functional (routed via `useGameLogic`). **UI elements for these controls are currently missing on some platforms.**
 *   Active/Historical shot tracers (`useShotTracers` hook, state managed by `useGameLogic`) are displayed.
 *   Basic Zapslingers rules are partially implemented within `useGameLogic`: HP system used as ability resource, ability selection UI/logic works, standard hits trigger win callback.
-*   Nostr login (`useAuth`) is implemented.
+*   Nostr login (`useAuth`) is implemented. HTTPS setup for Vite dev server is now functional, improving NIP-46 reliability over local networks.
 *   Lobby screen (`LobbyScreen`) displays user ID and hosts the challenge component.
-*   Nostr Challenge/Acceptance handshake (`ChallengeHandler`) via DMs (`kind:4`). **Currently debugging issues with the challenger transitioning to `GameScreen`.**
-    *   **Update:** Identified that the `onChallengeAccepted` prop passed to `ChallengeHandler` was changing identity due to being re-defined in `LobbyScreen.tsx` on each render.
-    *   **Fix Applied:** Modified `LobbyScreen.tsx` to pass the `onChallengeAccepted` prop (received from `App.tsx`) directly to `ChallengeHandler`. This is expected to stabilize the prop and resolve the premature state clearing in `ChallengeHandler`, allowing the challenger to correctly process the acceptance DM and transition to `GameScreen`.
-    *   Testing of this fix is pending.**
-*   **Remaining Implementation Focus (after current DM flow stabilization):**
+*   Nostr Challenge/Acceptance handshake (`ChallengeHandler`) via DMs (`kind:4`). **Status: Significantly improved; both players now enter the game. Previous issues with `onChallengeAccepted` prop identity were resolved.**
+*   **Remaining Implementation Focus (after current game sync & control issues):**
     *   **Gameplay Model Refinement (`useGameLogic.ts`):** Implement a robust IGO (turn-by-turn) model for general multiplayer. Then, potentially develop a WEGO (simultaneous turn) model, possibly for a tournament mode. This includes full state synchronization (actions, physics results, scores, HP, ability effects) for the chosen model(s).
     *   **Testing:** Verify `PracticeScreen`. Extensively test the implemented multiplayer model(s).
     *   Full Zapslingers Rules: Implement detailed ability effects, refine win conditions for chosen model(s), implement Sudden Death.
@@ -139,6 +143,6 @@ This document outlines the core gameplay loop and dynamics for Zapslingers.
 **8. Additional Notes:**
    - Focus on balance, replayability, mobile-first.
    - Nostr Communication (Target):
-     - Challenges/Acceptances: `kind:4` DMs (Current focus for stabilization).
-     - In-Game Actions (IGO/WEGO): `kind:30079` (or similar) for turn actions/submissions, tagged appropriately.
-   - Wagering (Target): Mandatory NUT-18.
+     - Challenges/Acceptances: `kind:4` DMs (Largely stabilized, both players reach game screen).
+     - In-Game Actions (IGO/WEGO): `kind:30079` (or similar) for turn actions/submissions, tagged appropriately. **Needs seed for game generation sync.**
+     - Wagering (Target): Mandatory NUT-18.

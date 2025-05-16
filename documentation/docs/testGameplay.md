@@ -1,64 +1,69 @@
 'use strict';
 # Testing Current Gameplay & Connection Flow
 
-This document describes how to test the Nostr challenge handshake and the transition to the `GameScreen`.
-**The primary bug currently under investigation is the Challenger (User 1) getting stuck in the Lobby after the Challenged player (User 2) accepts the challenge.**
+This document describes how to test the Nostr challenge handshake, the transition to the `GameScreen`, and initial multiplayer interactions.
+**Update (May 16, 2024): The primary bug where the Challenger (User 1) was getting stuck in the Lobby after User 2 accepted HAS BEEN RESOLVED. Both users now successfully transition to `GameScreen`.**
 
-**Goal for this Test:**
-1.  Verify User 2 (Challenged) transitions to `GameScreen` upon accepting a challenge.
-2.  Verify User 1 (Challenger) *also* transitions to `GameScreen` after User 2 accepts. (THIS IS THE CURRENT BUGGY PART)
-3.  Once both are in `GameScreen`, verify basic control of assigned ships and that individual fire actions are seen by both players (as a precursor to simultaneous turn logic).
+**Current Test Goals (Post Lobby Fix):**
+1.  Verify both users transition to `GameScreen` smoothly after challenge acceptance.
+2.  **Verify game generation synchronization:** Ensure both players see the identical game world (planet placements, etc.). **This is the NEW primary bug.**
+3.  **Verify UI controls:**
+    *   PC: Keyboard controls for aiming, power, and abilities are functional.
+    *   Mobile: Joystick for aiming/power and Action Buttons for abilities are functional.
+    **These are also NEW primary bugs.**
+4.  Once game state is synced and controls are working, verify basic IGO (turn-by-turn) fire actions are seen by both players.
 
 **Prerequisites:**
 
-- [ ] Two separate devices or browser profiles/windows.
-- [ ] Two distinct Nostr accounts, accessible via NIP-07 extension. (Focusing on NIP-07 to simplify debugging, NIP-46 can be re-tested later).
-- [ ] Access to the running Zapslingers application on both instances.
-- [ ] Know the `npub` or hex `pubkey` of the other player.
-- [ ] Both clients configured to use at least one common, reliable, public Nostr relay.
+- [x] Two separate devices or browser profiles/windows (e.g., PC and a mobile phone).
+- [x] Two distinct Nostr accounts, accessible via NIP-07 extension (for PC) or a NIP-46 signer (for mobile, if testing that flow specifically). **HTTPS setup for local dev server is now working, which should improve NIP-46 reliability over LAN.**
+- [x] Access to the running Zapslingers application on both instances (e.g., `https://localhost:5173` on PC, `https://<YOUR_PC_IP>:5173` on mobile).
+- [x] Know the `npub` or hex `pubkey` of the other player.
+- [x] Both clients configured to use at least one common, reliable, public Nostr relay.
+- [ ] **Ensure images/assets load correctly on both devices.** (This was a previous issue, now believed to be resolved with `assetPath.ts` and HTTPS fixes).
 
 **Test Procedure:**
 
-- [ ] **Login (Both Users):**
-    - [ ] Both users log in to Zapslingers using the NIP-07 browser extension.
-- [ ] **Navigate to Lobby (Both Users):**
-    - [ ] Both users navigate from the Main Menu to the Multiplayer Lobby.
-- [ ] **Initiate Challenge (User 1 - Challenger):**
-    - [ ] User 1 enters User 2's `npub` or hex `pubkey`.
-    - [ ] User 1 clicks "Send Challenge".
-    - [ ] **Expected for User 1:** Sees "Challenge sent... Waiting for acceptance" message. Console logs should indicate challenge DM published. `activeSentChallenge` should be set in `ChallengeHandler`.
-- [ ] **Accept Challenge (User 2 - Challenged):**
-    - [ ] **Expected for User 2:** Sees "Incoming challenge from: [User 1 npub]". Console logs should show challenge DM received and decrypted. `activeReceivedChallenge` set.
-    - [ ] User 2 clicks "Accept Challenge".
-    - [ ] **Expected for User 2:**
-        - [ ] Console logs indicate acceptance DM sent to User 1 (should be encrypted and tagged with User 1's original challenge event ID).
-        - [ ] User 2's client calls `onChallengeAccepted` (from `App.tsx`) and navigates to `GameScreen`.
-        - [ ] On `GameScreen`, User 2's controls might be initially disabled if they are Player 1 and Player 0 is supposed to act first (current IGO logic), or if waiting for a "both players ready" signal (future WEGO logic). The key is they *reach* `GameScreen`.
-- [ ] **Verify Challenger's Transition (User 1 - Challenger):**
-    - [ ] **THIS IS THE CRITICAL TEST POINT FOR THE BUG.**
-    - [ ] **Expected for User 1 (upon User 2's acceptance):**
-        - [ ] Console logs show User 2's acceptance DM received.
-        - [ ] Console logs show successful decryption of the acceptance DM.
-        - [ ] Console logs show `ChallengeHandler` matching the acceptance DM to the `activeSentChallenge` (checking `t-tag`).
-        - [ ] `ChallengeHandler` calls its `onChallengeAccepted` prop.
-        - [ ] `App.tsx`'s `handleChallengeAccepted` function is triggered, setting state to navigate User 1 to `GameScreen`.
-        - [ ] User 1's UI transitions from `LobbyScreen` to `GameScreen`.
-    - [ ] **Current Bug:** User 1 remains stuck on `LobbyScreen`. Identify missing console logs or errors on User 1's client.
-- [ ] **Once Both in GameScreen (Future State, after bug fix):**
-    - [ ] Observe ship colors/positions (Player 0 vs Player 1 based on sorted pubkeys).
-    - [ ] **Intended Simultaneous Gameplay (Not Yet Implemented):**
-        - [ ] Both players should be able to aim simultaneously.
-        - [ ] Both players should "submit" their actions.
-        - [ ] Once both actions are submitted and received by the other client, both projectiles should render and resolve simultaneously on both screens.
-    - [ ] **Current Testable State (Basic Fire Sync - IGO remnant):**
-        - [ ] **Player 0:** Use controls. Verify their assigned ship responds. Fire. Projectile should appear on both screens.
-        - [ ] **Player 1:** (After Player 0's turn, if current IGO logic allows) Use controls. Verify their ship responds. Fire. Projectile should appear on both screens.
-    - [ ] Check that `ActionButtons` UI reflects the state of the locally controlled ship (if/when turns allow).
+- [x] **Login (Both Users):**
+    - [x] Both users log in to Zapslingers.
+- [x] **Navigate to Lobby (Both Users):**
+    - [x] Both users navigate from the Main Menu to the Multiplayer Lobby.
+- [x] **Initiate Challenge (User 1 - Challenger):**
+    - [x] User 1 enters User 2's `npub` or hex `pubkey`.
+    - [x] User 1 clicks "Send Challenge".
+    - [x] **Expected for User 1:** Sees "Challenge sent... Waiting for acceptance".
+- [x] **Accept Challenge (User 2 - Challenged):**
+    - [x] **Expected for User 2:** Sees "Incoming challenge from: [User 1 npub]".
+    - [x] User 2 clicks "Accept Challenge".
+    - [x] **Expected for User 2:** Navigates to `GameScreen`.
+- [x] **Verify Challenger's Transition (User 1 - Challenger):**
+    - [x] **Expected for User 1 (upon User 2's acceptance):** Navigates to `GameScreen`.
+    - [ ] **(Verification Step):** Confirm both players are on the `GameScreen`.
 
-**Expected Outcome (After Bug Fixes & For This Test Document):**
+- [ ] **Once Both in GameScreen:**
+    - [ ] **BUG 1: Game State Synchronization:**
+        - [ ] **Action:** Carefully compare the game setup on both screens. Are planet positions, sizes, and types identical? Are ship starting positions identical?
+        - [ ] **Expected:** The game world should be an exact mirror on both devices.
+        - [ ] **Current Bug:** Planet placements (and potentially other game elements) are different.
+    - [ ] **BUG 2: UI Controls - PC (User 1 or User 2, whoever is on PC):**
+        - [ ] **Action:** Attempt to use keyboard controls (Left/Right for angle, Up/Down for power, A/S/D for abilities if applicable to the current player).
+        - [ ] **Expected:** Ship aims, power changes, abilities can be selected/activated via keyboard.
+        - [ ] **Current Bug:** Keyboard controls are reported as missing or non-functional.
+    - [ ] **BUG 3: UI Controls - Mobile (User 1 or User 2, whoever is on Mobile):**
+        - [ ] **Action:** Attempt to use the on-screen joystick for aiming/power and the action buttons for abilities (if applicable).
+        - [ ] **Expected:** Joystick controls ship aim/power. Action buttons select/activate abilities.
+        - [ ] **Current Bug:** Joystick and/or action buttons are reported as missing or non-functional.
 
-*   **Lobby Flow Success:** Both players transition to the `GameScreen` after the challenge acceptance.
-*   **Initial Game State (Post-Bug Fix):** The game screen loads. Depending on the interim state of `useGameLogic` (whether it's still IGO or partially WEGO), one player might have initial control, or both might be in a planning phase.
+    - [ ] **Testable State (Basic Fire Sync - IGO remnant, *after above bugs are fixed*):**
+        - [ ] **Player 0:** Use controls. Verify their assigned ship responds. Fire. Projectile should appear on both screens (and follow the same path, assuming physics are deterministic with same inputs).
+        - [ ] **Player 1:** (After Player 0's turn) Use controls. Verify their ship responds. Fire. Projectile should appear on both screens.
+
+**Expected Outcome (After ALL Bug Fixes & For This Test Document):**
+
+*   **Lobby Flow Success:** Both players transition to the `GameScreen` smoothly.
+*   **Game State Synchronized:** Both players see the exact same level layout (planets, ships).
+*   **Controls Functional:** PC keyboard controls and Mobile joystick/buttons work as intended for the active player.
+*   **Basic IGO Sync:** Fire actions from one player are reflected on the other player's screen.
 *   **Future Goal (Simultaneous Turns):** Both players can independently plan their shots, submit them, and then see both shots resolve simultaneously.
 
 **Known Limitations (General):**
