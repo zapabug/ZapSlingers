@@ -75,8 +75,8 @@ export default function ChallengeHandler({
     setRecipientNpubOrHex
 }: ChallengeHandlerProps) {
     const [error, setError] = useState<string | null>(null);
-    const [activeSentChallenge, setActiveSentChallenge] = useState<StoredChallenge | null>(null); // Use StoredChallenge type
-    const [activeReceivedChallenge, setActiveReceivedChallenge] = useState<{ challengerPubkey: string, eventId: string } | null>(null);
+    const [activeSentChallenge, setActiveSentChallenge] = useState<StoredChallenge | null>(null);
+    const [activeReceivedChallenge, setActiveReceivedChallenge] = useState<{ challengerPubkey: string, challengeIdHash: string, challengeNevent: string } | null>(null);
     const sentChallengeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const receivedChallengeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const subscriptionRef = useRef<NDKSubscription | null>(null);
@@ -252,8 +252,8 @@ export default function ChallengeHandler({
             console.log("sentChallenge exists:", !!sentChallenge);
             if (sentChallenge) {
                 console.log("  event.pubkey (from PC's acceptance DM):", event.pubkey);
-                console.log("  sentChallenge.recipientPubkey (PC\'s pubkey, as stored by Phone when it sent challenge):\", sentChallenge.recipientPubkey);
-                console.log("  sentChallenge.eventId (original challenge event_id, as stored by Phone):\", sentChallenge.eventId);
+                console.log("  sentChallenge.recipientPubkey (PC's pubkey, as stored by Phone when it sent challenge):", sentChallenge.recipientPubkey);
+                console.log("  sentChallenge.eventId (original challenge event_id, as stored by Phone):", sentChallenge.eventId);
                 console.log("  challengeTag (on PC's acceptance DM) exists:", !!challengeTag);
                 if (challengeTag) {
                     console.log("    challengeTag[1] (event_id from PC's acceptance t-tag):", challengeTag[1]);
@@ -268,8 +268,8 @@ export default function ChallengeHandler({
             if (sentChallenge && isPubkeyMatch && isEventIdMatch) { // Simplified condition using above vars
                 // ADD MORE LOGS HERE FOR DEBUGGING
                 console.log("[ChallengeHandler] DEBUG ACCEPTANCE BLOCK ENTERED. Event:", event.encode());
-                console.log("[ChallengeHandler] DEBUG currentActiveSentChallenge.recipientPubkey:", currentActiveSentChallenge.recipientPubkey, "vs event.pubkey:", event.pubkey, "Match:", event.pubkey === currentActiveSentChallenge.recipientPubkey);
-                console.log("[ChallengeHandler] DEBUG challengeTag[1]:", challengeTag[1], "vs currentActiveSentChallenge.eventId:", currentActiveSentChallenge.eventId, "Match:", challengeTag[1] === currentActiveSentChallenge.eventId);
+                console.log("[ChallengeHandler] DEBUG sentChallenge.recipientPubkey:", sentChallenge.recipientPubkey, "vs event.pubkey:", event.pubkey, "Match:", event.pubkey === sentChallenge.recipientPubkey);
+                console.log("[ChallengeHandler] DEBUG challengeTag[1]:", challengeTag[1], "vs sentChallenge.eventId:", sentChallenge.eventId, "Match:", challengeTag[1] === sentChallenge.eventId);
                 console.log("[ChallengeHandler] DEBUG payload:", JSON.stringify(payload));
                 console.log("[ChallengeHandler] DEBUG content:", content);
 
@@ -299,13 +299,14 @@ export default function ChallengeHandler({
                     console.log(`[ChallengeHandler] Received new CHALLENGE ${event.encode()} from ${event.pubkey} (t-tag presence: ${!!challengeTag})`);
                     clearReceivedChallengeState(); // Clear any lingering received timeout
 
-                    const newReceivedChallenge = { challengerPubkey: event.pubkey, eventId: event.encode() };
+                    // Use event.id for challengeIdHash and event.encode() for challengeNevent
+                    const newReceivedChallenge = { challengerPubkey: event.pubkey, challengeIdHash: event.id, challengeNevent: event.encode() };
                     setActiveReceivedChallenge(newReceivedChallenge);
 
                     receivedChallengeTimeoutRef.current = setTimeout(() => {
-                        console.log(`[ChallengeHandler] Incoming challenge ${event.encode()} expired.`);
-                        // Only clear if it's still the active one
-                        setActiveReceivedChallenge(current => (current?.eventId === newReceivedChallenge.eventId ? null : current));
+                        console.log(`[ChallengeHandler] Incoming challenge ${event.encode()} (Hash: ${event.id}) expired.`);
+                        // Only clear if it's still the active one, match by hash
+                        setActiveReceivedChallenge(current => (current?.challengeIdHash === newReceivedChallenge.challengeIdHash ? null : current));
                         receivedChallengeTimeoutRef.current = null;
                     }, CHALLENGE_EXPIRY_MS);
                 } else {
@@ -537,16 +538,20 @@ export default function ChallengeHandler({
             return;
         }
 
-        const { challengerPubkey, eventId: originalChallengeId } = activeReceivedChallenge;
+        // Destructure with the correct new field names
+        const { challengerPubkey, challengeIdHash, challengeNevent } = activeReceivedChallenge;
         setError(null);
 
         try {
             const acceptPayload: AcceptPayload = { type: 'accept' };
             const event = new NDKEvent(ndk);
             event.kind = NDKKind.EncryptedDirectMessage;
+            
+            // Ensure tags use the correct variables from activeReceivedChallenge
             event.tags = [
                 ['p', challengerPubkey],
-                ['t', originalChallengeId]
+                ['e', challengeIdHash], // Use 'e' tag for the event ID HASH
+                ['t', challengeNevent]  // Use 't' tag for the nevent of the challenge
             ];
 
             const payloadStringAccept = JSON.stringify(acceptPayload);
@@ -567,12 +572,15 @@ export default function ChallengeHandler({
             event.content = encryptedContentAccept;
             console.log("[ChallengeHandler] Manual NIP-04 encryption (accept challenge) successful.");
 
+            // Log the event object just before publishing to verify tags
+            console.log("[ChallengeHandler] PRE-PUBLISH ACCEPTANCE EVENT (PC sending to Phone):", JSON.stringify(event.rawEvent()));
+
             await event.publish();
             const acceptanceEventId = event.encode();
-            console.log(`Acceptance sent to ${challengerPubkey} for challenge ${originalChallengeId}. Acceptance event ID: ${acceptanceEventId}`);
+            console.log(`Acceptance sent to ${challengerPubkey} for challenge (Hash: ${challengeIdHash}, Nevent: ${challengeNevent}). Acceptance event ID: ${acceptanceEventId}`);
 
             clearReceivedChallengeState(); // Clear received state AND timeout
-            const matchIdentifier = originalChallengeId;
+            const matchIdentifier = challengeIdHash; // Use HASH as the canonical match identifier
             const opponent = challengerPubkey;
             onChallengeAccepted(opponent, matchIdentifier);
 
@@ -584,9 +592,9 @@ export default function ChallengeHandler({
 
     const handleDismissChallenge = useCallback(() => {
         if (!activeReceivedChallenge) return; // Prevent multiple calls
-        console.log(`[ChallengeHandler] Dismissing incoming challenge: ${activeReceivedChallenge?.eventId}`);
+        // Log with nevent for better readability
+        console.log(`[ChallengeHandler] Dismissing incoming challenge: ${activeReceivedChallenge?.challengeNevent} (Hash: ${activeReceivedChallenge?.challengeIdHash})`);
         clearReceivedChallengeState();
-        // setActiveReceivedChallenge(null); // Done by clearReceivedChallengeState
     }, [activeReceivedChallenge, clearReceivedChallengeState]);
 
     const canInteract = loggedInPubkey && !activeSentChallenge && !activeReceivedChallenge;

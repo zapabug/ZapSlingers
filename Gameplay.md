@@ -3,40 +3,40 @@
 This document outlines the core gameplay loop and dynamics for Zapslingers.
 
 **Current Status (Implementation):**
-*   Core game state management and logic handlers (aim, fire, abilities, hit detection, round structure, scoring) extracted to `useGameLogic` hook.
-*   `PracticeScreen` uses `useGameLogic` in `\'practice\'` mode. ***Status: Needs testing after refactor.*** Expected: Provides a turn-based local gameplay loop on a **2D Canvas** featuring:
-    *   Best of 3 rounds format.
-    *   Scoring based on round wins.
-    *   HP tie-breaker if scores are tied after 3 rounds.
-    *   Alternating starting player each round.
-    *   Opponent profile display based on a predefined Npub.
-    *   Keyboard controls updated: Left/Right for angle, Up/Down for power. Player 2 controls inverted.
-*   `GameScreen` uses `useGameLogic` in `\'multiplayer\'` mode. **Successfully refactored and builds.**
-    *   Allows simultaneous local control (each player controls their assigned ship).
-    *   Basic network sync for individual fire actions (`kind:30079`) is implemented within `useGameLogic`. This currently functions as a temporary IGO (I Go, You Go) style sync.
-    *   **Challenge Flow Update:** Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow is significantly improved. Both players successfully reach the `GameScreen`. Image loading issues on mobile (related to HTTPS and asset paths) have been resolved.
-    *   **Current Debugging Focus:**
-        *   Game generation is not synchronized between devices (e.g., planet placement differs).
-        *   Keyboard controls are missing on the PC.
-        *   Joystick and action buttons are missing on mobile devices.
+*   [x] Core game state management and logic handlers (aim, fire, abilities, hit detection, round structure, scoring) extracted to `useGameLogic` hook.
+*   [x] `PracticeScreen` uses `useGameLogic` in `\'practice\'` mode. ***Status: Tested and operational.*** Provides a turn-based local gameplay loop on a **2D Canvas** featuring:
+    *   [x] Best of 3 rounds format.
+    *   [x] Scoring based on round wins.
+    *   [x] HP tie-breaker if scores are tied after 3 rounds.
+    *   [x] Alternating starting player each round.
+    *   [x] Opponent profile display based on a predefined Npub (currently fiatjaf).
+    *   [x] Keyboard controls updated: Left/Right for angle, Up/Down for power. Player 2 controls inverted.
+*   [x] `GameScreen` uses `useGameLogic` in `\'multiplayer\'` mode. **Successfully refactored and builds.**
+    *   [x] Allows simultaneous local control (each player controls their assigned ship).
+    *   [x] Basic network sync for individual fire actions (`kind:30079`) is implemented within `useGameLogic`. This currently functions as a temporary IGO (I Go, You Go) style sync.
+    *   [x] **Challenge Flow Update:** Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow is **now working reliably in both directions (PC <-> Phone)**. Both players successfully reach the `GameScreen`. Image loading issues on mobile (related to HTTPS and asset paths) have been resolved.
+    *   **Current Debugging Focus (Post-DM Fixes):**
+        *   [ ] Game generation is not synchronized between devices (e.g., planet placement differs).
+        *   [ ] Keyboard controls are missing/broken on the PC.
+        *   [ ] Joystick and action buttons are missing/broken on mobile devices.
     *   **Next Major Step:**
-        *   Implement synchronized game generation using a shared seed sent via Nostr.
-        *   Resolve the missing UI controls on PC and mobile.
-        *   Once controls and sync are stable, refine `useGameLogic.ts` for a robust IGO (turn-by-turn) multiplayer experience. Subsequently, a WEGO (simultaneous turn execution) model could be developed.
-*   Physics engine (`matter-js` via `useMatterPhysics` hook, called by `useGameLogic`) handles custom planetary gravity, collisions, projectile timeout, and dynamic viewport.
-*   Random level generation (`useGameInitialization` hook, called by `useGameLogic`) places ships and planets. **Currently not synchronized in multiplayer.**
-*   Aiming controls (**Left/Right for angle, Up/Down for power** via UI/keyboard) and firing are functional (routed via `useGameLogic`). **UI elements for these controls are currently missing on some platforms.**
-*   Active/Historical shot tracers (`useShotTracers` hook, state managed by `useGameLogic`) are displayed.
-*   Basic Zapslingers rules are partially implemented within `useGameLogic`: HP system used as ability resource, ability selection UI/logic works, standard hits trigger win callback.
-*   Nostr login (`useAuth`) is implemented. HTTPS setup for Vite dev server is now functional, improving NIP-46 reliability over local networks.
-*   Lobby screen (`LobbyScreen`) displays user ID and hosts the challenge component.
-*   Nostr Challenge/Acceptance handshake (`ChallengeHandler`) via DMs (`kind:4`). **Status: Significantly improved; both players now enter the game. Previous issues with `onChallengeAccepted` prop identity were resolved.**
+        *   [ ] Implement synchronized game generation using a shared seed sent via Nostr (e.g., as part of the challenge acceptance or a subsequent handshake event).
+        *   [ ] Resolve the missing/broken UI controls on PC and Mobile.
+        *   [ ] Once controls and sync are stable, refine `useGameLogic.ts` for a robust IGO (turn-by-turn) multiplayer experience. Subsequently, a WEGO (simultaneous turn execution) model could be developed.
+*   [x] Physics engine (`matter-js` via `useMatterPhysics` hook, called by `useGameLogic`) handles custom planetary gravity, collisions, projectile timeout, and dynamic viewport.
+*   [ ] Random level generation (`useGameInitialization` hook, called by `useGameLogic`) places ships and planets. **Currently not synchronized in multiplayer.**
+*   [x] Aiming controls (**Left/Right for angle, Up/Down for power** via UI/keyboard) and firing are functional (routed via `useGameLogic`). **UI elements for these controls are currently missing on some platforms.**
+*   [x] Active/Historical shot tracers (`useShotTracers` hook, state managed by `useGameLogic`) are displayed.
+*   [ ] Basic Zapslingers rules are partially implemented within `useGameLogic`: HP system used as ability resource, ability selection UI/logic works, standard hits trigger win callback.
+*   [x] Nostr login (`useAuth`) is implemented. HTTPS setup for Vite dev server is now functional, improving NIP-46 reliability over local networks.
+*   [x] Lobby screen (`LobbyScreen`) displays user ID and hosts the challenge component.
+*   [x] Nostr Challenge/Acceptance handshake (`ChallengeHandler`) via DMs (`kind:4`).
 *   **Remaining Implementation Focus (after current game sync & control issues):**
-    *   **Gameplay Model Refinement (`useGameLogic.ts`):** Implement a robust IGO (turn-by-turn) model for general multiplayer. Then, potentially develop a WEGO (simultaneous turn) model, possibly for a tournament mode. This includes full state synchronization (actions, physics results, scores, HP, ability effects) for the chosen model(s).
-    *   **Testing:** Verify `PracticeScreen`. Extensively test the implemented multiplayer model(s).
-    *   Full Zapslingers Rules: Implement detailed ability effects, refine win conditions for chosen model(s), implement Sudden Death.
-    *   Wagering: Payment integration (NUT-18).
-    *   Visuals: Rendering actual ship/planet sprites, particle effects.
+    *   [ ] **Gameplay Model Refinement (`useGameLogic.ts`):** Implement a robust IGO (turn-by-turn) model for general multiplayer. Then, potentially develop a WEGO (simultaneous turn) model, possibly for a tournament mode. This includes full state synchronization (actions, physics results, scores, HP, ability effects) for the chosen model(s).
+    *   [ ] **Testing:** Verify `PracticeScreen`. Extensively test the implemented multiplayer model(s).
+    *   [ ] Full Zapslingers Rules: Implement detailed ability effects, refine win conditions for chosen model(s), implement Sudden Death.
+    *   [ ] Wagering: Payment integration (NUT-18).
+    *   [ ] Visuals: Rendering actual ship/planet sprites, particle effects. (Note: Sprites are basic, particles pending)
 
 **1. Core Concept (Zapslingers Target):**
    - A 2-player, turn-based space artillery game with **2D physics-based projectiles** affected by planet gravity.
@@ -127,22 +127,24 @@ This document outlines the core gameplay loop and dynamics for Zapslingers.
       - Ability Projectile Hit: Contributes to round win, potentially with bonus effect if opponent is Vulnerable.
       - Self-Hit: Penalty (e.g. lose HP, or if both self-hit in WEGO, could be a draw or based on timing if determinable).
       *Critical for WEGO: How to determine winner if both players hit each other or self-hit simultaneously.*
+      at end of round 5 player can choose draw or suddden death*
+      draw splits wager equaly minus the devcomission
 
 **6. Specific Interactions (Target):**
    - Based on Zapslingers win conditions (See 5), adapted for chosen turn model.
 
 **7. Visual Presentation & Camera:**
-   - **Rendering:** 2D physics/logic, rendered onto **HTML Canvas**.
-   - **Ship Appearance:** Currently triangles (Blue/Red). (Target: Sprites).
-   - **Aspect Ratio Handling:** Letterboxing/Pillarboxing to maintain 2400x1200 virtual aspect ratio.
-   - **Camera Control:** Dynamic pan/zoom implemented (`useDynamicViewport`).
-   - **Player Orientation:** Ships rotate directly based on input.
-   - **Aesthetic:** Sci-Fi mechanical contraption (Da Vinci/Trebuchet) via 2D sprites/vectors.
-   - **Future Enhancement:** 2D sprite animations.
+   - [x] **Rendering:** 2D physics/logic, rendered onto **HTML Canvas**.
+   - [x] **Ship Appearance:** Currently triangles (Blue/Red). (Target: Sprites). sprites done
+   - [x] **Aspect Ratio Handling:** Letterboxing/Pillarboxing to maintain 2400x1200 virtual aspect ratio. gone ist now rendering properly
+   - [x] **Camera Control:** Dynamic pan/zoom implemented (`useDynamicViewport`). yes
+   - [x] **Player Orientation:** Ships rotate directly based on input.
+   - [ ] **Aesthetic:** Sci-Fi mechanical contraption (Da Vinci/Trebuchet) via 2D sprites/vectors. good idea but are just regular ships opensource images (Marking as [ ] as "regular opensource images" might not be the final target aesthetic)
+   - [ ] **Future Enhancement:** 2D sprite animations. 
 
 **8. Additional Notes:**
-   - Focus on balance, replayability, mobile-first.
+   - [ ] Focus on balance, replayability, mobile-first.
    - Nostr Communication (Target):
-     - Challenges/Acceptances: `kind:4` DMs (Largely stabilized, both players reach game screen).
-     - In-Game Actions (IGO/WEGO): `kind:30079` (or similar) for turn actions/submissions, tagged appropriately. **Needs seed for game generation sync.**
-     - Wagering (Target): Mandatory NUT-18.
+     - [x] Challenges/Acceptances: `kind:4` DMs (**Working reliably in both directions; both players reach game screen**).
+     - [ ] In-Game Actions (IGO/WEGO): `kind:30079` (or similar) for turn actions/submissions, tagged appropriately. **Needs seed for game generation sync.**
+     - [ ] Wagering (Target): Mandatory NUT-18.
