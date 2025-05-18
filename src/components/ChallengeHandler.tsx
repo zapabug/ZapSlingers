@@ -208,15 +208,15 @@ export default function ChallengeHandler({
         const fiveMinutesAgo = Math.floor(Date.now() / 1000) - (5 * 60);
         if (event.created_at && event.created_at < fiveMinutesAgo) {
             console.log(`[ChallengeHandler] Ignoring old DM event ${event.id} from ${new Date(event.created_at * 1000).toISOString()}`);
-            return;
-        }
+                return;
+            }
 
         // Ensure the event is for the logged-in user
         const pTag = event.tags.find(tag => tag[0] === 'p');
         if (!pTag || pTag[1] !== loggedInPubkey) {
             console.log(`[ChallengeHandler] Ignoring DM event ${event.id} not addressed to loggedInPubkey ${loggedInPubkey}. Addressed to: ${pTag ? pTag[1]: 'unknown'}`);
-            return;
-        }
+                    return;
+                }
         
         // Attempt to decrypt
         let decryptedContent: string | undefined;
@@ -237,16 +237,16 @@ export default function ChallengeHandler({
         } catch (e) {
             console.error(`[ChallengeHandler] Failed to decrypt DM event ${event.id} from ${remotePubkey}:`, e);
             setError(`Failed to decrypt message from ${remotePubkey}.`);
-            return;
-        }
+                    return;
+            }
 
         if (!decryptedContent) {
             console.warn(`[ChallengeHandler] Decryption resulted in undefined content for event ${event.id}.`);
-            return;
-        }
+                return;
+            }
 
         let payload;
-        try {
+            try {
             payload = JSON.parse(decryptedContent);
             console.log(`[ChallengeHandler] Parsed payload for event ${event.id}:`, payload);
         } catch (e) {
@@ -289,7 +289,7 @@ export default function ChallengeHandler({
         } else if (payload && payload.type === 'accept') {
             // This is an acceptance of a challenge we sent
             console.log(`[ChallengeHandler] Received 'accept' type DM from ${remotePubkey}. Event ID (acceptanceId): ${event.id}`);
-            
+
             const originalChallenge = activeSentChallengeRef.current;
             if (!originalChallenge) {
                 console.warn(`[ChallengeHandler] Received acceptance DM ${event.id}, but no active sent challenge found. Ignoring.`);
@@ -299,7 +299,7 @@ export default function ChallengeHandler({
             // Check if the acceptance is from the correct opponent
             if (remotePubkey !== originalChallenge.recipientPubkey) {
                 console.warn(`[ChallengeHandler] Received acceptance DM ${event.id} from ${remotePubkey}, but active sent challenge was for ${originalChallenge.recipientPubkey}. Ignoring.`);
-                return;
+                    return; 
             }
 
             // Check if the acceptance is replying to the correct challenge event
@@ -445,7 +445,7 @@ export default function ChallengeHandler({
                 // Validate if it's a hex pubkey (64 char hex string)
                 if (!/^[0-9a-fA-F]{64}$/.test(recipientNpubOrHex)) {
                     throw new Error("Invalid hex public key format.");
-                }
+            }
                 recipientPubkey = recipientNpubOrHex;
             }
             console.log("[ChallengeHandler] Decoded recipient pubkey:", recipientPubkey);
@@ -493,7 +493,7 @@ export default function ChallengeHandler({
             console.log("[ChallengeHandler] Publishing challenge event...");
             await challengeEvent.publish(); // Signs implicitly if not already signed
             console.log("[ChallengeHandler] Challenge event published. Event ID (challengeId):", challengeEvent.id, "Nevent:", challengeEvent.encode());
-            
+
             const storedChallengeData: StoredChallenge = {
                 recipientPubkey,
                 eventIdHash: challengeEvent.id, // This is the challengeId
@@ -541,10 +541,10 @@ export default function ChallengeHandler({
         acceptEvent.kind = NDKKind.EncryptedDirectMessage;
         acceptEvent.created_at = Math.floor(Date.now() / 1000);
         acceptEvent.tags = [
-            ['p', challengerPubkey],
+                ['p', challengerPubkey],
             ['e', challengeIdHash, '', 'reply'] // Tag the original challenge event
-        ];
-        
+            ];
+
         const payload: AcceptPayload = { type: 'accept' };
         // No seed parts needed in payload anymore
 

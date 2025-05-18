@@ -290,8 +290,8 @@ export const generateInitialPositions = (settings: GameSettingsProfile, seed: st
                     continue;
                 }
 
-                x = Math.random() * (currentSpawnMaxX - currentSpawnMinX) + currentSpawnMinX;
-                y = Math.random() * (currentSpawnMaxY - currentSpawnMinY) + currentSpawnMinY;
+                x = random() * (currentSpawnMaxX - currentSpawnMinX) + currentSpawnMinX;
+                y = random() * (currentSpawnMaxY - currentSpawnMinY) + currentSpawnMinY;
                 
                 for (const p of planets) {
                     const dist = calculateDistance({ x: x, y: y }, p.position);

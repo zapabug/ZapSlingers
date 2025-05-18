@@ -3,34 +3,26 @@
 
 This document describes how to test the Nostr challenge handshake, the transition to the `GameScreen`, and initial multiplayer interactions.
 
-**Update (LATEST - {{CURRENT_DATE_TIME}}): The Nostr challenge/acceptance flow (Lobby-to-GameScreen transition) is STABLE and RELIABLE for NIP-07. Both users consistently transition to the `GameScreen`. The current primary focus is debugging why the exchanged seed parts (`challengeId` and `acceptanceId`) do not result in an identical `finalSeed` on both clients, leading to desynchronized game worlds.**
+**Update (LATEST - {{CURRENT_DATE_TIME}}): The Nostr challenge/acceptance flow (Lobby-to-GameScreen transition) is STABLE and RELIABLE for NIP-07. Both users consistently transition to the `GameScreen`. Game worlds are now SYNCHRONIZED due to identical `finalSeed` generation from `challengeId` and `acceptanceId`. The debug seed overlay has been removed from the UI.**
 
 **Current Test Goals & To-Do List:**
 
-1.  **Debug & Verify Deterministic Seed Generation (PRIMARY FOCUS - `eventmismatch`):**
-    *   **Strategy Recap:** "Event ID Based Seed Generation"
-        *   Challenger sends a challenge DM. Its `event.id` is `challengeId`.
-        *   Challenged receives the challenge DM (noting `challengeId`). They send an acceptance DM. Its `event.id` is `acceptanceId`.
-        *   Both players now have `challengeId` and `acceptanceId`.
-        *   Both combine these two IDs (e.g., sorted join: `[challengeId, acceptanceId].sort().join('')`) to form `finalSeed` in `App.tsx`.
-        *   Payloads of DMs no longer carry seed parts.
-    *   **Current Status:** `challengeId` and `acceptanceId` are passed to `App.tsx`. DM flow is stable. **The `finalSeed` might still be different if the combination or source IDs have subtle issues. This needs verification.**
-    *   **Files Involved:** `ChallengeHandler.tsx` (event ID propagation), `App.tsx` (final seed computation from `challengeId` and `acceptanceId`, passing to `GameScreen`).
-    *   **To-Do:**
-        *   [x] Implementation of event ID based seed generation in `ChallengeHandler.tsx` and `App.tsx` is complete.
-        *   [ ] **DEBUG/VERIFY `finalSeed` Consistency:** Analyze console logs on both clients. Compare the received `challengeId`, `acceptanceId`, and the resulting `activeGameSeed` in `App.tsx`. Confirm they are identical.
-        *   [ ] Verify `activeGameSeed` is passed to `GameScreen` -> `useGameLogic` -> `useGameInitialization`.
-        *   [ ] Test this entire flow thoroughly with two clients once the `finalSeed` is confirmed to be identical.
+1.  **Verify UI Controls (PRIMARY FOCUS):**
+    *   [ ] PC: Keyboard controls for aiming, power, and abilities are functional for the active player.
+    *   [ ] Mobile: Joystick for aiming/power and Action Buttons for abilities are functional for the active player.
 
-2.  **Verify UI Controls (After Seed Sync is Confirmed & Worlds Match):**
-    *   [ ] PC: Keyboard controls for aiming, power, and abilities are functional.
-    *   [ ] Mobile: Joystick for aiming/power and Action Buttons for abilities are functional.
+2.  **Verify Basic IGO Fire Sync (After Controls Confirmed):**
+    *   [ ] Once controls work, verify basic IGO (turn-by-turn) fire actions are published and seen by both players, resulting in identical projectile paths on their synchronized game worlds.
 
-3.  **Verify Basic IGO Fire Sync (After Seed Sync & Controls Confirmed):**
-    *   [ ] Once game state is synced and controls work, verify basic IGO (turn-by-turn) fire actions are published and seen by both players, resulting in identical projectile paths on their synchronized game worlds.
+3.  **Plan & Test Mirrored Gameplay (Future Step, After Basic Sync Verified):**
+    *   [ ] **Design Discussion:** Finalize how mirroring will be triggered (e.g., for player index 1).
+    *   [ ] **Implementation:** Apply visual mirroring at the rendering stage for the designated player.
+    *   [ ] **Input Handling:** Ensure input for the mirrored player is correctly un-mirrored.
+    *   [ ] **Testing:** Verify gameplay (controls, projectile paths, interactions) is correct and intuitive for the player with the mirrored view.
 
 **Previously Verified (Considered Stable):**
-*   **Lobby-to-GameScreen Transition:** Both users (Challenger and Challenged using NIP-07) successfully transition to the `GameScreen` after the challenge/acceptance flow.
+*   **Lobby-to-GameScreen Transition:** Both users (Challenger and Challenged using NIP-07) successfully transition to the `GameScreen`.
+*   **Deterministic Seed Generation (`finalSeed`):** `finalSeed` (derived from `challengeId` and `acceptanceId`) is identical on both clients, leading to synchronized game worlds.
 
 **Prerequisites:**
 
@@ -84,13 +76,14 @@ This document describes how to test the Nostr challenge handshake, the transitio
 *   **Game State Synchronized:** Both players see the exact same level layout (planets, ships) *due to shared seed*.
 *   **Controls Functional:** PC keyboard controls and Mobile joystick/buttons work as intended for the active player.
 *   **Basic IGO Sync:** Fire actions from one player are reflected on the other player's screen with identical outcomes.
+*   **Mirrored View (Future):** Player 2 will have a horizontally mirrored view for a consistent play experience.
 *   **Future Goal (Simultaneous Turns):** Both players can independently plan their shots, submit them, and then see both shots resolve simultaneously.
 
 **Known Limitations (General):**
 
 *   **Full Game State Sync:** Beyond initial setup and fire/action submission, comprehensive synchronization of physics results, HP, score, etc., for a WEGO model is not yet implemented. The current simulation is largely client-side after initial action broadcast.
 
-This test document focuses on resolving the Lobby-to-Game transition, **implementing deterministic game world generation via a shared seed**, and then moving towards testing UI controls and basic action synchronization.
+This test document focuses on resolving the Lobby-to-Game transition, **implementing deterministic game world generation via a shared seed**, and then moving towards testing UI controls and basic action synchronization. The concept of a mirrored view for one player is planned for after these foundational elements are stable.
 
 ## Troubleshooting Mobile DM Sending Failures
 

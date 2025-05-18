@@ -100,7 +100,7 @@ function App() {
   // Debug state for seed generation - REMOVED as seed parts are no longer directly handled here for debug
   // const [rawSeedPart1ForDebug, setRawSeedPart1ForDebug] = useState<string | null>(null);
   // const [rawSeedPart2ForDebug, setRawSeedPart2ForDebug] = useState<string | null>(null);
-  const [debugFinalSeed, setDebugFinalSeed] = useState<string | null>(null);
+  // const [debugFinalSeed, setDebugFinalSeed] = useState<string | null>(null); // REMOVED
 
   // --- Fullscreen Request Handler (Moved here) ---
   const handleRequestFullscreen = () => {
@@ -236,8 +236,8 @@ function App() {
     const finalSeed = [challengeDMEventId, acceptanceDMEventId].sort().join('');
     console.log(`[App] Combined finalSeed: ${finalSeed}`);
 
-    // For debugging the final seed computation:
-    setDebugFinalSeed(finalSeed); 
+    // For debugging the final seed computation: // REMOVED
+    // setDebugFinalSeed(finalSeed); 
 
     setOpponentPubkey(acceptedOpponentPubkey);
     setMatchId(challengeDMEventId); // Match ID remains the challenge event's ID
@@ -436,6 +436,10 @@ function App() {
           return <LobbyScreen ndk={ndk} currentUser={currentUser} onChallengeAccepted={handleChallengeAccepted} onBackToMenu={handleBackToMenu} />;
         case 'game':
           if (opponentPubkey && matchId && activeGameSeed && currentUser && ndk) {
+            // Log gameSettings for comparison
+            console.log("[App Render - Game] gameSettings:", JSON.stringify(gameSettings));
+            console.log(`[App Render - Game] About to render GameScreen with seed: ${activeGameSeed}`);
+
             return (
               <>
                 <GameScreen
@@ -449,24 +453,6 @@ function App() {
                   onGameEnd={handleGameEnd} // Pass game end handler
                   onBackToMenu={handleBackToMenu} // Pass back to menu handler
                 />
-                {/* Debug Seed Info Display */}
-                <div style={{
-                  position: 'absolute',
-                  bottom: '10px',
-                  left: '10px',
-                  backgroundColor: 'rgba(0,0,0,0.7)',
-                  color: 'white',
-                  padding: '10px',
-                  borderRadius: '5px',
-                  zIndex: 10000,
-                  fontSize: '12px',
-                  fontFamily: 'monospace'
-                }}>
-                  <p>DEBUG SEED INFO:</p>
-                  <p>Final Seed: {debugFinalSeed}</p>
-                  <p>Match ID: {matchId}</p>
-                  <p>Opponent: {opponentPubkey?.substring(0,10)}...</p>
-                </div>
               </>
             );
           }

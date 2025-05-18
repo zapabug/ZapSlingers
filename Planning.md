@@ -831,3 +831,33 @@ Key debugging steps and resolutions included:
     *   `LobbyScreen.tsx`: Update `onChallengeAccepted` prop type to match the new signature.
 2.  **Update Documentation:** Reflect the new seed generation method in `testGameplay.md`, `Build.md`, and `Planning.md`.
 **Steps Explained:** Detailed the code modifications required in `ChallengeHandler.tsx`, `App.tsx`, and `LobbyScreen.tsx` to implement the `event.id`-based seed generation. Updated relevant documentation. The next step is to verify the `finalSeed` consistency with this new approach.
+
+## Interaction - Mirrored Gameplay Planning & Debug Overlay Removal ({{CURRENT_DATE_TIME}})
+**User Input:** After confirming synchronized game worlds, requested to plan for mirrored gameplay for the player controlling `ships[1]`. Also requested removal of the UI debug seed information overlay.
+**VibeStorm Analysis & Decision:**
+1.  **Mirrored Gameplay Plan:** Agreed that after thorough testing of the current synchronized state, a mirrored perspective will be implemented for the player controlling `ships[1]` (typically the challenged player). This mirroring will be a visual transformation applied only at the rendering stage. The core physics and game logic will operate on standard, non-mirrored coordinates. Input for the mirrored player will be un-mirrored before processing. This ensures a consistent 'left-side start' experience for both players.
+2.  **Debug Overlay Removal:** Located and removed the debug seed information overlay from `App.tsx` (`renderContent` function, `game` case). Also removed the associated `debugFinalSeed` state variable and its setter from `App.tsx` as it was no longer used, resolving a linter error.
+**Steps Explained:** Outlined the strategy for mirrored gameplay: test current synchronization first, then implement visual mirroring for one player, keeping physics and game logic in standard coordinates. Detailed the removal of the debug UI and related state from `App.tsx`. Updated `Build.md` and `testGameplay.md` to reflect these changes and future plans.
+
+## Interaction - WEGO Gameplay Model Refinement ({{CURRENT_DATE_TIME}})
+**User Input:** Proposed a WEGO (We Go) gameplay model. Both players have 60s to plan and submit their shots. The first player to submit their action for a given shot exchange can then proceed to their next shot's planning phase once they receive the opponent's submission for the *previous* exchange. Resolution of shots occurs once both players have submitted for the current exchange.
+**VibeStorm Analysis & Decision:** This WEGO model aligns well with Nostr's architecture and a frontend-only approach.
+**Refined WEGO Flow:**
+1.  **Round Start / Planning Phase (Both Players):** 60s timer. Players plan their shot (aim, power, ability).
+2.  **Action Submission (Both Players):** Player submits their action (Nostr event `kind:30079` or new `committed_action` kind) with parameters for the current shot exchange. Client records submission; UI shows "Waiting for opponent".
+3.  **Action Reception & Resolution Trigger (Both Players):** Clients subscribe to opponent's `committed_action` events. Once Player A receives Player B's action (and vice-versa), their client can resolve *both* shots locally for that exchange. The deterministic nature (shared seed, identical inputs) ensures consistent outcomes.
+4.  **Next Shot / End of Round:** After resolution, if the round continues, a new planning phase begins. The 60s timer might apply to the whole round or per shot exchange. The player who submitted their *previous* shot faster can start planning for the *next* shot sooner, but resolution still waits for both current submissions.
+**Advantages:** Nostr-friendly, reduced waiting, frontend-only, fair resolution.
+**Impact:** Significant refactor needed for `useGameLogic.ts` (new states: `PLANNING`, `WAITING_FOR_OPPONENT_SUBMISSION`, `ACTIONS_SUBMITTED_RESOLVING`, `RESOLUTION_COMPLETE`). Clear Nostr event structure for committed actions. UI updates for phase indication, timer, and input locking.
+**Decision & Next Steps:**
+1.  **Solidify IGO First:** Current priority is to thoroughly test and stabilize the simpler IGO (turn-by-turn) model as outlined in `testGameplay.md` (UI controls, basic fire sync).
+2.  **Detailed WEGO Design (Later):** After IGO is stable, a detailed design for the WEGO state machine, event structure, and UI will be undertaken, incorporating the **"Staggered Local Render, Synchronized Turn Progression"** model:
+    *   **Intro Phase:** ~15s visual intro, no input.
+    *   **Planning & Submission Phase:** ~60s per player for the current shot exchange. Players plan & submit their action (Nostr event).
+        *   Upon local submission: Player can no longer change their shot. Their own shot renders *locally and immediately* on their screen. UI indicates "Shot fired, waiting for opponent..."
+    *   **Opponent's Shot Reception & Rendering:** When the opponent's shot submission event is received, their shot is then rendered on the local player's screen.
+    *   **Inter-Shot Observation Phase (Cooldown):** After both own and opponent's shots have been rendered and all projectile motion has ceased (or a fixed ~15s timer elapses), the game enters a brief observation/cooldown period before the next planning phase can begin. The camera would reset during/after this.
+    *   **Resolution & Next Turn:** If the game continues, a new Planning & Submission phase begins for both players.
+    *   **Tie-Breaker (Simultaneous Winning Hits):** If both players land a winning hit in the same shot exchange (i.e., their actions, once both resolved, lead to mutual destruction), the player whose submission Nostr event for that exchange has the earlier `created_at` timestamp is declared the winner.
+3.  **Incremental WEGO Implementation (Later):** Implement WEGO based on the detailed design.
+**Steps Explained:** Documented the refined WEGO flow, emphasizing staggered local rendering followed by opponent's shot rendering, and a cooldown/observation period. Confirmed that stabilizing the existing IGO model is the immediate prerequisite. Updated `Build.md`.

@@ -23,14 +23,15 @@
    - **Authentication (`useAuth`):** Centralized authentication logic via custom `useAuth` hook. Supports NIP-07 and NIP-46 flows.
    - **Lobby (`LobbyScreen`):** Basic lobby structure exists. QR Code reader for npub input is functional.
    - **Challenges (`ChallengeHandler`):** Nostr DM challenge sending/receiving implemented and **stable. Both players reliably transition to GameScreen.**
-   - **Seed Generation (Deterministic World):** "Event ID Based Seed Generation" strategy implemented. Challenger sends challenge DM (`event.id` = `challengeId`). Challenged receives, sends acceptance DM (`event.id` = `acceptanceId`). Both combine `challengeId` and `acceptanceId` (e.g., sorted join) for `finalSeed`. DM payloads no longer carry seed parts. **Status: Implemented. Verification of `finalSeed` consistency is the next step.**
+   - **Seed Generation (Deterministic World):** "Event ID Based Seed Generation" strategy implemented. Challenger sends challenge DM (`event.id` = `challengeId`). Challenged receives, sends acceptance DM (`event.id` = `acceptanceId`). Both combine `challengeId` and `acceptanceId` (e.g., sorted join) for `finalSeed`. DM payloads no longer carry seed parts. **Status: Implemented. Game worlds are now synchronized.**
    - **Multiplayer Sync (Basic - IGO Style):** Fire actions synchronized via Nostr events (`kind:30079`) using `useGameLogic` and manual NDK calls. `GameScreen` refactored to use `useGameLogic`.
 
    **Target Features (To Be Implemented/Completed):**
    - **Visuals:** Render actual sprites/assets for ships, planets, projectiles, effects.
+   - **Mirrored Gameplay Perspective (Visual):** For the player controlling the second ship (typically the challenged player, `ships[1]`), the game view will be horizontally mirrored. This provides a consistent 'left-side start' experience for both players. The core physics and game logic will operate on standard, non-mirrored coordinates, with mirroring applied only at the rendering stage for the designated player. Input for the mirrored player will be un-mirrored before processing.
    - **Zapslingers Gameplay (Iterative - IGO First, then WEGO):**
         *   **IGO Model (Initial Target):** Solidify turn-by-turn gameplay. Implement ability *effects* (Splitter, Gravity, Plastic). Implement full win conditions (based on HP/Vulnerability). Implement Vulnerability state. Enforce match-level ability limits (3 total, 1 per type per match). Implement turn structure (timer, 5-shot limit), round scoring (Best of 3), and Sudden Death mechanics.
-        *   **WEGO Model (Tournament/Future):** Later, implement simultaneous turn execution, potentially for a specific mode.
+        *   **WEGO Model (Tournament/Future):** Design and implement a simultaneous turn execution model (both players plan and submit actions within a time window, then actions resolve). This is the target model for more advanced/competitive play.
    - **Advanced Levels:** Add SLINGER planets, moving planets.
    - **Nostr Integration:** Full matchmaking flow (Accept/Reject challenges). **Refine/Complete Turn/State synchronization (`kind:30079`) for the chosen gameplay model (IGO, then WEGO).** Robust error handling.
    - **Wagering (Cashu):** Agent/Bot implementation for stake handling and payouts.
@@ -155,7 +156,8 @@
 
 **9. Next Steps:**
    - **Integration & Testing (Current Focus):**
-     - **Seed Synchronization (PRIMARY FOCUS):** Verify the `finalSeed` (derived from `challengeId` and `acceptanceId`) is identical on both clients, ensuring synchronized game worlds. Debug using console logs in `App.tsx` and `ChallengeHandler.tsx` that trace these IDs.
+     - **Seed Synchronization (RESOLVED):** The `finalSeed` (derived from `challengeId` and `acceptanceId`) is now identical on both clients, ensuring synchronized game worlds. The UI debug overlay for seed information has been removed.
+     - **Mirrored View Testing (Next):** After basic gameplay sync is confirmed, test the mirrored view implementation.
      - **Lobby/Challenge Flow:** **Considered STABLE.**
      - **Practice Mode:** Test functionality after `useGameLogic` refactor.
      - **Camera/Viewport:** Thoroughly test new centered dynamic zoom behavior.
@@ -166,7 +168,7 @@
      - **Turn/State Sync (IGO First):** Refine/complete synchronization for a robust IGO model (collisions, turns, aiming) using `kind:30079`.
    - **Zapslingers Gameplay Completion (Iterative - IGO, then WEGO):**
      - **IGO Model:** Implement ability physics effects, full win conditions, Vulnerability, ability limits, turn timer/limits, Sudden Death.
-     - **WEGO Model (Later):** Design and implement simultaneous turn logic if pursued.
+     - **WEGO Model (Later):** Design and implement simultaneous turn logic (as per refined WEGO flow) if pursued after IGO stabilization.
    - **Polish:**
      - Add SLINGER planets, moving planets.
      - Visual polish (animations, effects), Sound, Error Handling, Tutorials.
@@ -310,121 +312,4 @@
 *   **Icon Update:**
     *   Replaced the default Vite icon with a new application icon (`icon.png`).
     *   Updated `index.html` to reference `/assets/icon.png`.
-    *   Updated `public/manifest.json` to use `/assets/icon-192.png` and `/assets/icon-152.png` for PWA and "Add to Home Screen" functionality.
-
-### Version X.Y.Z (Current)
-
-- **UI Enhancements:**
-  - Adjusted opacity of all game screen UI overlays (HUDs, action buttons, close button) to 50% for improved visibility of the game area (this applies to `GameScreen`; `PracticeScreen` elements are generally full opacity unless individually specified or joystick is active).
-  - Updated the emoji for the "Plastic" ability to a rocket (🚀) and corrected its display.
-  - Implemented conditional tooltips for abilities: detailed tooltips (showing description, cost, usage) are displayed by default on the `PracticeScreen` and can be toggled via an "i" button. Other screens show a basic ability name tooltip.
-  - On `PracticeScreen`, Player HUDs and other top-bar UI elements (score, close button, tooltip toggle) now fade out and become non-interactive when the aiming joystick is actively in use. PlayerHUD top positioning adjusted to `top-2` to align with other top buttons and prevent overlap.
-  - Extended joystick-activated UI hiding to `GameScreen` and `DeveloperSandboxScreen`: PlayerHUDs (if applicable), top bar elements, and ActionButtons (now using `hidden` class for robust hiding) are concealed when the joystick is active for the current player.
-  - Top buttons ("X", "i") on relevant screens now use a `bg-black/75` background for a consistent 75% opaque black shadow effect. `GameScreen` "X" button also has this in conjunction with its overall `opacity-50`.
-- **Gameplay Improvements:**
-  - Implemented keyboard shortcuts for ability selection during a player's turn:
-    - 'A' key: Selects Splitter ability.
-    - 'S' key: Selects Gravity (Magnet) ability.
-    - 'D' key: Selects Plastic ability.
-- **Bug Fixes & Refinements:**
-  - Resolved mobile viewport issue where a top margin was present. Corrected by removing `padding-top: env(safe-area-inset-top);` from the global `body` style in `index.css`, allowing the game canvas to utilize the full screen height.
-  - Adjusted viewport scaling in `useDynamicViewport.ts` to a "contain" strategy (fitting to the most constrained dimension) instead of "fit width", improving aspect ratio handling on various screen sizes.
-  - Enhanced planet rendering to make visual radius 2px larger than physics radius, ensuring collision visuals match gameplay expectations. This addresses an issue where projectiles appeared to collide before visually touching the planet surface.
-  - Fixed GitHub Pages deployment by implementing proper asset path handling that adjusts based on deployment environment.
-
-### Debugging & Investigation (YYYY-MM-DD)
-*   **Width Issue Investigation:**
-    *   User reported black bars (letterboxing) on the sides of the game area, suggesting the canvas or viewport is not utilizing the full screen width.
-    *   To aid debugging, provided the following files as requested by the user:
-        *   `src/components/game/GameRenderer.tsx`
-        *   `src/index.css`
-        *   `src/App.tsx` (as parent of `GameScreen.tsx`)
-        *   `src/hooks/useGameInitialization.ts`
-        *   `src/config/gameSettings.ts`
-        *   `src/components/ui_overlays/PlayerHUD.tsx`
-        *   `src/components/ui_overlays/AimingInterface.tsx`
-        *   `src/components/ui_overlays/ActionButtons.tsx`
-    *   Informed the user that a screenshot of developer tools cannot be provided by the assistant.
-    *   This investigation is ongoing to determine if the issue stems from canvas size propagation, Matter.js render options, CSS/DOM layout, game view factor misconfiguration, virtual world dimension misalignment, browser quirks, or UI overlays obscuring content.
-    *   **Virtual Aspect Ratio Change (Attempted Fix for Pillarboxing):** Updated `VIRTUAL_WIDTH` in `src/config/gameSettings.ts` from 3600 to 3200 (keeping `VIRTUAL_HEIGHT` at 1800) to change the virtual world aspect ratio from 2:1 to 16:9. This was an attempt to better align with typical screen aspect ratios. **Outcome:** This change did not resolve the pillarboxing. The issue is now suspected to be primarily with the HTML canvas element in `GameRenderer.tsx` not being styled to 100% width of its container, or its container(s) (e.g., in `App.tsx`) not being full-width.
-
-## Project Update & Review (May 17, 2024, ~1:55 PM)
-
-### QR Code Reader Debugging (`LobbyScreen.tsx` & `QRCodeReader.tsx`):
-
-*   **Initial Problem:** The in-game QR code *reader* (for scanning an opponent's npub to initiate a challenge) was failing to bring up the camera. Errors like "QR code parse error" or "No barcode or QR code found" appeared before the camera UI was visible, and sometimes a "double video area" or loop was observed.
-*   **Debugging Steps & Fixes:** (Summary - details in Planning.md)
-    *   Extensive logging, simplified `LobbyScreen` logic, correct `videoConstraints` (rear camera first), stable callbacks (`useCallback`), refined error handling, and robust `useEffect` cleanup in `QRCodeReader.tsx` were key.
-*   **Outcome & Current Status (As of May 17, 1:55 PM - Confirmed by User):**
-    *   The QR code reader is now working as intended.
-    *   The camera opens correctly, successfully defaulting to the rear camera first.
-    *   Scanning npub QR codes is functional.
-    *   Previous concerns about a "double video area" are resolved; the scanner UI appears correctly.
-    *   The user experience for initiating a scan is significantly improved (e.g., requiring fewer clicks).
-
-## Game UI Enhancements
-
-- [x] Set all UI overlays (HUDs, action buttons, close button) to 50% opacity for better game visibility (primarily `GameScreen`).
-- [x] Change plastic ability emoji to a rocket (🚀) and fixed display issue.
-- [x] Implement conditional tooltips for abilities: detailed tooltips shown only on `PracticeScreen`, basic titles otherwise.
-- [x] Added a toggle button ("i") on `PracticeScreen` to show/hide ability tooltips.
-- [x] Implemented HUD and top-bar UI elements hiding on `PracticeScreen` when joystick is actively being used for aiming.
-- [x] Extended joystick-based UI hiding (including ActionButtons using `hidden` class) to `GameScreen` and `DeveloperSandboxScreen`.
-- [x] Adjusted PlayerHUD positioning on `PracticeScreen` to prevent overlap issues with top buttons.
-- [x] Standardized top button ("X", "i") backgrounds to `bg-black/75` (75% opacity black background).
-
-## Gameplay Improvements
-
-- [x] Implement keyboard shortcuts for selecting abilities:
-    - 'a' for Splitter
-    - 's' for Gravity (Magnet)
-    - 'd' for Plastic
-
-## Project Update & Review (May 16, 2024, ~1:30 AM)
-
-### Recent Debugging & Changes:
-
-*   **HTTPS & Asset Loading (Mobile):**
-    *   Successfully configured Vite dev server for HTTPS using `basicSsl()` plugin and `host: '0.0.0.0'`.
-    *   Modified `src/utils/assetPath.ts` to correctly resolve asset paths when the dev server is accessed via IP address (e.g., from a mobile device on the local network). This resolved the issue of images not loading on the phone.
-    *   This also helps with NIP-46 signer communication when testing across devices on a local network.
-*   **Challenge Flow & Game Entry:**
-    *   The primary challenge flow (`ChallengeHandler.tsx`) is now working reliably, with both players (challenger and challenged) successfully transitioning to the `GameScreen`.
-    *   ESLint warnings regarding `useEffect` dependencies in `ChallengeHandler.tsx` were addressed by re-adding necessary dependencies. The root cause of earlier instability (prop identity for `onChallengeAccepted`) had been previously fixed.
-*   **Development Environment & Logging:**
-    *   Commented out verbose canvas dimension and viewport logging in `GameRenderer.tsx` to clean up console output.
-    *   Resolved a "no space left on device" error that was preventing Vite from building dependencies, allowing development to proceed.
-*   **Minor Layout Adjustment:**
-    *   Added `flex` display to the parent `div` of `GameRenderer` in `src/components/screens/GameScreen.tsx` as part of layout troubleshooting (impact on current issues TBD).
-
-### Current Issues & Next Steps:
-
-*   **Game Generation Synchronization:**
-    *   **Issue:** The most critical current problem is that the game environment (planet placement, sizes, etc.) is not identical on both players' devices when entering a multiplayer match.
-    *   **Next Step:** Implement a mechanism where the challenger generates a unique seed for the game, sends it to the opponent (likely as part of the game initiation DM or a subsequent event), and both clients use this seed in `useGameInitialization.ts` to ensure identical level generation.
-*   **Missing UI Controls:**
-    *   **Issue (PC):** Keyboard controls for player actions (aiming, firing, abilities) are reportedly missing or non-functional on the PC.
-    *   **Issue (Mobile):** Joystick and action buttons are reportedly missing or non-functional on mobile devices.
-    *   **Next Step:** Investigate `GameScreen.tsx` and related UI components (`AimingInterface.tsx`, `ActionButtons.tsx`) to determine why these controls are not rendering or functioning as expected on their respective platforms. Check for conditional rendering logic that might be misbehaving.
-*   **Overall Stability & Refinement:**
-    *   Once game generation is synchronized and UI controls are restored, further testing of the IGO (turn-by-turn) gameplay model will be necessary.
-    *   Refine `useGameLogic.ts` to handle the full turn-based flow, including synchronized state updates for actions, physics outcomes, scores, and ability usage.
-
-### Outlook:
-
-Significant progress has been made in stabilizing the challenge flow and resolving critical asset loading issues for cross-device testing. The immediate priorities are to ensure both players experience the *same* game world and have functional controls. After these foundational elements are in place, the focus can shift back to implementing the full Zapslingers gameplay rules and refining the multiplayer experience.
-
-## Project Update & Review (July 16, 2024, 2:45 PM)
-
-### DM Challenge Flow & Seed Generation Status:
-
-*   **Challenge Flow (`ChallengeHandler.tsx`):**
-    *   **Status: STABLE.** The Nostr DM-based challenge and acceptance mechanism is now reliable. Both the challenger and the challenged player consistently transition from the `LobbyScreen` to the `GameScreen` upon successful handshake.
-*   **Seed Generation for Deterministic Game Worlds:**
-    *   **Strategy Implemented:** "Event ID Based Seed Generation". The `event.id` of the challenge DM (`challengeId`) and the `event.id` of the acceptance DM (`acceptanceId`) are used by both clients. These are combined (e.g., sorted join) in `App.tsx` to create the `finalSeed`.
-    *   **DM payloads no longer carry seed parts.**
-    *   **Current Issue:** Verification needed to ensure the `finalSeed` computed by both clients is identical.
-    *   **Debugging:** Console logs in `ChallengeHandler.tsx` (for `challengeId`, `acceptanceId` propagation) and `App.tsx` (for `finalSeed` computation) are key.
-*   **Next Immediate Focus:**
-    *   **Verify `finalSeed` Consistency:** The top priority is to ensure the `activeGameSeed` is synchronized. This involves comparing the `challengeId`, `acceptanceId`, and `finalSeed` values logged on both clients.
-    *   Once the seed is synchronized, testing of UI controls and basic IGO fire sync will resume.
+    *   Updated `
