@@ -16,11 +16,11 @@ This document outlines the core gameplay loop and dynamics for Zapslingers.
     *   [x] Basic network sync for individual fire actions (`kind:30079`) is implemented within `useGameLogic`. This currently functions as a temporary IGO (I Go, You Go) style sync.
     *   [x] **Challenge Flow Update:** Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow is **now working reliably in both directions (PC <-> Phone)**. Both players successfully reach the `GameScreen`. Image loading issues on mobile (related to HTTPS and asset paths) have been resolved.
     *   **Current Debugging Focus (Post-DM Fixes):**
-        *   [ ] Game generation is not synchronized between devices (e.g., planet placement differs).
+        *   [~] Game generation is not synchronized between devices (e.g., planet placement differs). Worlds are currently different in testing.
         *   [ ] Keyboard controls are missing/broken on the PC.
         *   [ ] Joystick and action buttons are missing/broken on mobile devices.
     *   **Next Major Step:**
-        *   [ ] Implement synchronized game generation using a shared seed sent via Nostr (e.g., as part of the challenge acceptance or a subsequent handshake event).
+        *   [~] Implement synchronized game generation using a shared seed derived from Nostr DMs. The "Two-Way Seed Part Exchange in Payload" strategy is currently being tested.
         *   [ ] Resolve the missing/broken UI controls on PC and Mobile.
         *   [ ] Once controls and sync are stable, refine `useGameLogic.ts` for a robust IGO (turn-by-turn) multiplayer experience. Subsequently, a WEGO (simultaneous turn execution) model could be developed.
 *   [x] Physics engine (`matter-js` via `useMatterPhysics` hook, called by `useGameLogic`) handles custom planetary gravity, collisions, projectile timeout, and dynamic viewport.
@@ -30,6 +30,7 @@ This document outlines the core gameplay loop and dynamics for Zapslingers.
 *   [ ] Basic Zapslingers rules are partially implemented within `useGameLogic`: HP system used as ability resource, ability selection UI/logic works, standard hits trigger win callback.
 *   [x] Nostr login (`useAuth`) is implemented. HTTPS setup for Vite dev server is now functional, improving NIP-46 reliability over local networks.
 *   [x] Lobby screen (`LobbyScreen`) displays user ID and hosts the challenge component.
+    *   [x] QR Code Reader (`QRCodeReader` using `html5-qrcode`) for scanning opponent npubs is now fully functional. Camera opens correctly (preferring rear), scans successfully, and provides an improved user experience (e.g., fewer clicks).
 *   [x] Nostr Challenge/Acceptance handshake (`ChallengeHandler`) via DMs (`kind:4`).
 *   **Remaining Implementation Focus (after current game sync & control issues):**
     *   [ ] **Gameplay Model Refinement (`useGameLogic.ts`):** Implement a robust IGO (turn-by-turn) model for general multiplayer. Then, potentially develop a WEGO (simultaneous turn) model, possibly for a tournament mode. This includes full state synchronization (actions, physics results, scores, HP, ability effects) for the chosen model(s).
@@ -146,5 +147,26 @@ This document outlines the core gameplay loop and dynamics for Zapslingers.
    - [ ] Focus on balance, replayability, mobile-first.
    - Nostr Communication (Target):
      - [x] Challenges/Acceptances: `kind:4` DMs (**Working reliably in both directions; both players reach game screen**).
-     - [ ] In-Game Actions (IGO/WEGO): `kind:30079` (or similar) for turn actions/submissions, tagged appropriately. **Needs seed for game generation sync.**
+     - [ ] In-Game Actions (IGO/WEGO): `kind:30079` (or similar) for turn actions/submissions, tagged appropriately.
+     - [~] **Seed for Game Generation Sync:**
+       **Strategy: "Two-Way Seed Part Exchange in Payload"**
+       1.  **Challenger's Action:**
+           *   When creating the initial challenge DM, generate `seedPart1`.
+           *   `seedPart1` is derived from an encoding (e.g., `neventString.slice(-16)` on `event.encode()`) of their *outgoing* challenge event *before* DM payload encryption.
+           *   Include `seedPart1` in the encrypted payload of the challenge DM.
+           *   Store `seedPart1` locally.
+       2.  **Challenged Player's Action:**
+           *   Upon decrypting the challenge DM, extract `seedPart1`.
+           *   Generate `seedPart2` derived from an encoding of the *incoming* challenge event *as they received it* (using the same derivation method).
+           *   Include `seedPart2` in the encrypted payload of their acceptance DM.
+           *   Locally combine `seedPart1` (received) and their own `seedPart2` to form `finalSeed`.
+       3.  **Challenger Receives Acceptance:**
+           *   Upon decrypting the acceptance DM, extract `seedPart2`.
+           *   Combine locally stored `seedPart1` with received `seedPart2` to form `finalSeed`.
+       4.  **Final Seed Computation:**
+           *   Both players independently compute `finalSeed` (e.g., `seedPart1 + seedPart2`).
+       5.  **Game Initialization:**
+           *   This `finalSeed` seeds a PRNG (e.g., `mulberry32`) in `useGameInitialization.ts` for identical procedural generation.
+       **Key Files:** `ChallengeHandler.tsx` (seed exchange logic, DM payload updates), `App.tsx` (receives parts, computes final seed, passes to game), `GameScreen.tsx` (passes seed), `useGameLogic.ts` (passes seed), `useGameInitialization.ts` (uses seed).
+       **Current Status:** Implemented, but initial tests show game worlds are different, indicating an issue in the `finalSeed` generation/consistency. Debugging is focused on verifying the correct derivation, transmission, and combination of `seedPart1` and `seedPart2`.
      - [ ] Wagering (Target): Mandatory NUT-18.

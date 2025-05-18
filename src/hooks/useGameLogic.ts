@@ -28,7 +28,7 @@ export interface UseGameLogicProps {
     onGameEnd: (result: GameEndResult) => void;
     ndk?: NDK;
     matchId?: string;
-    activeGameSeed: string; // Added for deterministic game generation
+    activeGameSeed?: string; // Make optional
 }
 
 // Return value of the hook
@@ -59,7 +59,7 @@ export function useGameLogic({
     onGameEnd,
     ndk,
     matchId,
-    activeGameSeed,
+    activeGameSeed, // Now optional
 }: UseGameLogicProps): UseGameLogicReturn {
 
     // Extract needed settings
@@ -115,7 +115,20 @@ export function useGameLogic({
 
     // --- Hooks ---
     const shotTracerHandlers = useShotTracers(); // Tracer hook
-    const { levelData, regenerateLevel } = useGameInitialization(settings, activeGameSeed);
+
+    // Determine the seed to use for game initialization
+    const seedForInitialization = useMemo(() => {
+        if (mode === 'multiplayer' && activeGameSeed) {
+            console.log(`[useGameLogic] Using provided seed for multiplayer: ${activeGameSeed}`);
+            return activeGameSeed;
+        }
+        // For practice or if multiplayer seed is missing, generate a random one.
+        const randomSeed = Date.now().toString() + Math.random().toString().substring(2);
+        console.log(`[useGameLogic] Generating random seed for practice/fallback: ${randomSeed}`);
+        return randomSeed;
+    }, [mode, activeGameSeed]);
+
+    const { levelData, regenerateLevel } = useGameInitialization(settings, seedForInitialization);
 
     // --- Core Game Logic Callbacks (Defined BEFORE useMatterPhysics) ---
     const handleRoundCompletion = useCallback((winningPlayerIndex: 0 | 1 | null) => {

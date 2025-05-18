@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import NDK, { NDKUser } from '@nostr-dev-kit/ndk';
 import ChallengeHandler from '../ChallengeHandler';
 import { QRCodeReader } from '../QRCodeReader';
@@ -8,7 +8,7 @@ import { nip19 } from 'nostr-tools';
 interface LobbyScreenProps {
     ndk: NDK;
     currentUser: NDKUser;
-    onChallengeAccepted: (opponent: string, confirmedMatchId: string) => void;
+    onChallengeAccepted: (opponent: string, confirmedMatchId: string, seedPart1?: string, seedPart2?: string) => void;
     onBackToMenu: () => void;
 }
 
@@ -18,9 +18,8 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ ndk, currentUser, onChallenge
     
     const [recipientNpubOrHex, setRecipientNpubOrHex] = useState('');
     const [isScannerOpen, setIsScannerOpen] = useState(false);
-    const [showPermissionHelper, setShowPermissionHelper] = useState(false);
 
-    const handleScanSuccess = (scannedText: string) => {
+    const handleScanSuccess = useCallback((scannedText: string) => {
             console.log('Scanned QR Code:', scannedText);
             if (scannedText && scannedText.startsWith('nostr:npub1')) {
                 const potentialNpub = scannedText.substring(6);
@@ -37,36 +36,43 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ ndk, currentUser, onChallenge
                  console.warn('Scanned text is not in the expected format (nostr:npub1...):', scannedText);
                  alert('Scanned QR code does not contain a valid Nostr npub URI (nostr:npub1...). Try again.');
             }
-    };
+    }, []);
 
-    const handleScanError = (error: string) => {
-            setIsScannerOpen(false);
-            console.error('QR Scanner Error:', error);
-        let alertMessage = `QR Scan Error: ${error}`;
+    const handleScanError = useCallback((error: string) => {
+        console.error('QR Scanner Error (from QRCodeReader):', error);
+
+        let alertMessage: string | null = null; 
 
         if (error.includes('NotAllowedError')) {
-                alertMessage = "Camera access was denied. Please grant permission in your browser settings and try again.";
+            alertMessage = "Camera access was denied. Please grant permission in your browser settings and try again.";
+            setIsScannerOpen(false); 
         } else if (error.includes('NotFoundError')) {
-                 alertMessage = "No camera found on this device.";
+            alertMessage = "No camera found on this device.";
+            setIsScannerOpen(false); 
         } else if (error.includes('NotReadableError')) {
-                 alertMessage = "Could not access the camera. Another app or browser tab might be using it.";
+            alertMessage = "Could not access the camera. Another app or browser tab might be using it.";
+            setIsScannerOpen(false); 
         } else if (error.includes('secure context')) {
-                 alertMessage = "Camera access requires a secure connection (HTTPS). Please ensure the app is served over HTTPS.";
-            }
+            alertMessage = "Camera access requires a secure connection (HTTPS). Please ensure the app is served over HTTPS.";
+            setIsScannerOpen(false); 
+        } else if (error.toLowerCase().includes("no multi-format readers were able to detect the code") || error.toLowerCase().includes("qr code parse error")) {
+            console.warn('QR Scanner: No QR code found in the current frame or parse error.');
+        } else {
+            alertMessage = `QR Scan Error: ${error}`;
+            setIsScannerOpen(false);
+        }
             
+        if (alertMessage) {
             alert(alertMessage);
-    };
+        }
+    }, []);
 
     const openScanner = () => {
         if (window.location.protocol !== 'https:') {
              alert("Camera access requires a secure connection (HTTPS). Please ensure the app is served over HTTPS.");
              return;
         }
-        setShowPermissionHelper(true);
-        setTimeout(() => {
-            setIsScannerOpen(true);
-            setShowPermissionHelper(false);
-        }, 500); 
+        setIsScannerOpen(true);
     };
     
     return (
@@ -134,11 +140,6 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ ndk, currentUser, onChallenge
                          Scan QR
                      </button>
                  </div>
-                 {showPermissionHelper && (
-                    <p className="text-xs text-yellow-300 mb-2 text-center">
-                        Your browser will ask for camera permission to scan the code.
-                    </p>
-                 )}
                 <ChallengeHandler 
                     ndk={ndk} 
                     loggedInPubkey={currentUser.pubkey} 

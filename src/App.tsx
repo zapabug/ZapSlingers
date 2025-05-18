@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 // Use the standard hooks from the library
 // import { useNDK, useNDKInit } from '@nostr-dev-kit/ndk-hooks'
 // Import NDKNip46Signer
@@ -11,7 +11,7 @@ import './App.css'
 // Remove unused ChallengeHandler import
 // import { ChallengeHandler } from './components/ChallengeHandler'
 // import { PlayerHUD } from './components/ui_overlays/PlayerHUD'
-import GameScreen, { GameScreenProps } from './components/screens/GameScreen'; // Corrected import path
+import GameScreen from './components/screens/GameScreen'; // Corrected import path
 // import { NostrLogin } from 'nostr-login';
 // Import QRCode component
 import { QRCodeCanvas } from 'qrcode.react';
@@ -21,35 +21,21 @@ import { QRCodeCanvas } from 'qrcode.react';
 // Removed unused import
 // import { ChallengeHandler } from './components/ChallengeHandler'; 
 // Import LobbyScreen
-import LobbyScreen, { LobbyScreenProps } from './components/lobby/LobbyScreen';
+import LobbyScreen from './components/lobby/LobbyScreen';
 // Import the new screen components from the correct location
 // import MainMenuScreen from './components/MainMenuScreen'; // Commented out - File missing
 import PracticeScreen from './components/screens/PracticeScreen'; // Corrected import path
 import { isMobileDevice } from './utils/mobileDetection'; // <-- Import the utility
 import DeveloperSandboxScreen from './components/screens/DeveloperSandboxScreen'; // Import the new screen
-import { NDKUser, NDK } from '@nostr-dev-kit/ndk'; // Import NDKUser and NDK
+import NDK, { NDKUser } from '@nostr-dev-kit/ndk'; // Import NDKUser and NDK (NDK is default import)
 import { gameSettings } from './config/gameSettings'; // <-- Import gameSettings
-
-// Remove local relay definition
-// const explicitRelayUrls = [...] 
-
-// Removed AppProps interface
-// interface AppProps { ... }
-
-// Remove unused nsec.app bunker npub
-// const NSEC_APP_NPUB = 'npub1nsecausdtexskg4qfk7aezkh56z7n5h2u5epf79cyz34dl9s8jrsvc63kl';
-// Define nsec.app hex pubkey
-// const NSEC_APP_HEX_PUBKEY = '258c0814444344a9979816847bf9e371a8718e90bd51a777c7e952f41314a887';
-
-// Removed unused mock opponent pubkey
-// const MOCK_OPPONENT_PUBKEY = 'fa984bd7dbb282f07e16e7ae87b26a2a7b9b90b7246a44771f0cf5ae58018f52';
 
 // Define the Developer Npub and derive the Pubkey
 const DEV_NPUB = "npub10nxjs7e4vh7a05a0qz8u7x4kdtlq6nk5lugeczddk5l40x5kdysqt2e96x";
 let DEV_PUBKEY: string | null = null;
 try {
-    const devUser = new NDKUser({ npub: DEV_NPUB });
-    DEV_PUBKEY = devUser.pubkey;
+    const devUserForNpub = new NDKUser({ npub: DEV_NPUB });
+    DEV_PUBKEY = devUserForNpub.pubkey;
     if (!DEV_PUBKEY) {
         console.error("CRITICAL ERROR: Failed to derive developer pubkey from npub.");
     }
@@ -71,18 +57,6 @@ interface FullscreenElement extends HTMLElement {
 const ACTIVE_MATCH_ID_KEY = 'activeZapSlingersMatchId';
 const ACTIVE_OPPONENT_PUBKEY_KEY = 'activeZapSlingersOpponentPubkey';
 const ACTIVE_GAME_SEED_KEY = 'activeZapSlingersGameSeed'; // Key for persisting seed
-
-// Helper to derive a seed part from a nevent string (moved to top level for clarity)
-const deriveSeedPartFromNevent = (nevent: string): string => {
-    if (!nevent || typeof nevent !== 'string' || nevent.length < 16) {
-        console.warn(`[App Seed Gen] Invalid nevent for seed part derivation: '${nevent}'. Using fallback.`);
-        // Create a somewhat unique fallback string of 16 chars
-        const timestampPart = Date.now().toString().slice(-8);
-        const randomPart = Math.random().toString(36).substring(2, 10); // 8 chars
-        return (timestampPart + randomPart).slice(0, 16);
-    }
-    return nevent.slice(-16);
-};
 
 function App() { 
   // Initialize ndk-hooks with the singleton instance
@@ -123,6 +97,10 @@ function App() {
   const [matchId, setMatchId] = useState<string | null>(null);
   // State for the shared game seed
   const [activeGameSeed, setActiveGameSeed] = useState<string | null>(null);
+  // Debug state for seed generation - MOVED INSIDE App component
+  const [rawSeedPart1ForDebug, setRawSeedPart1ForDebug] = useState<string | null>(null);
+  const [rawSeedPart2ForDebug, setRawSeedPart2ForDebug] = useState<string | null>(null);
+  const [debugFinalSeed, setDebugFinalSeed] = useState<string | null>(null);
 
   // --- Fullscreen Request Handler (Moved here) ---
   const handleRequestFullscreen = () => {
@@ -246,51 +224,39 @@ function App() {
       clearActiveGameSession();
   }, [clearActiveGameSession]);
 
-  const handleChallengeAccepted = useCallback(( 
-      opponent: string, 
-      confirmedMatchId: string,
-      challengeNevent: string, // Nevent of the original challenge
-      acceptanceNevent: string // Nevent of the acceptance event itself
-    ) => {
-      console.log(`[App] Challenge accepted. Opponent: ${opponent}, Match ID: ${confirmedMatchId}`);
-      console.log(`[App] Received for seed gen: challengeNevent=${challengeNevent}, acceptanceNevent=${acceptanceNevent}`);
+  const handleChallengeAccepted = useCallback((part1: string, part2: string, incomingMatchId: string, remoteUserPubkey: string) => {
+    console.log(`[App Seed Gen] Received seed parts - Part1: '${part1}', Part2: '${part2}' for match ${incomingMatchId}`);
+    
+    // Store raw parts for debugging
+    setRawSeedPart1ForDebug(part1);
+    setRawSeedPart2ForDebug(part2);
 
-      const seedPart1 = deriveSeedPartFromNevent(challengeNevent);
-      const seedPart2 = deriveSeedPartFromNevent(acceptanceNevent);
-      
-      // Ensure canonical order for combining seed parts.
-      // For example, sort by lexicographical order of the parts themselves,
-      // or by comparing player pubkeys if roles (challenger/challenged) are not strictly fixed for ordering.
-      // Here, we'll concatenate in a fixed order: challenge-related first, then acceptance-related.
-      // This assumes challengeNevent is always from the "initiator" side of the seed pair, 
-      // and acceptanceNevent from the "responder" side.
-      const finalSeed = seedPart1 + seedPart2;
-      
-      console.log(`[App] Derived seed parts: Part1='${seedPart1}', Part2='${seedPart2}'. Final Seed: '${finalSeed}'`);
+    // Combine parts to form the final seed
+    const finalSeed = part1 + part2;
+    console.log(`[App Seed Gen] Combined final seed: '${finalSeed}'`);
 
-      setOpponentPubkey(opponent);
-      setMatchId(confirmedMatchId);
-      setActiveGameSeed(finalSeed); // Set the derived seed
-      
-      try {
-        localStorage.setItem(ACTIVE_MATCH_ID_KEY, confirmedMatchId);
-        localStorage.setItem(ACTIVE_OPPONENT_PUBKEY_KEY, opponent);
-        localStorage.setItem(ACTIVE_GAME_SEED_KEY, finalSeed); // Persist seed
-        console.log("[App] Saved active game session to localStorage.");
-      } catch (e) {
-          console.error("Failed to save active game session to localStorage", e);
-      }
-      setCurrentView('game');
+    // Store final seed for debugging
+    setDebugFinalSeed(finalSeed);
+
+    // Update game state
+    setOpponentPubkey(remoteUserPubkey);
+    setMatchId(incomingMatchId);
+    setActiveGameSeed(finalSeed); // Use the combined final seed
+
+    // Persist to localStorage
+    localStorage.setItem(ACTIVE_MATCH_ID_KEY, incomingMatchId);
+    localStorage.setItem(ACTIVE_OPPONENT_PUBKEY_KEY, remoteUserPubkey);
+    localStorage.setItem(ACTIVE_GAME_SEED_KEY, finalSeed);
+
+    setCurrentView('game');
   }, []);
 
   const handleGameEnd = useCallback(() => {
-      console.log("[App] Multiplayer game ended, returning to menu."); // Go back to menu after game
-      setOpponentPubkey(null);
-      setMatchId(null); // Clear match ID on game end
-      setActiveGameSeed(null); // Clear game seed
-      clearActiveGameSession();
-      setCurrentView('menu');
-  }, [clearActiveGameSession]);
+      console.log("[App] Game ended. Navigating back to menu.");
+      // Perform any game-specific cleanup if needed before navigating
+      // For example, clearing specific game state that isn't covered by handleBackToMenu
+      handleBackToMenu(); // Call the existing menu navigation and session cleanup
+  }, [handleBackToMenu]);
 
   const handleNip46Connect = useCallback(() => {
     if (isMobileDevice()) {
@@ -323,6 +289,7 @@ function App() {
 
         // NIP-46 QR Code Display (Desktop Only)
         if (nip46Status === 'waiting_for_scan' && nip46AuthUrl && !isMobileDevice()) {
+             console.log("[App NIP-46 QR] Displaying NIP-46 QR for authUrl:", nip46AuthUrl);
              return (
                 // Center content, add padding for mobile
                 <div className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 text-center">
@@ -458,24 +425,52 @@ function App() {
             </div>
           );
         case 'practice':
-          return <PracticeScreen ndk={ndk} currentUser={currentUser} onBackToMenu={handleBackToMenu} settings={gameSettings} />;
+          return <PracticeScreen ndk={ndk} currentUser={currentUser} onBackToMenu={handleBackToMenu} />;
         case 'lobby':
           return <LobbyScreen ndk={ndk} currentUser={currentUser} onChallengeAccepted={handleChallengeAccepted} onBackToMenu={handleBackToMenu} />;
         case 'game':
-          if (opponentPubkey && matchId && ndk && currentUser && activeGameSeed) {
-            return <GameScreen 
-                      matchId={matchId} 
-                      opponentPubkey={opponentPubkey} 
-                      currentUser={currentUser} 
-                      ndk={ndk} 
-                      onBackToMenu={handleBackToMenu} 
-                      onGameEnd={handleGameEnd}
-                      activeGameSeed={activeGameSeed}
-                    />;
-          } else {
-            console.warn("[App Render] Trying to render game but opponentPubkey or matchId is undefined");
-            return <div className="flex items-center justify-center h-full w-full">Redirecting to menu...</div>;
+          if (opponentPubkey && matchId && activeGameSeed && currentUser && ndk) {
+            return (
+              <>
+                <GameScreen
+                  ndk={ndk} // Pass NDKProvider's NDK
+                  currentUser={currentUser} // Pass current user NDKUser object
+                  opponentPubkey={opponentPubkey} // Pass opponent's hex pubkey
+                  matchId={matchId}
+                  settings={gameSettings} // Pass gameSettings
+                  mode="multiplayer"
+                  activeGameSeed={activeGameSeed} // Pass the seed
+                  onGameEnd={handleGameEnd} // Pass game end handler
+                  onBackToMenu={handleBackToMenu} // Pass back to menu handler
+                />
+                {/* Debug Seed Info Display */}
+                <div style={{
+                  position: 'absolute',
+                  bottom: '10px',
+                  left: '10px',
+                  backgroundColor: 'rgba(0,0,0,0.7)',
+                  color: 'white',
+                  padding: '10px',
+                  borderRadius: '5px',
+                  zIndex: 10000,
+                  fontSize: '12px',
+                  fontFamily: 'monospace'
+                }}>
+                  <p>DEBUG SEED INFO:</p>
+                  <p>Part1 (from C): {rawSeedPart1ForDebug}</p>
+                  <p>Part2 (from P2): {rawSeedPart2ForDebug}</p>
+                  <p>Final Seed: {debugFinalSeed}</p>
+                  <p>Match ID: {matchId}</p>
+                  <p>Opponent: {opponentPubkey?.substring(0,10)}...</p>
+                </div>
+              </>
+            );
           }
+          // If conditions aren't met, show a fallback or redirect
+          // This case should ideally not be reached if logic is correct
+          console.warn("[App Render] Fallback in game view: Missing required props for GameScreen. Navigating to menu.");
+          handleBackToMenu(); // Navigate back to menu to prevent broken state
+          return null; // Or a loading/error component
         case 'dev_sandbox':
           if (currentUser && ndk && currentUser.pubkey === DEV_PUBKEY) {
             return <DeveloperSandboxScreen ndk={ndk} currentUser={currentUser} onBackToMenu={handleBackToMenu} />;

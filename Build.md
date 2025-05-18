@@ -21,8 +21,9 @@
    - **Zapslingers Rules (Partial):** Basic HP system (as resource), ability selection UI/logic functional. Standard projectile hits trigger round win callback. **Core game logic managed by `useGameLogic` hook.**
    - **Practice Mode:** Implemented (`PracticeScreen` + `useGameLogic`): turn-based, best-of-3 rounds, scoring, HP tie-breaker, alternating start player, opponent Npub display. - ***Status: Refactored, needs testing.***
    - **Authentication (`useAuth`):** Centralized authentication logic via custom `useAuth` hook. Supports NIP-07 and NIP-46 flows.
-   - **Lobby (`LobbyScreen`):** Basic lobby structure exists.
-   - **Challenges (`ChallengeHandler`):** Basic Nostr DM challenge sending/receiving implemented. **Currently debugging challenger not transitioning to GameScreen.**
+   - **Lobby (`LobbyScreen`):** Basic lobby structure exists. QR Code reader for npub input is functional.
+   - **Challenges (`ChallengeHandler`):** Nostr DM challenge sending/receiving implemented and **stable. Both players reliably transition to GameScreen.**
+   - **Seed Generation (Deterministic World):** "Two-Way Seed Part Exchange in Payload" strategy implemented in `ChallengeHandler.tsx` and `App.tsx`. **Current Issue: `finalSeed` computed by clients is not identical, leading to desynchronized game worlds (eventmismatch). Detailed logging in place.**
    - **Multiplayer Sync (Basic - IGO Style):** Fire actions synchronized via Nostr events (`kind:30079`) using `useGameLogic` and manual NDK calls. `GameScreen` refactored to use `useGameLogic`.
 
    **Target Features (To Be Implemented/Completed):**
@@ -154,10 +155,8 @@
 
 **9. Next Steps:**
    - **Integration & Testing (Current Focus):**
-     - **Lobby/Challenge Flow:** Resolve issue where challenger does not transition to `GameScreen` after opponent accepts DM. (Top Priority - NIP-07 focus)
-        - **Update (2024-05-15):** Identified that `LobbyScreen.tsx` was re-defining the `onChallengeAccepted` callback passed to `ChallengeHandler.tsx`, causing it to have an unstable identity. This triggered premature cleanup of `ChallengeHandler`'s state, preventing the challenger from processing the acceptance DM. 
-        - **Fix Applied (2024-05-15):** `LobbyScreen.tsx` now passes the `onChallengeAccepted` prop (received from `App.tsx`) directly to `ChallengeHandler`. This is expected to stabilize the prop and resolve the issue.
-        - **Status (2024-05-15):** Awaiting test results for this fix.
+     - **Seed Synchronization (PRIMARY FOCUS):** Resolve the `finalSeed` mismatch issue (`eventmismatch`) to ensure both clients generate identical game worlds. Debug using existing logs in `ChallengeHandler.tsx` and `App.tsx` that trace `nevent` strings and derived seed parts.
+     - **Lobby/Challenge Flow:** **Considered STABLE.**
      - **Practice Mode:** Test functionality after `useGameLogic` refactor.
      - **Camera/Viewport:** Thoroughly test new centered dynamic zoom behavior.
      - **SLINGGER Placement:** Verify refined placement logic.
@@ -349,48 +348,19 @@
     *   This investigation is ongoing to determine if the issue stems from canvas size propagation, Matter.js render options, CSS/DOM layout, game view factor misconfiguration, virtual world dimension misalignment, browser quirks, or UI overlays obscuring content.
     *   **Virtual Aspect Ratio Change (Attempted Fix for Pillarboxing):** Updated `VIRTUAL_WIDTH` in `src/config/gameSettings.ts` from 3600 to 3200 (keeping `VIRTUAL_HEIGHT` at 1800) to change the virtual world aspect ratio from 2:1 to 16:9. This was an attempt to better align with typical screen aspect ratios. **Outcome:** This change did not resolve the pillarboxing. The issue is now suspected to be primarily with the HTML canvas element in `GameRenderer.tsx` not being styled to 100% width of its container, or its container(s) (e.g., in `App.tsx`) not being full-width.
 
-## Project Update & Review (May 17, 2024, ~12:30 PM)
+## Project Update & Review (May 17, 2024, ~1:55 PM)
 
-### Recent Debugging & Changes:
+### QR Code Reader Debugging (`LobbyScreen.tsx` & `QRCodeReader.tsx`):
 
-*   **HTTPS & Asset Loading (Mobile):**
-    *   Successfully configured Vite dev server for HTTPS using `basicSsl()` plugin and `host: '0.0.0.0'`.
-    *   Modified `src/utils/assetPath.ts` to correctly resolve asset paths when the dev server is accessed via IP address.
-*   **Challenge Flow & Game Entry:**
-    *   The core challenge flow (`ChallengeHandler.tsx`) is stable for NIP-07, with both players transitioning to `GameScreen`.
-    *   ESLint warnings in `ChallengeHandler.tsx` (related to `useEffect` deps) were addressed post-fix of the primary prop identity issue.
-*   **Deterministic Seed Generation (Primary Current Focus):**
-    *   **Strategy:** "Two-Way Seed Part Exchange in Payload" is being implemented to ensure both players initialize their game with the same seed, leading to identical procedural generation of game elements.
-        *   Challenger sends `seedPart1` (derived from its challenge `nevent`) in the challenge DM payload.
-        *   Challenged receives `seedPart1`, derives `seedPart2` (from its perspective of the challenge `nevent`), and sends `seedPart2` back in the acceptance DM payload.
-        *   Both clients combine `seedPart1` and `seedPart2` to form the `finalSeed`.
-    *   **Implementation:**
-        *   `ChallengeHandler.tsx` is the main file for this logic: modifying DM payloads, deriving/extracting seed parts, and passing them via `onChallengeAccepted`.
-        *   `App.tsx` receives seed parts, computes `finalSeed`, and passes it to `GameScreen` -> `useGameLogic` -> `useGameInitialization`.
-        *   `useGameInitialization.ts` uses this seed with `mulberry32` PRNG.
-        *   A helper `deriveSeedPartFromString` (e.g., `nevent.slice(-16)`) is used.
-        *   Linter errors in `ChallengeHandler.tsx` concerning payload typing and the missing helper have been addressed.
-*   **Development Environment & Logging:**
-    *   Verbose logging in `GameRenderer.tsx` commented out.
-    *   Resolved "no space left on device" error.
-
-### Current Issues & Next Steps:
-
-*   **Verify Game Generation Synchronization (TOP PRIORITY):**
-    *   **Issue:** Ensure the implemented seed mechanism results in identical game worlds for both players.
-    *   **Next Step:** Thoroughly test the seed exchange and game initialization. Confirm that planet placements, sizes, ship positions, etc., are identical on both clients.
-*   **Missing UI Controls (After Seed Sync):**
-    *   **Issue (PC):** Keyboard controls non-functional.
-    *   **Issue (Mobile):** Joystick/action buttons non-functional.
-    *   **Next Step:** Investigate `GameScreen.tsx` and UI components (`AimingInterface.tsx`, `ActionButtons.tsx`) for rendering/logic errors.
-*   **IGO Gameplay (After Seed Sync & Controls):**
-    *   **Next Step:** Test and refine basic IGO fire action synchronization on the now-identical game worlds.
-*   **Overall Stability & Refinement:**
-    *   Continue refining `useGameLogic.ts` for the full IGO turn-based flow.
-
-### Outlook:
-
-The project has successfully stabilized the Lobby-to-GameScreen transition for NIP-07 users. The current critical path is the implementation and verification of the deterministic seed generation mechanism. Once players reliably see the same game world, attention can shift to restoring UI controls and then advancing the IGO multiplayer gameplay logic.
+*   **Initial Problem:** The in-game QR code *reader* (for scanning an opponent's npub to initiate a challenge) was failing to bring up the camera. Errors like "QR code parse error" or "No barcode or QR code found" appeared before the camera UI was visible, and sometimes a "double video area" or loop was observed.
+*   **Debugging Steps & Fixes:** (Summary - details in Planning.md)
+    *   Extensive logging, simplified `LobbyScreen` logic, correct `videoConstraints` (rear camera first), stable callbacks (`useCallback`), refined error handling, and robust `useEffect` cleanup in `QRCodeReader.tsx` were key.
+*   **Outcome & Current Status (As of May 17, 1:55 PM - Confirmed by User):**
+    *   The QR code reader is now working as intended.
+    *   The camera opens correctly, successfully defaulting to the rear camera first.
+    *   Scanning npub QR codes is functional.
+    *   Previous concerns about a "double video area" are resolved; the scanner UI appears correctly.
+    *   The user experience for initiating a scan is significantly improved (e.g., requiring fewer clicks).
 
 ## Game UI Enhancements
 
@@ -443,3 +413,17 @@ The project has successfully stabilized the Lobby-to-GameScreen transition for N
 ### Outlook:
 
 Significant progress has been made in stabilizing the challenge flow and resolving critical asset loading issues for cross-device testing. The immediate priorities are to ensure both players experience the *same* game world and have functional controls. After these foundational elements are in place, the focus can shift back to implementing the full Zapslingers gameplay rules and refining the multiplayer experience.
+
+## Project Update & Review (July 16, 2024, 2:45 PM)
+
+### DM Challenge Flow & Seed Generation Status:
+
+*   **Challenge Flow (`ChallengeHandler.tsx`):**
+    *   **Status: STABLE.** The Nostr DM-based challenge and acceptance mechanism is now reliable. Both the challenger and the challenged player consistently transition from the `LobbyScreen` to the `GameScreen` upon successful handshake.
+*   **Seed Generation for Deterministic Game Worlds:**
+    *   **Strategy Implemented:** The "Two-Way Seed Part Exchange in Payload" is in place. `seedPart1_ChallengerPerspective` is derived by the challenger from their outgoing challenge `nevent` and sent in the DM. `seedPart2_receiverPerspective` is derived by the challenged player from the `nevent` of the challenge event *as they received it* and sent back in the acceptance DM.
+    *   **Current Issue:** Despite the successful exchange of these two seed parts, the final combined `activeGameSeed` (computed in `App.tsx`) is not identical on both clients. This leads to different planet placements and game world configurations (the `eventmismatch` problem).
+    *   **Debugging:** Detailed console logs in `ChallengeHandler.tsx` trace the `nevent` strings and derived seed parts at each stage of the exchange. These logs are crucial for pinpointing why the `finalSeed` is diverging.
+*   **Next Immediate Focus:**
+    *   **Resolve `finalSeed` Mismatch:** The top priority is to debug why the `activeGameSeed` is not synchronized. This involves analyzing the logged seed parts and their combination process on both clients to ensure `useGameInitialization.ts` uses an identical seed.
+    *   Once the seed is synchronized, testing of UI controls and basic IGO fire sync will resume.
