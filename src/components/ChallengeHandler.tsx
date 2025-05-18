@@ -10,7 +10,6 @@ interface StoredChallenge {
     eventIdHash: string;
     eventNevent: string;
     timestamp: number;
-    challengeSeedPart?: string; // Challenger's own seed part derived from their sent challenge nevent
 }
 
 // Add new interface for active received challenge state
@@ -18,7 +17,6 @@ interface ActiveReceivedChallenge {
     challengerPubkey: string;
     challengeIdHash: string;
     challengeNevent: string;
-    receivedChallengeSeedPart?: string; // Seed part received from the challenger
 }
 
 interface ChallengeHandlerProps {
@@ -26,9 +24,8 @@ interface ChallengeHandlerProps {
     loggedInPubkey: string;
     onChallengeAccepted: (
         opponentPubkey: string,
-        matchId: string, 
-        seedPart1: string,
-        seedPart2: string
+        challengeId: string,
+        acceptanceId: string
     ) => void;
     recipientNpubOrHex: string;
     setRecipientNpubOrHex: (value: string) => void;
@@ -37,8 +34,8 @@ interface ChallengeHandlerProps {
 // NIP-07 doesn't expose methods on the signer object itself, but globally via window.nostr
 // type Nip04CapableStandard = { decrypt: (pubkey: string, ciphertext: string) => Promise<string>; encrypt: (pubkey: string, plaintext: string) => Promise<string>; };
 
-function hasNip04Wrapper(signer: NDKSigner): signer is NDKSigner & Nip04CapableWrapper {
-    return signer &&
+function hasNip04Wrapper(signer: NDKSigner | undefined): signer is NDKSigner & Nip04CapableWrapper {
+    return !!signer && // Ensure signer is not undefined
            'nip04' in signer &&
            // eslint-disable-next-line @typescript-eslint/no-explicit-any
            typeof (signer as any).nip04?.decrypt === 'function' &&
@@ -60,27 +57,22 @@ function hasNip04StandardGlobal(): boolean {
 
 // Type Guard for NIP-44 support (Likely only on wrapper)
 // Define interface for expected structure
-type Nip44Capable = { nip44: { decrypt: (pubkey: string, ciphertext: string) => Promise<string>; encrypt: (pubkey: string, plaintext: string) => Promise<string>; } };
-function hasNip44(signer: NDKSigner): signer is NDKSigner & Nip44Capable {
-    return signer &&
-           'nip44' in signer &&
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-           typeof (signer as any).nip44?.decrypt === 'function' &&
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-           typeof (signer as any).nip44?.encrypt === 'function';
-}
+// type Nip44Capable = { nip44: { decrypt: (pubkey: string, ciphertext: string) => Promise<string>; encrypt: (pubkey: string, plaintext: string) => Promise<string>; } };
+// function hasNip44(signer: NDKSigner): signer is NDKSigner & Nip44Capable {
+//     return signer &&
+//            'nip44' in signer &&
+//             // eslint-disable-next-line @typescript-eslint/no-explicit-any
+//            typeof (signer as any).nip44?.decrypt === 'function' &&
+//             // eslint-disable-next-line @typescript-eslint/no-explicit-any
+//            typeof (signer as any).nip44?.encrypt === 'function';
+// }
 
 interface ChallengePayload {
     type: 'challenge';
-    seedPart1_challengerPerspective?: string; // Challenger's contribution from their own nevent
 }
 
 interface AcceptPayload {
     type: 'accept';
-    // Echo back the seed part the challenger originally sent (derived from challenger's nevent)
-    seedPart1_challengerPerspective_echo?: string; 
-    // The seed part derived by the challenged player from the nevent as they received it
-    seedPart2_receiverPerspective?: string;       
 }
 
 // --- Constants ---
@@ -88,14 +80,14 @@ const CHALLENGE_EXPIRY_MS = 3 * 60 * 1000;
 const LOCALSTORAGE_KEY = 'Zapslingers_active_sent_challenge';
 
 // Helper function to derive a seed part from a string
-const deriveSeedPartFromString = (str: string | undefined): string | undefined => {
-    if (!str || str.length < 16) {
-        // Fallback for very short or undefined strings, though nevent should be long enough
-        const minLengthFallback = "0123456789abcdef"; // A consistent 16-char fallback
-        return str ? str.padEnd(16, '0').slice(-16) : minLengthFallback;
-    }
-    return str.slice(-16);
-};
+// const deriveSeedPartFromString = (str: string | undefined): string | undefined => {
+//     if (!str || str.length < 16) {
+//         // Fallback for very short or undefined strings, though nevent should be long enough
+//         const minLengthFallback = "0123456789abcdef"; // A consistent 16-char fallback
+//         return str ? str.padEnd(16, '0').slice(-16) : minLengthFallback;
+//     }
+//     return str.slice(-16);
+// };
 
 export default function ChallengeHandler({
     ndk,
@@ -144,6 +136,7 @@ export default function ChallengeHandler({
         } catch (e) {
             console.error("[ChallengeHandler] Failed to remove item from localStorage:", e);
         }
+        setActiveReceivedChallenge(null);
     }, []);
 
     const clearReceivedChallengeState = useCallback(() => {
@@ -152,14 +145,6 @@ export default function ChallengeHandler({
             receivedChallengeTimeoutRef.current = null;
         }
         setActiveReceivedChallenge(null);
-    }, []);
-
-    const clearTimeouts = useCallback(() => {
-        // Only clear refs, state/localStorage handled by specific clear functions
-        if (sentChallengeTimeoutRef.current) clearTimeout(sentChallengeTimeoutRef.current);
-        if (receivedChallengeTimeoutRef.current) clearTimeout(receivedChallengeTimeoutRef.current);
-        sentChallengeTimeoutRef.current = null;
-        receivedChallengeTimeoutRef.current = null;
     }, []);
 
     // --- Effect to Load Pending Challenge on Mount ---
@@ -214,189 +199,133 @@ export default function ChallengeHandler({
 
     // WRAP handleDMEvent in useCallback
     const handleDMEvent = useCallback(async (event: NDKEvent) => {
-        if (!loggedInPubkey || event.pubkey === loggedInPubkey) return;
-
-        console.log('[ChallengeHandler] Received potential DM event:', event.encode());
-        try {
-            const ciphertext = event.content;
-            const isLikelyNip04 = ciphertext.includes("?iv=");
-            let decryptedContent: string | undefined;
-
-            const currentSigner = ndk?.signer;
-
-            if (!currentSigner && !hasNip04StandardGlobal()) {
-                console.warn("[ChallengeHandler] No active signer or NIP-04 capability found for decryption.");
-                return;
-            }
-
-            if (isLikelyNip04) {
-                console.log("[ChallengeHandler] Detected NIP-04 format. Checking signer capability...");
-                if (currentSigner && hasNip04Wrapper(currentSigner)) {
-                    console.log(`[ChallengeHandler] Attempting manual NIP-04 decrypt with Wrapper signer for sender ${event.pubkey}`);
-                    decryptedContent = await currentSigner.nip04.decrypt(event.pubkey, ciphertext);
-                    console.log("[ChallengeHandler] Manual NIP-04 decryption successful (Wrapper).");
-                } else if (hasNip04StandardGlobal()) {
-                    console.log(`[ChallengeHandler] Attempting manual NIP-04 decrypt with Standard NIP-07 (window.nostr) for sender ${event.pubkey}`);
-                    if (!window.nostr?.nip04?.decrypt) throw new Error("window.nostr.nip04.decrypt not available");
-                    decryptedContent = await window.nostr.nip04.decrypt(event.pubkey, ciphertext);
-                    console.log("[ChallengeHandler] Manual NIP-04 decryption successful (Standard Global).");
-                } else {
-                    console.warn("[ChallengeHandler] Signer or environment does not support NIP-04 decryption.");
-                    return;
-                }
-            } else {
-                console.log("[ChallengeHandler] Detected non-NIP-04 format (assuming NIP-44). Checking signer capability...");
-                if (currentSigner && hasNip44(currentSigner)) {
-                    console.log(`[ChallengeHandler] Attempting manual NIP-44 decrypt with signer for sender ${event.pubkey}`);
-                    decryptedContent = await currentSigner.nip44.decrypt(event.pubkey, ciphertext);
-                    console.log("[ChallengeHandler] Manual NIP-44 decryption successful.");
-                } else {
-                    console.warn("[ChallengeHandler] Current signer does not support NIP-44 decryption for this content.");
-                    return;
-                }
-            }
-
-            if (decryptedContent === undefined) {
-                console.warn("[ChallengeHandler] Decryption failed or did not produce content for event:", event.encode());
-                return;
-            }
-
-            const content = decryptedContent.trim();
-            let payload: ChallengePayload | AcceptPayload | null = null;
-            try {
-                const parsed = JSON.parse(content);
-                if (parsed && (parsed.type === 'challenge' || parsed.type === 'accept')) {
-                    payload = parsed as ChallengePayload | AcceptPayload;
-                }
-            } catch { /* Ignore if not JSON, payload remains null */ }
-
-            const challengeETagValue = event.tags.find(t => t[0] === 'e')?.[1];
-            const challengeTTagValue = event.tags.find(t => t[0] === 't')?.[1];
-            console.log(`[ChallengeHandler] DM Event ${event.encode()} Tags:`, JSON.stringify(event.tags), "Found e-tag value:", challengeETagValue, "Found t-tag value:", challengeTTagValue);
-
-            // <-- Use refs instead of state variables here
-            const currentActiveSentChallenge = activeSentChallengeRef.current;
-            const currentActiveReceivedChallenge = activeReceivedChallengeRef.current;
-
-            // Add this log for diagnostics
-            console.log('[ChallengeHandler] Checking DM. currentActiveSentChallenge:', JSON.stringify(currentActiveSentChallenge), 'currentActiveReceivedChallenge:', JSON.stringify(currentActiveReceivedChallenge), 'event.pubkey:', event.pubkey, 'challengeETagValue:', challengeETagValue, 'challengeTTagValue:', challengeTTagValue, 'payload:', payload, 'content:', content);
-
-            const sentChallenge = activeSentChallengeRef.current; // Use a local var for clarity
-            const isPubkeyMatch = sentChallenge && event.pubkey === sentChallenge.recipientPubkey;
-            const isEventIdHashMatch = sentChallenge && challengeETagValue && challengeETagValue === sentChallenge.eventIdHash;
-
-            // Added Log for PC RCV ACCEPT
-            if (sentChallenge) {
-                console.log(`[PC RCV ACCEPT] Comparing: Stored Challenge ID Hash: ${sentChallenge.eventIdHash} vs Received e-tag from acceptance: ${challengeETagValue}`);
-            }
-
-            console.log("######## PHONE DEBUG ACCEPTANCE CONDITION (WHEN PC ACCEPTS) ########");
-            console.log("sentChallenge exists:", !!sentChallenge);
-            if (sentChallenge) {
-                console.log("  event.pubkey (from incoming DM):", event.pubkey);
-                console.log("  sentChallenge.recipientPubkey (PC's target for the challenge):", sentChallenge.recipientPubkey);
-                console.log("  sentChallenge.eventIdHash (stored by PC for its challenge):", sentChallenge.eventIdHash);
-                console.log("  challengeETagValue (from incoming DM's 'e' tag):", challengeETagValue);
-            }
-            console.log("CALCULATED isPubkeyMatch:", isPubkeyMatch);
-            console.log("CALCULATED isEventIdHashMatch (using e-tag vs stored hash):", isEventIdHashMatch);
-            console.log("Overall Condition that needs to be true:", sentChallenge && isPubkeyMatch && isEventIdHashMatch);
-            console.log("######################################################################");
-
-            // Attempt to process as an ACCEPTANCE first
-            if (sentChallenge && isPubkeyMatch && isEventIdHashMatch) {
-                // ADD MORE LOGS HERE FOR DEBUGGING
-                console.log("[ChallengeHandler] DEBUG ACCEPTANCE BLOCK ENTERED. Event:", event.encode());
-                console.log("[ChallengeHandler] DEBUG sentChallenge.recipientPubkey:", sentChallenge.recipientPubkey, "vs event.pubkey:", event.pubkey, "Match:", event.pubkey === sentChallenge.recipientPubkey);
-                console.log("[ChallengeHandler] DEBUG challengeETagValue (from 'e' tag):", challengeETagValue, "vs sentChallenge.eventIdHash:", sentChallenge.eventIdHash, "Match:", challengeETagValue === sentChallenge.eventIdHash);
-                console.log("[ChallengeHandler] DEBUG payload:", JSON.stringify(payload));
-                console.log("[ChallengeHandler] DEBUG content:", content);
-
-                const isAcceptPayload = payload && payload.type === 'accept';
-                const isAcceptMessage = isAcceptPayload || content.toLowerCase() === 'accept';
-                console.log("[ChallengeHandler] DEBUG isAcceptMessage:", isAcceptMessage, "isAcceptPayload:", isAcceptPayload, "content.toLowerCase() === 'accept':", (content.toLowerCase() === 'accept'));
-
-                if (isAcceptMessage) {
-                    console.log(`[ChallengeHandler] Received ACCEPTANCE ${event.encode()} for our challenge (Hash: ${sentChallenge.eventIdHash}, Nevent: ${sentChallenge.eventNevent}) from ${event.pubkey}`);
-                    const opponentPubkey = sentChallenge.recipientPubkey;
-                    const matchIdentifier = sentChallenge.eventIdHash;
-                    
-                    const echoed_seedPart1 = (payload && payload.type === 'accept') ? payload.seedPart1_challengerPerspective_echo : undefined;
-                    const seedPart2_from_acceptor_payload = (payload && payload.type === 'accept') ? payload.seedPart2_receiverPerspective : undefined;
-
-                    const original_seedPart1_challenger_stored = sentChallenge.challengeSeedPart;
-
-                    console.log(`[ChallengeHandler DM] Acceptance seeds: echoed_seedPart1: ${echoed_seedPart1}, seedPart2_from_acceptor_payload: ${seedPart2_from_acceptor_payload}, original_seedPart1_challenger_stored: ${original_seedPart1_challenger_stored}`);
-
-                    if (echoed_seedPart1 !== original_seedPart1_challenger_stored) {
-                        console.warn(`[ChallengeHandler DM] Seed part mismatch! Echoed P1: ${echoed_seedPart1}, Original P1: ${original_seedPart1_challenger_stored}. Using original for game seed.`);
-                    }
-
-                    clearSentChallengeState();
-                    onChallengeAccepted(
-                        opponentPubkey, 
-                        matchIdentifier, 
-                        original_seedPart1_challenger_stored || (deriveSeedPartFromString(undefined) as string), 
-                        seedPart2_from_acceptor_payload || (deriveSeedPartFromString(undefined) as string)
-                    );
-                    return; 
-                } else {
-                    console.log(`[ChallengeHandler] DM from ${event.pubkey} matched sent challenge (Hash: ${sentChallenge.eventIdHash}) via 'e' tag, BUT IS_ACCEPT_MESSAGE WAS FALSE. Content:`, content, "Payload:", payload);
-                }
-            } else {
-                // Log which part of the outer condition failed
-                console.log("[ChallengeHandler] DEBUG ACCEPTANCE BLOCK SKIPPED. Event:", event.encode(), "Reason for skip was one of the 'false' flags logged above in ### PHONE DEBUG ###. Double check the Overall Condition value.");
-            }
-
-            // If NOT a valid acceptance, try to process as a new CHALLENGE OFFER
-            const isChallengePayload = payload && payload.type === 'challenge';
-            const isChallengeMessage = isChallengePayload || content.toLowerCase() === 'challenge';
-            if (isChallengeMessage) {
-                // It's a challenge message. Now check if we can accept a new challenge.
-                if (!currentActiveSentChallenge && !currentActiveReceivedChallenge) {
-                    // Added Log for PHONE RCV CHALLENGE
-                    console.log(`[PHONE RCV CHALLENGE] Received Challenge. Event ID: ${event.id}, Nevent: ${event.encode()}. This ID will be used in 'e-tag' of acceptance.`);
-                    
-                    clearReceivedChallengeState(); // Clear any lingering received timeout
-
-                    const seedPart1_from_challenger_payload = (payload && payload.type === 'challenge') ? payload.seedPart1_challengerPerspective : undefined;
-                    console.log(`[ChallengeHandler DM] Extracted seedPart1_challengerPerspective from challenge payload: ${seedPart1_from_challenger_payload}`);
-
-                    const newReceivedChallenge: ActiveReceivedChallenge = {
-                        challengerPubkey: event.pubkey,
-                        challengeIdHash: event.id,
-                        challengeNevent: event.encode(),
-                        receivedChallengeSeedPart: seedPart1_from_challenger_payload // Store the extracted seed part
-                    };
-                    setActiveReceivedChallenge(newReceivedChallenge);
-
-                    receivedChallengeTimeoutRef.current = setTimeout(() => {
-                        console.log(`[ChallengeHandler] Incoming challenge ${event.encode()} (Hash: ${event.id}) expired.`);
-                        setActiveReceivedChallenge(current => (current?.challengeIdHash === newReceivedChallenge.challengeIdHash ? null : current));
-                        receivedChallengeTimeoutRef.current = null;
-                    }, CHALLENGE_EXPIRY_MS);
-                } else {
-                    console.log(`[ChallengeHandler] Ignoring new challenge ${event.encode()} from ${event.pubkey} while already in an active challenge state (Sent: ${!!currentActiveSentChallenge}, Received: ${!!currentActiveReceivedChallenge}). t-tag presence: ${!!challengeTTagValue}`);
-                }
-                return; // Processed (or ignored) as a challenge offer
-            }
-
-            // If it's neither a valid acceptance for a challenge we sent, nor a recognizable challenge offer to us
-            console.log(`[ChallengeHandler] DM ${event.encode()} from ${event.pubkey} was not a recognized acceptance for an active sent challenge, nor a new challenge offer. Content:`, content, "Payload:", payload, "e-tag:", challengeETagValue, "t-tag:", challengeTTagValue);
-
-        } catch (err) {
-            console.error(`[ChallengeHandler] Failed to process DM ${event.encode()}:`, err);
+        console.log("[ChallengeHandler] handleDMEvent: Received DM event. Event ID:", event.id, "Author:", event.pubkey, "Created_at:", event.created_at);
+        console.log("[ChallengeHandler DEBUG] Current loggedInPubkey:", loggedInPubkey);
+        console.log("[ChallengeHandler DEBUG] Current activeSentChallengeRef.current:", activeSentChallengeRef.current);
+        console.log("[ChallengeHandler DEBUG] Current activeReceivedChallengeRef.current:", activeReceivedChallengeRef.current);
+        
+        // Ignore events older than a certain threshold (e.g., 5 minutes) to prevent processing stale DMs
+        const fiveMinutesAgo = Math.floor(Date.now() / 1000) - (5 * 60);
+        if (event.created_at && event.created_at < fiveMinutesAgo) {
+            console.log(`[ChallengeHandler] Ignoring old DM event ${event.id} from ${new Date(event.created_at * 1000).toISOString()}`);
+            return;
         }
-    }, [
-        // Add ALL dependencies read inside handleDMEvent
-        loggedInPubkey,
-        ndk,
-        // activeSentChallenge, // REMOVE
-        // activeReceivedChallenge, // REMOVE
-        clearSentChallengeState, // Keep (stable callback)
-        onChallengeAccepted,     // Keep (prop)
-        clearReceivedChallengeState // Keep (stable callback)
-    ]);
+
+        // Ensure the event is for the logged-in user
+        const pTag = event.tags.find(tag => tag[0] === 'p');
+        if (!pTag || pTag[1] !== loggedInPubkey) {
+            console.log(`[ChallengeHandler] Ignoring DM event ${event.id} not addressed to loggedInPubkey ${loggedInPubkey}. Addressed to: ${pTag ? pTag[1]: 'unknown'}`);
+            return;
+        }
+        
+        // Attempt to decrypt
+        let decryptedContent: string | undefined;
+        const remotePubkey = event.pubkey; // The sender of this DM
+
+        try {
+            const signer = ndk.signer;
+            if (hasNip04Wrapper(signer)) {
+                console.log(`[ChallengeHandler] Attempting NIP-04 decryption with signer wrapper for event ${event.id} from ${remotePubkey}`);
+                decryptedContent = await signer.nip04.decrypt(remotePubkey, event.content);
+            } else if (hasNip04StandardGlobal()) {
+                console.log(`[ChallengeHandler] Attempting NIP-04 decryption with window.nostr for event ${event.id} from ${remotePubkey}`);
+                decryptedContent = await window.nostr!.nip04!.decrypt(remotePubkey, event.content);
+            } else {
+                throw new Error("NIP-04 decryption capability not found.");
+            }
+            console.log(`[ChallengeHandler] Decryption successful for event ${event.id}. Decrypted content:`, decryptedContent);
+        } catch (e) {
+            console.error(`[ChallengeHandler] Failed to decrypt DM event ${event.id} from ${remotePubkey}:`, e);
+            setError(`Failed to decrypt message from ${remotePubkey}.`);
+            return;
+        }
+
+        if (!decryptedContent) {
+            console.warn(`[ChallengeHandler] Decryption resulted in undefined content for event ${event.id}.`);
+            return;
+        }
+
+        let payload;
+        try {
+            payload = JSON.parse(decryptedContent);
+            console.log(`[ChallengeHandler] Parsed payload for event ${event.id}:`, payload);
+        } catch (e) {
+            console.error(`[ChallengeHandler] Failed to parse decrypted content for event ${event.id}:`, e, "Content was:", decryptedContent);
+            setError(`Received unparseable message from ${remotePubkey}.`);
+            return;
+        }
+
+        // --- Process based on payload type ---
+        if (payload && payload.type === 'challenge') {
+            // This is an incoming challenge from someone else
+            console.log(`[ChallengeHandler] Received 'challenge' type DM from ${remotePubkey}. Event ID: ${event.id}`);
+            
+            // Check if we already have an active received challenge or an active sent one
+            if (activeReceivedChallengeRef.current) {
+                console.warn(`[ChallengeHandler] Already have an active INCOMING challenge from ${activeReceivedChallengeRef.current.challengerPubkey}. Ignoring new challenge ${event.id} from ${remotePubkey}.`);
+                return;
+            }
+            if (activeSentChallengeRef.current) {
+                 console.warn(`[ChallengeHandler] Currently have an active OUTGOING challenge to ${activeSentChallengeRef.current.recipientPubkey}. Ignoring new incoming challenge ${event.id} from ${remotePubkey} to avoid conflicts.`);
+                 setError(`You have an active challenge sent. Please resolve it before accepting new ones.`);
+                 return;
+            }
+
+            const receivedChallengeData: ActiveReceivedChallenge = {
+                challengerPubkey: remotePubkey,
+                challengeIdHash: event.id, // This is the challengeId
+                challengeNevent: event.encode(),
+            };
+            setActiveReceivedChallenge(receivedChallengeData);
+            console.log("[ChallengeHandler] Set active received challenge:", receivedChallengeData);
+
+            // Set a timeout for this received challenge
+            if (receivedChallengeTimeoutRef.current) clearTimeout(receivedChallengeTimeoutRef.current);
+            receivedChallengeTimeoutRef.current = setTimeout(() => {
+                console.log(`[ChallengeHandler] Received challenge ${event.id} from ${remotePubkey} expired.`);
+                clearReceivedChallengeState();
+            }, CHALLENGE_EXPIRY_MS);
+
+        } else if (payload && payload.type === 'accept') {
+            // This is an acceptance of a challenge we sent
+            console.log(`[ChallengeHandler] Received 'accept' type DM from ${remotePubkey}. Event ID (acceptanceId): ${event.id}`);
+            
+            const originalChallenge = activeSentChallengeRef.current;
+            if (!originalChallenge) {
+                console.warn(`[ChallengeHandler] Received acceptance DM ${event.id}, but no active sent challenge found. Ignoring.`);
+                return;
+            }
+
+            // Check if the acceptance is from the correct opponent
+            if (remotePubkey !== originalChallenge.recipientPubkey) {
+                console.warn(`[ChallengeHandler] Received acceptance DM ${event.id} from ${remotePubkey}, but active sent challenge was for ${originalChallenge.recipientPubkey}. Ignoring.`);
+                return;
+            }
+
+            // Check if the acceptance is replying to the correct challenge event
+            const replyTag = event.tags.find(tag => tag[0] === 'e' && tag[3] === 'reply');
+            if (!replyTag || replyTag[1] !== originalChallenge.eventIdHash) {
+                console.warn(`[ChallengeHandler] Received acceptance DM ${event.id} does not correctly reply to active challenge ${originalChallenge.eventIdHash}. Reply tag:`, replyTag, "Ignoring.");
+                return;
+            }
+            
+            const challengeId = originalChallenge.eventIdHash; // The ID of the challenge we sent
+            const acceptanceId = event.id; // The ID of this acceptance DM
+
+            console.log(`[ChallengeHandler] Calling onChallengeAccepted with: opponentPubkey=${remotePubkey}, challengeId=${challengeId}, acceptanceId=${acceptanceId}`);
+            onChallengeAccepted(remotePubkey, challengeId, acceptanceId);
+            
+            clearSentChallengeState(); // Challenge accepted, clear our sent state
+
+        } else if (payload && payload.type === 'reject') {
+            // This is a rejection of a challenge we sent
+            console.warn(`[ChallengeHandler] Received 'reject' type DM from ${remotePubkey}. Event ID: ${event.id}. Ignoring.`);
+            return;
+        } else {
+            console.warn(`[ChallengeHandler] Received unrecognized DM type from ${remotePubkey}. Event ID: ${event.id}. Ignoring.`);
+            return;
+        }
+    }, [ndk, loggedInPubkey, onChallengeAccepted, clearSentChallengeState, clearReceivedChallengeState]);
 
     // WRAP handleEose in useCallback (even though it does nothing now, good practice)
     const handleEose = useCallback(() => {
@@ -492,190 +421,171 @@ export default function ChallengeHandler({
     }, [subscribeToDMs]);
 
     const handleSendChallenge = useCallback(async () => {
-        const currentSigner = ndk?.signer;
-        if (!ndk || !loggedInPubkey || !currentSigner) { setError("NDK not ready, user not logged in, or signer missing."); return; }
-        if (!recipientNpubOrHex) { setError("Recipient pubkey is required."); return; }
-
-        console.log("[ChallengeHandler] Initiating Send Challenge flow...");
         setError(null);
-        clearSentChallengeState(); // Clear any previous sent challenge
-        clearReceivedChallengeState(); // Also clear any received challenge
+        console.log("[ChallengeHandler] handleSendChallenge: Attempting to send challenge...");
 
-        let recipientHexPubkey: string;
-        try {
-            const decoded = nip19.decode(recipientNpubOrHex);
-            if (decoded.type === 'npub') {
-                recipientHexPubkey = decoded.data as string;
-            } else if (decoded.type === 'nprofile') {
-                recipientHexPubkey = decoded.data.pubkey;
-            } else if (recipientNpubOrHex.match(/^[0-9a-fA-F]{64}$/)) {
-                recipientHexPubkey = recipientNpubOrHex;
-            } else {
-                throw new Error("Invalid recipient format. Must be npub, nprofile, or hex pubkey.");
-            }
-
-            if (recipientHexPubkey === loggedInPubkey) {
-                throw new Error("Cannot challenge yourself.");
-            }
-
-        } catch (e) {
-            console.error("[ChallengeHandler] Error decoding recipient pubkey:", e);
-            const message = e instanceof Error ? e.message : "Invalid recipient pubkey or nprofile.";
-            setError(message);
+        if (!loggedInPubkey) {
+            setError("Login required to send challenges.");
+            console.error("[ChallengeHandler] Error: Not logged in.");
             return;
         }
 
-        const sentTimestamp = Math.floor(Date.now() / 1000);
-        const event = new NDKEvent(ndk);
-        event.kind = NDKKind.EncryptedDirectMessage;
-        event.created_at = sentTimestamp;
-        event.tags = [['p', recipientHexPubkey]];
+        if (!recipientNpubOrHex.trim()) {
+            setError("Opponent's NPub or Hex Pubkey required.");
+            console.error("[ChallengeHandler] Error: Recipient NPub/Hex not provided.");
+            return;
+        }
 
-        // REMOVE initial signing: await event.sign(currentSigner);
-        // seedPart1_ChallengerPerspective will be derived from the event structure before final content encryption.
-        const seedPart1_ChallengerPerspective = deriveSeedPartFromString(event.encode());
-        console.log(`[ChallengeHandler Send] Derived seedPart1_ChallengerPerspective: ${seedPart1_ChallengerPerspective} from PRE-CONTENT nevent: ${event.encode()} (ID might be temp: ${event.id})`);
+        let recipientPubkey: string;
+        try {
+            if (recipientNpubOrHex.startsWith("npub1")) {
+                const { data } = nip19.decode(recipientNpubOrHex);
+                recipientPubkey = data as string;
+            } else {
+                // Validate if it's a hex pubkey (64 char hex string)
+                if (!/^[0-9a-fA-F]{64}$/.test(recipientNpubOrHex)) {
+                    throw new Error("Invalid hex public key format.");
+                }
+                recipientPubkey = recipientNpubOrHex;
+            }
+            console.log("[ChallengeHandler] Decoded recipient pubkey:", recipientPubkey);
+        } catch (e) {
+            setError("Invalid recipient NPub or Hex Pubkey format.");
+            console.error("[ChallengeHandler] Error decoding NPub/Hex:", e);
+            return;
+        }
 
-        const challengePayload: ChallengePayload = { 
-            type: 'challenge',
-            seedPart1_challengerPerspective: seedPart1_ChallengerPerspective
-        };
+        if (recipientPubkey === loggedInPubkey) {
+            setError("Cannot challenge yourself.");
+            console.error("[ChallengeHandler] Error: Cannot challenge self.");
+            return;
+        }
+
+        const challengeEvent = new NDKEvent(ndk);
+        challengeEvent.kind = NDKKind.EncryptedDirectMessage;
+        challengeEvent.created_at = Math.floor(Date.now() / 1000);
+        challengeEvent.tags = [['p', recipientPubkey]];
+
+        const payload: ChallengePayload = { type: 'challenge' };
+        // No seed part needed in payload anymore
 
         try {
-            let content;
-            // Prioritize NIP-44 if available, otherwise NIP-04
-            if (hasNip44(currentSigner)) {
-                console.log("[ChallengeHandler] Encrypting DM content with NIP-44 (Signer).");
-                content = await currentSigner.nip44.encrypt(recipientHexPubkey, JSON.stringify(challengePayload));
-            } else if (hasNip04Wrapper(currentSigner)) {
-                console.log("[ChallengeHandler] Encrypting DM content with NIP-04 (Signer Wrapper).");
-                content = await currentSigner.nip04.encrypt(recipientHexPubkey, JSON.stringify(challengePayload));
+            // Manual NIP-04 encryption
+            let encryptedContent: string | undefined;
+            const signer = ndk.signer;
+
+            if (hasNip04Wrapper(signer)) {
+                console.log("[ChallengeHandler] Using signer's NIP-04 wrapper for encryption.");
+                encryptedContent = await signer.nip04.encrypt(recipientPubkey, JSON.stringify(payload));
             } else if (hasNip04StandardGlobal()) {
-                 console.log("[ChallengeHandler] Encrypting DM content with NIP-04 (Standard Global).");
-                 if (!window.nostr?.nip04?.encrypt) throw new Error ("window.nostr.nip04.encrypt not available");
-                 content = await window.nostr.nip04.encrypt(recipientHexPubkey, JSON.stringify(challengePayload));
+                console.log("[ChallengeHandler] Using window.nostr NIP-04 for encryption.");
+                encryptedContent = await window.nostr!.nip04!.encrypt(recipientPubkey, JSON.stringify(payload));
             } else {
-                throw new Error("Signer does not support NIP-04 or NIP-44 for DM encryption.");
+                throw new Error("NIP-04 encryption capability not found on signer or window.nostr.");
             }
-            event.content = content; // Set the encrypted content
             
-            console.log(`[ChallengeHandler Send] Challenge event ${event.encode()} (Hash: ${event.id}, after content set) prepared for ${recipientHexPubkey}. Payload (pre-encryption):`, challengePayload);
-
-            // Publish the event. NDK's publish will sign the event with its final content if not already signed or if signature is invalid.
-            const publishedRelaySet = await event.publish(); 
-            console.log(`[ChallengeHandler Send] Challenge DM ${event.id} published to ${publishedRelaySet?.size} relays.`);
-
-            if (!publishedRelaySet || publishedRelaySet.size === 0) {
-                throw new Error("Challenge DM failed to publish to any relays.");
+            if (!encryptedContent) {
+                throw new Error("Encryption returned undefined content.");
             }
+            challengeEvent.content = encryptedContent;
+            console.log("[ChallengeHandler] Manual NIP-04 encryption successful. Content:", challengeEvent.content);
 
-            // Added Log for PC SEND Challenge
-            const finalEventId = event.id;
-            const finalNevent = event.encode();
-            console.log(`[PC SEND] Challenge Published. Final ID to be stored: ${finalEventId}, Final Nevent to be stored: ${finalNevent}`);
-
-            const newChallenge: StoredChallenge = {
-                recipientPubkey: recipientHexPubkey,
-                eventIdHash: finalEventId, 
-                eventNevent: finalNevent, 
-                timestamp: sentTimestamp,
-                challengeSeedPart: seedPart1_ChallengerPerspective
+            console.log("[ChallengeHandler] Publishing challenge event...");
+            await challengeEvent.publish(); // Signs implicitly if not already signed
+            console.log("[ChallengeHandler] Challenge event published. Event ID (challengeId):", challengeEvent.id, "Nevent:", challengeEvent.encode());
+            
+            const storedChallengeData: StoredChallenge = {
+                recipientPubkey,
+                eventIdHash: challengeEvent.id, // This is the challengeId
+                eventNevent: challengeEvent.encode(),
+                timestamp: Date.now(),
             };
-            setActiveSentChallenge(newChallenge);
-            localStorage.setItem(LOCALSTORAGE_KEY, JSON.stringify(newChallenge));
-            console.log("[ChallengeHandler Send] Active sent challenge set in state and localStorage:", newChallenge);
+
+            setActiveSentChallenge(storedChallengeData);
+            try {
+                localStorage.setItem(LOCALSTORAGE_KEY, JSON.stringify(storedChallengeData));
+                console.log("[ChallengeHandler] Stored challenge in localStorage:", storedChallengeData);
+            } catch (e) {
+                console.error("[ChallengeHandler] Failed to save to localStorage:", e);
+                setError("Failed to save challenge locally. Please try again.");
+                // Optionally, clear active state if localStorage save fails critically
+                // clearSentChallengeState(); 
+                // return; // Stop if local persistence is critical
+            }
 
             sentChallengeTimeoutRef.current = setTimeout(() => {
-                console.log(`[ChallengeHandler Send] Sent challenge ${newChallenge.eventNevent} (Hash: ${newChallenge.eventIdHash}) timed out.`);
-                setActiveSentChallenge(current => (current?.eventIdHash === newChallenge.eventIdHash ? null : current));
-                if (activeSentChallengeRef.current?.eventIdHash === newChallenge.eventIdHash) {
-                    localStorage.removeItem(LOCALSTORAGE_KEY);
-                }
-                sentChallengeTimeoutRef.current = null;
+                console.log(`[ChallengeHandler] Sent challenge ${challengeEvent.id} expired.`);
+                clearSentChallengeState();
             }, CHALLENGE_EXPIRY_MS);
 
-        } catch (e) {
-            console.error("[ChallengeHandler Send] Error during challenge sending process:", e);
-            const message = e instanceof Error ? e.message : "Failed to send challenge.";
-            setError(message);
-            clearSentChallengeState(); 
+        } catch (err) {
+            console.error("[ChallengeHandler] Error sending challenge:", err);
+            setError(`Failed to send challenge: ${err instanceof Error ? err.message : String(err)}`);
         }
-    }, [ndk, loggedInPubkey, recipientNpubOrHex, clearSentChallengeState, clearReceivedChallengeState, activeSentChallengeRef]);
+    }, [ndk, loggedInPubkey, recipientNpubOrHex, clearSentChallengeState]);
 
     const handleAcceptChallenge = useCallback(async () => {
-        const currentSigner = ndk?.signer;
-        if (!ndk || !loggedInPubkey || !activeReceivedChallenge || !currentSigner) {
-            setError("Cannot accept challenge: Invalid state or signer missing.");
+        setError(null);
+        console.log("[ChallengeHandler] handleAcceptChallenge: Attempting to accept challenge...");
+
+        if (!activeReceivedChallengeRef.current || !activeReceivedChallengeRef.current.challengerPubkey) {
+            setError("No active challenge to accept.");
+            console.error("[ChallengeHandler] Error: No active received challenge to accept.");
             return;
         }
 
-        const { 
-            challengerPubkey, 
-            challengeIdHash, 
-            challengeNevent, 
-            receivedChallengeSeedPart 
-        } = activeReceivedChallenge;
-        setError(null);
+        const { challengerPubkey, challengeIdHash } = activeReceivedChallengeRef.current;
+        console.log(`[ChallengeHandler] Accepting challenge from ${challengerPubkey}, challengeId: ${challengeIdHash}`);
 
-        // Added Log for PHONE SEND ACCEPT
-        console.log(`[PHONE SEND ACCEPT] Accepting challenge with ID_hash (for e-tag): ${challengeIdHash}, Nevent (for t-tag): ${challengeNevent}`);
+        const acceptEvent = new NDKEvent(ndk);
+        acceptEvent.kind = NDKKind.EncryptedDirectMessage;
+        acceptEvent.created_at = Math.floor(Date.now() / 1000);
+        acceptEvent.tags = [
+            ['p', challengerPubkey],
+            ['e', challengeIdHash, '', 'reply'] // Tag the original challenge event
+        ];
+        
+        const payload: AcceptPayload = { type: 'accept' };
+        // No seed parts needed in payload anymore
 
         try {
-            const seedPart2_receiverPerspective = deriveSeedPartFromString(challengeNevent) as string;
-            
-            console.log(`[ChallengeHandler Accept] 
-                SeedPart1 (from challenger, echoed back): ${receivedChallengeSeedPart}, 
-                SeedPart2 (our own derived): ${seedPart2_receiverPerspective}`);
+            // Manual NIP-04 encryption
+            let encryptedContent: string | undefined;
+            const signer = ndk.signer;
 
-            const acceptPayload: AcceptPayload = { 
-                type: 'accept', 
-                seedPart1_challengerPerspective_echo: receivedChallengeSeedPart, 
-                seedPart2_receiverPerspective: seedPart2_receiverPerspective    
-            };
-            const event = new NDKEvent(ndk);
-            event.kind = NDKKind.EncryptedDirectMessage;
-            
-            event.tags = [
-                ['p', challengerPubkey],
-                ['e', challengeIdHash], 
-                ['t', challengeNevent]  
-            ];
-
-            const payloadStringAccept = JSON.stringify(acceptPayload);
-            let encryptedContentAccept: string;
-
-            console.log(`[ChallengeHandler] Attempting manual NIP-04 encrypt (accept challenge) for recipient ${challengerPubkey}`);
-            if (currentSigner && hasNip04Wrapper(currentSigner)) {
-                encryptedContentAccept = await currentSigner.nip04.encrypt(challengerPubkey, payloadStringAccept);
+            if (hasNip04Wrapper(signer)) {
+                console.log("[ChallengeHandler] Using signer's NIP-04 wrapper for encryption (acceptance).");
+                encryptedContent = await signer.nip04.encrypt(challengerPubkey, JSON.stringify(payload));
             } else if (hasNip04StandardGlobal()) {
-                if (!window.nostr?.nip04?.encrypt) throw new Error("window.nostr.nip04.encrypt not available");
-                encryptedContentAccept = await window.nostr.nip04.encrypt(challengerPubkey, payloadStringAccept);
+                console.log("[ChallengeHandler] Using window.nostr NIP-04 for encryption (acceptance).");
+                encryptedContent = await window.nostr!.nip04!.encrypt(challengerPubkey, JSON.stringify(payload));
             } else {
-                throw new Error("Current signer or environment does not support NIP-04 encryption.");
+                throw new Error("NIP-04 encryption capability not found for acceptance.");
             }
-            event.content = encryptedContentAccept;
-            console.log("[ChallengeHandler] Manual NIP-04 encryption (accept challenge) successful.");
-            console.log("[ChallengeHandler] PRE-PUBLISH ACCEPTANCE EVENT (PC sending to Phone):", JSON.stringify(event.rawEvent()));
-            await event.publish();
-            const acceptanceEventNevent = event.encode(); 
-            console.log(`Acceptance sent to ${challengerPubkey} for challenge (Hash: ${challengeIdHash}, Nevent: ${challengeNevent}). Acceptance event ID: ${acceptanceEventNevent}. Payload (pre-encryption):`, acceptPayload);
 
-            clearReceivedChallengeState();
-            const matchIdentifierForCallback = challengeIdHash;
-            const opponentForCallback = challengerPubkey;
+            if (!encryptedContent) {
+                throw new Error("Encryption returned undefined content for acceptance.");
+            }
+            acceptEvent.content = encryptedContent;
+            console.log("[ChallengeHandler] Acceptance DM encryption successful. Content:", acceptEvent.content);
+            
+            console.log("[ChallengeHandler] Publishing acceptance event...");
+            await acceptEvent.publish(); // Signs implicitly
+            const acceptanceId = acceptEvent.id;
+            console.log("[ChallengeHandler] Acceptance event published. Event ID (acceptanceId):", acceptanceId, "Nevent:", acceptEvent.encode());
 
-            onChallengeAccepted(
-                opponentForCallback, 
-                matchIdentifierForCallback, 
-                receivedChallengeSeedPart || (deriveSeedPartFromString(undefined) as string), 
-                seedPart2_receiverPerspective // This is already asserted as string where it's defined
-            );
+            // Call onChallengeAccepted with challengeId and acceptanceId
+            // activeReceivedChallengeRef.current should hold challengeIdHash
+            console.log(`[ChallengeHandler] Calling onChallengeAccepted with: opponentPubkey=${challengerPubkey}, challengeId=${challengeIdHash}, acceptanceId=${acceptanceId}`);
+            onChallengeAccepted(challengerPubkey, challengeIdHash, acceptanceId);
 
-        } catch (e) {
-            console.error("Failed to send acceptance:", e);
-            setError(`Failed to send acceptance: ${e instanceof Error ? e.message : String(e)}`);
+            clearReceivedChallengeState(); // Clear the received challenge from UI state
+
+        } catch (err) {
+            console.error("[ChallengeHandler] Error accepting challenge:", err);
+            setError(`Failed to accept challenge: ${err instanceof Error ? err.message : String(err)}`);
         }
-    }, [ndk, loggedInPubkey, activeReceivedChallenge, onChallengeAccepted, clearReceivedChallengeState]);
+    }, [ndk, onChallengeAccepted, clearReceivedChallengeState]);
 
     const handleDismissChallenge = useCallback(() => {
         if (!activeReceivedChallenge) return; // Prevent multiple calls

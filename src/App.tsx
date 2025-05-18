@@ -27,7 +27,7 @@ import LobbyScreen from './components/lobby/LobbyScreen';
 import PracticeScreen from './components/screens/PracticeScreen'; // Corrected import path
 import { isMobileDevice } from './utils/mobileDetection'; // <-- Import the utility
 import DeveloperSandboxScreen from './components/screens/DeveloperSandboxScreen'; // Import the new screen
-import NDK, { NDKUser } from '@nostr-dev-kit/ndk'; // Import NDKUser and NDK (NDK is default import)
+import { NDKUser } from '@nostr-dev-kit/ndk'; // Import NDKUser, remove NDK if not used elsewhere
 import { gameSettings } from './config/gameSettings'; // <-- Import gameSettings
 
 // Define the Developer Npub and derive the Pubkey
@@ -97,9 +97,9 @@ function App() {
   const [matchId, setMatchId] = useState<string | null>(null);
   // State for the shared game seed
   const [activeGameSeed, setActiveGameSeed] = useState<string | null>(null);
-  // Debug state for seed generation - MOVED INSIDE App component
-  const [rawSeedPart1ForDebug, setRawSeedPart1ForDebug] = useState<string | null>(null);
-  const [rawSeedPart2ForDebug, setRawSeedPart2ForDebug] = useState<string | null>(null);
+  // Debug state for seed generation - REMOVED as seed parts are no longer directly handled here for debug
+  // const [rawSeedPart1ForDebug, setRawSeedPart1ForDebug] = useState<string | null>(null);
+  // const [rawSeedPart2ForDebug, setRawSeedPart2ForDebug] = useState<string | null>(null);
   const [debugFinalSeed, setDebugFinalSeed] = useState<string | null>(null);
 
   // --- Fullscreen Request Handler (Moved here) ---
@@ -224,32 +224,38 @@ function App() {
       clearActiveGameSession();
   }, [clearActiveGameSession]);
 
-  const handleChallengeAccepted = useCallback((part1: string, part2: string, incomingMatchId: string, remoteUserPubkey: string) => {
-    console.log(`[App Seed Gen] Received seed parts - Part1: '${part1}', Part2: '${part2}' for match ${incomingMatchId}`);
+  const handleChallengeAccepted = useCallback(( 
+    acceptedOpponentPubkey: string, 
+    challengeDMEventId: string, // This is the challengeId (event.id of the challenge DM)
+    acceptanceDMEventId: string // This is the acceptanceId (event.id of the acceptance DM)
+  ) => {
+    console.log(`[App] Challenge accepted! Opponent: ${acceptedOpponentPubkey}, ChallengeID: ${challengeDMEventId}, AcceptanceID: ${acceptanceDMEventId}`);
     
-    // Store raw parts for debugging
-    setRawSeedPart1ForDebug(part1);
-    setRawSeedPart2ForDebug(part2);
+    // Combine challengeId and acceptanceId to create the final seed
+    // Using a sorted join to ensure consistency regardless of which ID might be "first"
+    const finalSeed = [challengeDMEventId, acceptanceDMEventId].sort().join('');
+    console.log(`[App] Combined finalSeed: ${finalSeed}`);
 
-    // Combine parts to form the final seed
-    const finalSeed = part1 + part2;
-    console.log(`[App Seed Gen] Combined final seed: '${finalSeed}'`);
+    // For debugging the final seed computation:
+    setDebugFinalSeed(finalSeed); 
 
-    // Store final seed for debugging
-    setDebugFinalSeed(finalSeed);
-
-    // Update game state
-    setOpponentPubkey(remoteUserPubkey);
-    setMatchId(incomingMatchId);
-    setActiveGameSeed(finalSeed); // Use the combined final seed
+    setOpponentPubkey(acceptedOpponentPubkey);
+    setMatchId(challengeDMEventId); // Match ID remains the challenge event's ID
+    setActiveGameSeed(finalSeed);
 
     // Persist to localStorage
-    localStorage.setItem(ACTIVE_MATCH_ID_KEY, incomingMatchId);
-    localStorage.setItem(ACTIVE_OPPONENT_PUBKEY_KEY, remoteUserPubkey);
-    localStorage.setItem(ACTIVE_GAME_SEED_KEY, finalSeed);
+    try {
+      localStorage.setItem(ACTIVE_MATCH_ID_KEY, challengeDMEventId);
+      localStorage.setItem(ACTIVE_OPPONENT_PUBKEY_KEY, acceptedOpponentPubkey);
+      localStorage.setItem(ACTIVE_GAME_SEED_KEY, finalSeed);
+      console.log("[App] Active game session persisted to localStorage.");
+    } catch (e) {
+      console.error("[App] Failed to save active game session to localStorage:", e);
+      // Potentially alert the user or handle this error, though game can proceed with in-memory state
+    }
 
     setCurrentView('game');
-  }, []);
+  }, []); // Dependencies: Empty, as it only uses its arguments and setState
 
   const handleGameEnd = useCallback(() => {
       console.log("[App] Game ended. Navigating back to menu.");
@@ -457,8 +463,6 @@ function App() {
                   fontFamily: 'monospace'
                 }}>
                   <p>DEBUG SEED INFO:</p>
-                  <p>Part1 (from C): {rawSeedPart1ForDebug}</p>
-                  <p>Part2 (from P2): {rawSeedPart2ForDebug}</p>
                   <p>Final Seed: {debugFinalSeed}</p>
                   <p>Match ID: {matchId}</p>
                   <p>Opponent: {opponentPubkey?.substring(0,10)}...</p>

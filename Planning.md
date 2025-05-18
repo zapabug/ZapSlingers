@@ -820,3 +820,14 @@ Key debugging steps and resolutions included:
 2.  Prioritize debugging the `finalSeed` computation and consistency across clients.
 3.  Update all relevant documentation (`Build.md`, `testGameplay.md`, `Planning.md`) to reflect this new primary focus.
 **Steps Explained:** The DM communication layer for challenges is fixed. The seed parts are exchanged. The problem is the final synthesis of these parts into a single, consistent seed. Debugging will involve comparing the `seedPart1`, `seedPart2`, and `finalSeed` values logged on both clients to pinpoint the source of the divergence.
+
+## Interaction - Robust Seed Generation with Event IDs ({{CURRENT_DATE_TIME}})
+**User Input:** Proposal to refactor seed generation. Instead of exchanging `nevent` slices in DM payloads, use the `event.id` of the challenge DM (`challengeId`) and the `event.id` of the acceptance DM (`acceptanceId`). Both players will have access to both immutable and universally consistent IDs. These can be combined (e.g., sorted join) in `App.tsx` to create `finalSeed`. This simplifies DM payloads and increases robustness.
+**VibeStorm Analysis & Decision:** Agreed this is a superior and more reliable method.
+**Decisions:**
+1.  **Refactor Seed Generation:** Implement the `event.id`-based strategy.
+    *   `ChallengeHandler.tsx`: Remove seed parts from DM payloads. Modify `onChallengeAccepted` prop to pass `challengeId` and `acceptanceId`. Challenger stores its `challengeId`. Challenged notes received `challengeId`, generates `acceptanceId` for its reply, and calls `onChallengeAccepted` with both. Challenger receives acceptance, notes `acceptanceId`, retrieves its `challengeId`, and calls `onChallengeAccepted`.
+    *   `App.tsx`: Update `handleChallengeAccepted` to receive `challengeId` and `acceptanceId`. Compute `finalSeed` by combining them (e.g., `[challengeId, acceptanceId].sort().join('')`).
+    *   `LobbyScreen.tsx`: Update `onChallengeAccepted` prop type to match the new signature.
+2.  **Update Documentation:** Reflect the new seed generation method in `testGameplay.md`, `Build.md`, and `Planning.md`.
+**Steps Explained:** Detailed the code modifications required in `ChallengeHandler.tsx`, `App.tsx`, and `LobbyScreen.tsx` to implement the `event.id`-based seed generation. Updated relevant documentation. The next step is to verify the `finalSeed` consistency with this new approach.

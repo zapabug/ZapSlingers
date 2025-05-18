@@ -23,7 +23,7 @@
    - **Authentication (`useAuth`):** Centralized authentication logic via custom `useAuth` hook. Supports NIP-07 and NIP-46 flows.
    - **Lobby (`LobbyScreen`):** Basic lobby structure exists. QR Code reader for npub input is functional.
    - **Challenges (`ChallengeHandler`):** Nostr DM challenge sending/receiving implemented and **stable. Both players reliably transition to GameScreen.**
-   - **Seed Generation (Deterministic World):** "Two-Way Seed Part Exchange in Payload" strategy implemented in `ChallengeHandler.tsx` and `App.tsx`. **Current Issue: `finalSeed` computed by clients is not identical, leading to desynchronized game worlds (eventmismatch). Detailed logging in place.**
+   - **Seed Generation (Deterministic World):** "Event ID Based Seed Generation" strategy implemented. Challenger sends challenge DM (`event.id` = `challengeId`). Challenged receives, sends acceptance DM (`event.id` = `acceptanceId`). Both combine `challengeId` and `acceptanceId` (e.g., sorted join) for `finalSeed`. DM payloads no longer carry seed parts. **Status: Implemented. Verification of `finalSeed` consistency is the next step.**
    - **Multiplayer Sync (Basic - IGO Style):** Fire actions synchronized via Nostr events (`kind:30079`) using `useGameLogic` and manual NDK calls. `GameScreen` refactored to use `useGameLogic`.
 
    **Target Features (To Be Implemented/Completed):**
@@ -155,7 +155,7 @@
 
 **9. Next Steps:**
    - **Integration & Testing (Current Focus):**
-     - **Seed Synchronization (PRIMARY FOCUS):** Resolve the `finalSeed` mismatch issue (`eventmismatch`) to ensure both clients generate identical game worlds. Debug using existing logs in `ChallengeHandler.tsx` and `App.tsx` that trace `nevent` strings and derived seed parts.
+     - **Seed Synchronization (PRIMARY FOCUS):** Verify the `finalSeed` (derived from `challengeId` and `acceptanceId`) is identical on both clients, ensuring synchronized game worlds. Debug using console logs in `App.tsx` and `ChallengeHandler.tsx` that trace these IDs.
      - **Lobby/Challenge Flow:** **Considered STABLE.**
      - **Practice Mode:** Test functionality after `useGameLogic` refactor.
      - **Camera/Viewport:** Thoroughly test new centered dynamic zoom behavior.
@@ -421,9 +421,10 @@ Significant progress has been made in stabilizing the challenge flow and resolvi
 *   **Challenge Flow (`ChallengeHandler.tsx`):**
     *   **Status: STABLE.** The Nostr DM-based challenge and acceptance mechanism is now reliable. Both the challenger and the challenged player consistently transition from the `LobbyScreen` to the `GameScreen` upon successful handshake.
 *   **Seed Generation for Deterministic Game Worlds:**
-    *   **Strategy Implemented:** The "Two-Way Seed Part Exchange in Payload" is in place. `seedPart1_ChallengerPerspective` is derived by the challenger from their outgoing challenge `nevent` and sent in the DM. `seedPart2_receiverPerspective` is derived by the challenged player from the `nevent` of the challenge event *as they received it* and sent back in the acceptance DM.
-    *   **Current Issue:** Despite the successful exchange of these two seed parts, the final combined `activeGameSeed` (computed in `App.tsx`) is not identical on both clients. This leads to different planet placements and game world configurations (the `eventmismatch` problem).
-    *   **Debugging:** Detailed console logs in `ChallengeHandler.tsx` trace the `nevent` strings and derived seed parts at each stage of the exchange. These logs are crucial for pinpointing why the `finalSeed` is diverging.
+    *   **Strategy Implemented:** "Event ID Based Seed Generation". The `event.id` of the challenge DM (`challengeId`) and the `event.id` of the acceptance DM (`acceptanceId`) are used by both clients. These are combined (e.g., sorted join) in `App.tsx` to create the `finalSeed`.
+    *   **DM payloads no longer carry seed parts.**
+    *   **Current Issue:** Verification needed to ensure the `finalSeed` computed by both clients is identical.
+    *   **Debugging:** Console logs in `ChallengeHandler.tsx` (for `challengeId`, `acceptanceId` propagation) and `App.tsx` (for `finalSeed` computation) are key.
 *   **Next Immediate Focus:**
-    *   **Resolve `finalSeed` Mismatch:** The top priority is to debug why the `activeGameSeed` is not synchronized. This involves analyzing the logged seed parts and their combination process on both clients to ensure `useGameInitialization.ts` uses an identical seed.
+    *   **Verify `finalSeed` Consistency:** The top priority is to ensure the `activeGameSeed` is synchronized. This involves comparing the `challengeId`, `acceptanceId`, and `finalSeed` values logged on both clients.
     *   Once the seed is synchronized, testing of UI controls and basic IGO fire sync will resume.

@@ -8,7 +8,7 @@ import { nip19 } from 'nostr-tools';
 interface LobbyScreenProps {
     ndk: NDK;
     currentUser: NDKUser;
-    onChallengeAccepted: (opponent: string, confirmedMatchId: string, seedPart1?: string, seedPart2?: string) => void;
+    onChallengeAccepted: (opponentPubkey: string, challengeId: string, acceptanceId: string) => void;
     onBackToMenu: () => void;
 }
 
