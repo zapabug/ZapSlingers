@@ -14,18 +14,18 @@ This document outlines the core gameplay loop and dynamics for Zapslingers.
 *   [x] `GameScreen` uses `useGameLogic` in `\'multiplayer\'` mode. **Successfully refactored and builds.**
     *   [x] Allows simultaneous local control (each player controls their assigned ship).
     *   [x] Basic network sync for individual fire actions (`kind:30079`) is implemented within `useGameLogic`. This currently functions as a temporary IGO (I Go, You Go) style sync.
-    *   [x] **Challenge Flow Update:** Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow is **now working reliably in both directions (PC <-> Phone)**. Both players successfully reach the `GameScreen`. Image loading issues on mobile (related to HTTPS and asset paths) have been resolved.
-    *   **Current Debugging Focus (Post-DM Fixes):**
-        *   [~] Game generation is not synchronized between devices (e.g., planet placement differs). Worlds are currently different in testing.
-        *   [ ] Keyboard controls are missing/broken on the PC.
-        *   [ ] Joystick and action buttons are missing/broken on mobile devices.
-    *   **Next Major Step:**
-        *   [~] Implement synchronized game generation using a shared seed derived from Nostr DMs. The "Two-Way Seed Part Exchange in Payload" strategy is currently being tested.
-        *   [ ] Resolve the missing/broken UI controls on PC and Mobile.
-        *   [ ] Once controls and sync are stable, refine `useGameLogic.ts` for a robust IGO (turn-by-turn) multiplayer experience. Subsequently, a WEGO (simultaneous turn execution) model could be developed.
+    *   [x] **Challenge Flow Update:** Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow is **now working reliably in both directions (PC <-> Phone)**. Both players successfully reach the `GameScreen`.
+    *   [x] **Seed for Game Generation Sync:** Synchronized game world generation achieved using `event.id`-based seed exchange. Worlds are now identical.
+    *   **Current Debugging Focus (Post-DM & Seed Fixes):**
+        *   [ ] **Event Reception:** Phone (Player 1) is not receiving `FIRE` events from PC (Player 0), causing the game to stall. PC correctly switches turns locally.
+        *   [ ] UI Controls (PC): Keyboard controls are missing/broken.
+        *   [ ] UI Controls (Mobile): Joystick and action buttons are missing/broken. Missing "Waiting for Opponent" type cues.
+    *   **Next Major Step (After Event Reception & UI Controls are Fixed):**
+        *   [ ] Refine `useGameLogic.ts` for a robust IGO (turn-by-turn) multiplayer experience.
+        *   [ ] Subsequently, a WEGO (simultaneous turn execution) model could be developed.
 *   [x] Physics engine (`matter-js` via `useMatterPhysics` hook, called by `useGameLogic`) handles custom planetary gravity, collisions, projectile timeout, and dynamic viewport.
-*   [ ] Random level generation (`useGameInitialization` hook, called by `useGameLogic`) places ships and planets. **Currently not synchronized in multiplayer.**
-*   [x] Aiming controls (**Left/Right for angle, Up/Down for power** via UI/keyboard) and firing are functional (routed via `useGameLogic`). **UI elements for these controls are currently missing on some platforms.**
+*   [x] Random level generation (`useGameInitialization` hook, called by `useGameLogic`) places ships and planets. **Now synchronized in multiplayer.**
+*   [x] Aiming controls (**Left/Right for angle, Up/Down for power** via UI/keyboard) and firing are functional (routed via `useGameLogic`). **UI elements for these controls are currently missing/broken on some platforms, and visual cues for whose turn it is / waiting status are needed on mobile.**
 *   [x] Active/Historical shot tracers (`useShotTracers` hook, state managed by `useGameLogic`) are displayed.
 *   [ ] Basic Zapslingers rules are partially implemented within `useGameLogic`: HP system used as ability resource, ability selection UI/logic works, standard hits trigger win callback.
 *   [x] Nostr login (`useAuth`) is implemented. HTTPS setup for Vite dev server is now functional, improving NIP-46 reliability over local networks.

@@ -861,3 +861,53 @@ Key debugging steps and resolutions included:
     *   **Tie-Breaker (Simultaneous Winning Hits):** If both players land a winning hit in the same shot exchange (i.e., their actions, once both resolved, lead to mutual destruction), the player whose submission Nostr event for that exchange has the earlier `created_at` timestamp is declared the winner.
 3.  **Incremental WEGO Implementation (Later):** Implement WEGO based on the detailed design.
 **Steps Explained:** Documented the refined WEGO flow, emphasizing staggered local rendering followed by opponent's shot rendering, and a cooldown/observation period. Confirmed that stabilizing the existing IGO model is the immediate prerequisite. Updated `Build.md`.
+
+## Interaction - IGO Stabilization & Future WEGO/Mirroring Roadmap ({{CURRENT_DATE_TIME}})
+**User Input:** Comprehensive summary of recent discussions and a to-do list for IGO implementation based on `testGameplay.md`.
+**VibeStorm Analysis & Decision:** Acknowledged the summary and the clear priority to stabilize the IGO model before implementing mirrored gameplay or the "Staggered Local Render, Synchronized Turn Progression" WEGO model.
+**Key Points from User Summary:**
+*   **Synchronized Game World:** Achieved via `event.id`-based seed generation. Debug UI removed.
+*   **Future - Mirrored Gameplay:** Post-IGO stability, implement visual mirroring for `ships[1]`.
+*   **Future - WEGO Model ("Staggered Local Render, Synchronized Turn Progression"):**
+    *   ~15s intro.
+    *   ~60s planning/submission per player/shot.
+    *   Local shot renders immediately on submission.
+    *   Opponent's shot renders on receiving their submission event.
+    *   ~15s inter-shot observation/cooldown.
+    *   Timestamp-based tie-breaker for simultaneous winning hits.
+*   **Immediate Priority:** Stabilize and test the current IGO model.
+
+**Current To-Do List (IGO Focus - based on `testGameplay.md`):**
+1.  **Verify UI Controls (PRIMARY FOCUS):**
+    *   **PC:** Confirm keyboard controls (aiming, power, abilities) for the active player.
+    *   **Mobile:** Confirm on-screen joystick (aiming/power) and Action Buttons (abilities) for the active player.
+2.  **Verify Basic IGO Fire Sync (After UI Controls are Confirmed):**
+    *   Ensure basic IGO fire actions (turn-by-turn) are correctly published via Nostr.
+    *   Verify actions are received by the opponent.
+    *   Confirm actions result in identical projectile paths and outcomes on both synchronized game worlds.
+**Steps Explained:** Confirmed understanding of the immediate IGO stabilization goals (UI controls, basic fire sync) before tackling mirrored gameplay or the refined WEGO model. Updated `Planning.md` to reflect this roadmap. Ready to proceed with IGO testing.
+
+## Interaction - IGO Turn Logic Implementation ({{CURRENT_DATE_TIME}})
+**User Input:** Reported game stuck on "Waiting for opponent." Logs indicated PC fired and resolved shot, but Phone did not react or take a turn. 
+**VibeStorm Analysis & Decision:** Identified missing turn-switching logic in `useGameLogic.ts` for multiplayer. Specifically, `currentPlayerIndex` was not updated after a local fire or upon receiving an opponent's fire event. 
+**Fixes Applied (`useGameLogic.ts`):**
+1.  In `handleFire()` (multiplayer): After publishing the `FIRE` event, `currentPlayerIndex` is now set to the opponent's index.
+2.  In the `useEffect` handling opponent `FIRE` events: `currentPlayerIndex` is now set to `myPlayerIndex` (the local player), making them active.
+**UI/UX & Refactoring Notes (for future sprints):**
+*   **Fullscreen on Mobile:** Investigate using Screen Fullscreen API (`element.requestFullscreen()`) for `GameScreen` entry, triggered by user interaction.
+*   **Pending Challenges List:** Implement a scrollable, persistent UI element to display pending challenges, accessible even if navigating away from the main lobby view briefly.
+*   **Nostr Event Kinds:** Refactor to use distinct kinds for `FIRE` actions (e.g., `30079`) and `SHOT_RESOLVED` notifications (e.g., `30080`) for clearer event processing.
+**Steps Explained:** Implemented IGO turn-switching logic in `useGameLogic.ts`. Documented UI/UX and refactoring points in `Planning.md` (and implicitly for `Build.md`). Ready for testing of IGO flow.
+
+## Interaction - NDK Relay Connection Failure ({{CURRENT_DATE_TIME}})
+**User Input:** Game stuck on "Waiting for opponent" after successful DM flow and seed sync. Logs from Phone and PC provided.
+**VibeStorm Analysis & Decision:** 
+*   **Symptoms:** Logs from both devices consistently show `[App Render - Game] NDK Relay Pool Status before GameScreen render: Array []` and subsequently in `useGameLogic`, `[Client useGameLogic] Relay Pool Status: Array []`. This occurs despite `[Client useGameLogic] NDK Explicit Relay URLs:` showing the correct list of configured relays.
+*   **Root Cause:** NDK is not establishing connections to any of the specified relays. This prevents all Nostr event communication (e.g., `FIRE` events for game actions), thus `opponentEvents` remains empty.
+*   **Debugging Steps Taken:**
+    *   Verified `src/ndk.ts` correctly defines `explicitRelayUrls` and instantiates the NDK singleton.
+    *   Verified `src/hooks/useNDKInit.ts` contains the `ndk.connect()` call and listeners for relay connection events.
+    *   Added logging to `useNDKInit.ts` immediately before `ndk.connect()` to confirm it's reached and to log the state of `ndk.explicitRelayUrls` and `ndk.pool.relays` at that point.
+    *   Latest logs confirm `ndk.connect()` is called, `explicitRelayUrls` are correct, but the pool is empty, and no "Relay CONNECTED/DISCONNECTED" or `ndk.connect()` error messages are appearing.
+*   **Decision & Next Steps:** The primary focus is now to investigate why `ndk.connect()` in `useNDKInit.ts` is not successfully connecting to the relays or reporting any status/errors regarding these connection attempts. All other gameplay debugging (UI controls, IGO sync) is blocked until NDK can communicate over Nostr.
+**Steps Explained:** Documented the NDK relay connection failure, the symptoms observed in logs, and the debugging steps undertaken. The immediate next step is to delve deeper into `ndk.connect()` behavior in `useNDKInit.ts` to understand why relays are not connecting. Updated `testGameplay.md` and `Build.md` to reflect this critical issue.

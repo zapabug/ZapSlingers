@@ -76,6 +76,8 @@ export const useNDKInit = (): UseNDKInitReturn => {
       console.log('useNDKInit: Attached relay status listeners (connect, disconnect, notice).');
 
       // Attempt connection after listeners are set up
+      console.log('[useNDKInit] About to call ndk.connect(). Current explicitRelayUrls:', JSON.stringify(ndk.explicitRelayUrls));
+      console.log('[useNDKInit] NDK Pool status BEFORE connect:', JSON.stringify(Object.keys(ndk.pool.relays)));
       console.log('useNDKInit: Attempting NDK connection...');
       ndk.connect().catch((error) => {
           console.error('useNDKInit: Error during ndk.connect():', error);

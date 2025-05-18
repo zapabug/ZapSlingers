@@ -24,7 +24,7 @@
    - **Lobby (`LobbyScreen`):** Basic lobby structure exists. QR Code reader for npub input is functional.
    - **Challenges (`ChallengeHandler`):** Nostr DM challenge sending/receiving implemented and **stable. Both players reliably transition to GameScreen.**
    - **Seed Generation (Deterministic World):** "Event ID Based Seed Generation" strategy implemented. Challenger sends challenge DM (`event.id` = `challengeId`). Challenged receives, sends acceptance DM (`event.id` = `acceptanceId`). Both combine `challengeId` and `acceptanceId` (e.g., sorted join) for `finalSeed`. DM payloads no longer carry seed parts. **Status: Implemented. Game worlds are now synchronized.**
-   - **Multiplayer Sync (Basic - IGO Style):** Fire actions synchronized via Nostr events (`kind:30079`) using `useGameLogic` and manual NDK calls. `GameScreen` refactored to use `useGameLogic`.
+   - **Multiplayer Sync (Basic - IGO Style):** Fire actions synchronized via Nostr events (`kind:30079`) using `useGameLogic` and manual NDK calls. `GameScreen` refactored to use `useGameLogic`. **Critical Issue: NDK is currently failing to connect to any relays, preventing all Nostr event synchronization.**
 
    **Target Features (To Be Implemented/Completed):**
    - **Visuals:** Render actual sprites/assets for ships, planets, projectiles, effects.
@@ -33,7 +33,7 @@
         *   **IGO Model (Initial Target):** Solidify turn-by-turn gameplay. Implement ability *effects* (Splitter, Gravity, Plastic). Implement full win conditions (based on HP/Vulnerability). Implement Vulnerability state. Enforce match-level ability limits (3 total, 1 per type per match). Implement turn structure (timer, 5-shot limit), round scoring (Best of 3), and Sudden Death mechanics.
         *   **WEGO Model (Tournament/Future):** Design and implement a simultaneous turn execution model (both players plan and submit actions within a time window, then actions resolve). This is the target model for more advanced/competitive play.
    - **Advanced Levels:** Add SLINGER planets, moving planets.
-   - **Nostr Integration:** Full matchmaking flow (Accept/Reject challenges). **Refine/Complete Turn/State synchronization (`kind:30079`) for the chosen gameplay model (IGO, then WEGO).** Robust error handling.
+   - **Nostr Integration:** Full matchmaking flow (Accept/Reject challenges). **Resolve NDK relay connection failure.** **Refine/Complete Turn/State synchronization (`kind:30079`) for the chosen gameplay model (IGO, then WEGO).** Robust error handling.
    - **Wagering (Cashu):** Agent/Bot implementation for stake handling and payouts.
    - **UX:** Finalize UI controls, add tutorials/tooltips, refine PWA behavior.
    - **Testing:** Thorough testing, especially mobile login flows and multiplayer synchronization.
@@ -157,7 +157,8 @@
 **9. Next Steps:**
    - **Integration & Testing (Current Focus):**
      - **Seed Synchronization (RESOLVED):** The `finalSeed` (derived from `challengeId` and `acceptanceId`) is now identical on both clients, ensuring synchronized game worlds. The UI debug overlay for seed information has been removed.
-     - **Mirrored View Testing (Next):** After basic gameplay sync is confirmed, test the mirrored view implementation.
+     - **NDK Relay Connection (CRITICAL BLOCKER):** Diagnose and fix why NDK is not connecting to specified relays. This currently prevents any multiplayer Nostr event exchange.
+     - **Mirrored View Testing (Next After Relay Fix):** After basic gameplay sync is confirmed (post-relay fix), test the mirrored view implementation.
      - **Lobby/Challenge Flow:** **Considered STABLE.**
      - **Practice Mode:** Test functionality after `useGameLogic` refactor.
      - **Camera/Viewport:** Thoroughly test new centered dynamic zoom behavior.
@@ -165,10 +166,10 @@
      - **Visuals:** Render actual sprites/assets in `GameRenderer`. - *Immediate Next*
      - **Nostr Login:** Testing complete for NIP-07/NIP-46.
      - **Wagering (Cashu):** Define/Implement Agent/Bot logic.
-     - **Turn/State Sync (IGO First):** Refine/complete synchronization for a robust IGO model (collisions, turns, aiming) using `kind:30079`.
+     - **Turn/State Sync (IGO First - Blocked by Relay Issue):** Refine/complete synchronization for a robust IGO model (collisions, turns, aiming) using `kind:30079`.
    - **Zapslingers Gameplay Completion (Iterative - IGO, then WEGO):**
-     - **IGO Model:** Implement ability physics effects, full win conditions, Vulnerability, ability limits, turn timer/limits, Sudden Death.
-     - **WEGO Model (Later):** Design and implement simultaneous turn logic (as per refined WEGO flow) if pursued after IGO stabilization.
+     - **IGO Model (Blocked by Relay Issue):** Implement ability physics effects, full win conditions, Vulnerability, ability limits, turn timer/limits, Sudden Death.
+     - **WEGO Model (Later - Blocked by Relay Issue):** Design and implement simultaneous turn logic (as per refined WEGO flow) if pursued after IGO stabilization.
    - **Polish:**
      - Add SLINGER planets, moving planets.
      - Visual polish (animations, effects), Sound, Error Handling, Tutorials.

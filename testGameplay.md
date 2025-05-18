@@ -3,18 +3,20 @@
 
 This document describes how to test the Nostr challenge handshake, the transition to the `GameScreen`, and initial multiplayer interactions.
 
-**Update (LATEST - {{CURRENT_DATE_TIME}}): The Nostr challenge/acceptance flow (Lobby-to-GameScreen transition) is STABLE and RELIABLE for NIP-07. Both users consistently transition to the `GameScreen`. Game worlds are now SYNCHRONIZED due to identical `finalSeed` generation from `challengeId` and `acceptanceId`. The debug seed overlay has been removed from the UI.**
+**Update (LATEST - {{CURRENT_DATE_TIME}}): The Nostr challenge/acceptance flow (Lobby-to-GameScreen transition) is STABLE and RELIABLE for NIP-07. Both users consistently transition to the `GameScreen`. Game worlds are SYNCHRONIZED due to identical `finalSeed` generation from `challengeId` and `acceptanceId`. However, a NEW CRITICAL BUG has been identified: NDK is failing to connect to any specified relays, which prevents all in-game Nostr event synchronization.**
 
 **Current Test Goals & To-Do List:**
 
-1.  **Verify UI Controls (PRIMARY FOCUS):**
+1.  **Investigate & Fix NDK Relay Connection Failure (CRITICAL BLOCKER):**
+    *   [ ] Diagnose why `ndk.connect()` in `useNDKInit.ts` is not establishing connections to `explicitRelayUrls` or reporting errors/status.
+    *   [ ] Ensure NDK successfully connects to at least one relay.
+2.  **Verify UI Controls (After Relay Connection is Fixed):**
     *   [ ] PC: Keyboard controls for aiming, power, and abilities are functional for the active player.
     *   [ ] Mobile: Joystick for aiming/power and Action Buttons for abilities are functional for the active player.
+3.  **Verify Basic IGO Fire Sync (After Relay Connection & UI Controls Confirmed):**
+    *   [ ] Verify basic IGO (turn-by-turn) fire actions are published and seen by both players, resulting in identical projectile paths on their synchronized game worlds.
 
-2.  **Verify Basic IGO Fire Sync (After Controls Confirmed):**
-    *   [ ] Once controls work, verify basic IGO (turn-by-turn) fire actions are published and seen by both players, resulting in identical projectile paths on their synchronized game worlds.
-
-3.  **Plan & Test Mirrored Gameplay (Future Step, After Basic Sync Verified):**
+4.  **Plan & Test Mirrored Gameplay (Future Step, After Basic Sync Verified):**
     *   [ ] **Design Discussion:** Finalize how mirroring will be triggered (e.g., for player index 1).
     *   [ ] **Implementation:** Apply visual mirroring at the rendering stage for the designated player.
     *   [ ] **Input Handling:** Ensure input for the mirrored player is correctly un-mirrored.
@@ -30,7 +32,7 @@ This document describes how to test the Nostr challenge handshake, the transitio
 - [x] Two distinct Nostr accounts, accessible via NIP-07 extension (for PC) or a NIP-46 signer (for mobile). HTTPS setup for local dev server is functional.
 - [x] Access to the running Zapslingers application on both instances.
 - [x] Know the `npub` or hex `pubkey` of the other player.
-- [x] Both clients configured to use at least one common, reliable, public Nostr relay.
+- [x] Both clients configured to use at least one common, reliable, public Nostr relay. **(Issue: NDK not connecting)**
 - [ ] **Ensure images/assets load correctly on both devices.** (Believed resolved, but good to keep an eye on).
 
 **Test Procedure (Lobby Flow - Considered Stable):**
@@ -53,27 +55,28 @@ This document describes how to test the Nostr challenge handshake, the transitio
 
 **Next Focus: In-Game Bugs (After Seed Sync Verified & Worlds Match):**
 
-- [ ] **BUG 1 (PRIMARY - `eventmismatch` leading to desync): Game State Synchronization:**
-    - [ ] **Action:** After implementing fixes for `finalSeed` mismatch, carefully compare the game setup on both screens. Are planet positions, sizes, and types identical? Are ship starting positions identical?
-    - [ ] **Expected:** The game world should be an exact mirror on both devices *due to a perfectly synchronized shared seed*.
-    - [ ] **Previous Bug:** Planet placements were different. This is the core issue being addressed by the `finalSeed` debugging.
-    - [ ] **BUG 2: UI Controls - PC (User 1 or User 2, whoever is on PC):**
-        - [ ] **Action:** Attempt to use keyboard controls (Left/Right for angle, Up/Down for power, A/S/D for abilities if applicable to the current player).
-        - [ ] **Expected:** Ship aims, power changes, abilities can be selected/activated via keyboard.
-        - [ ] **Current Bug:** Keyboard controls are reported as missing or non-functional.
-    - [ ] **BUG 3: UI Controls - Mobile (User 1 or User 2, whoever is on Mobile):**
-        - [ ] **Action:** Attempt to use the on-screen joystick for aiming/power and the action buttons for abilities (if applicable).
-        - [ ] **Expected:** Joystick controls ship aim/power. Action buttons select/activate abilities.
-        - [ ] **Current Bug:** Joystick and/or action buttons are reported as missing or non-functional.
+- [ ] **BUG 1 (PRIMARY - NDK Relay Connection Failure): Game Event Synchronization Blocked:**
+    - [ ] **Action:** Analyze logs from `useNDKInit.ts` (especially around `ndk.connect()`) and `App.tsx` (NDK pool status before `GameScreen` render) to determine why NDK is not connecting to relays.
+    - [ ] **Expected:** NDK connects to relays, allowing `FIRE` events and other game-related Nostr events to be exchanged.
+    - [ ] **Current Bug:** `ndk.pool.relays` is empty. No game events are being sent or received.
+- [ ] **BUG 2: UI Controls - PC (User 1 or User 2, whoever is on PC) (Secondary - Blocked by Relay Issue):**
+    - [ ] **Action:** Attempt to use keyboard controls (Left/Right for angle, Up/Down for power, A/S/D for abilities if applicable to the current player).
+    - [ ] **Expected:** Ship aims, power changes, abilities can be selected/activated via keyboard.
+    - [ ] **Current Bug:** Keyboard controls are reported as missing or non-functional.
+- [ ] **BUG 3: UI Controls - Mobile (User 1 or User 2, whoever is on Mobile) (Secondary - Blocked by Relay Issue):**
+    - [ ] **Action:** Attempt to use the on-screen joystick for aiming/power and the action buttons for abilities (if applicable).
+    - [ ] **Expected:** Joystick controls ship aim/power. Action buttons select/activate abilities.
+    - [ ] **Current Bug:** Joystick and/or action buttons are reported as missing or non-functional.
 
-    - [ ] **Testable State (Basic Fire Sync - IGO remnant, *after above bugs are fixed*):**
-        - [ ] **Player 0:** Use controls. Verify their assigned ship responds. Fire. Projectile should appear on both screens (and follow the same path, assuming physics are deterministic with same inputs on a synced world).
+    - [ ] **Testable State (Basic Fire Sync - IGO remnant, *after ALL above bugs are fixed*):**
+        - [ ] **Player 0:** Use controls. Verify their assigned ship responds. Fire. Projectile should appear on both screens (and follow the same path, assuming physics are deterministic with same inputs on a synced world and Nostr events are working).
         - [ ] **Player 1:** (After Player 0's turn) Use controls. Verify their ship responds. Fire. Projectile should appear on both screens.
 
 **Expected Outcome (After ALL Bug Fixes & For This Test Document):**
 
 *   **Lobby Flow Success:** Both players transition to the `GameScreen` smoothly.
 *   **Game State Synchronized:** Both players see the exact same level layout (planets, ships) *due to shared seed*.
+*   **NDK Relays Connected:** NDK successfully connects to relays, enabling Nostr event communication.
 *   **Controls Functional:** PC keyboard controls and Mobile joystick/buttons work as intended for the active player.
 *   **Basic IGO Sync:** Fire actions from one player are reflected on the other player's screen with identical outcomes.
 *   **Mirrored View (Future):** Player 2 will have a horizontally mirrored view for a consistent play experience.
@@ -83,7 +86,7 @@ This document describes how to test the Nostr challenge handshake, the transitio
 
 *   **Full Game State Sync:** Beyond initial setup and fire/action submission, comprehensive synchronization of physics results, HP, score, etc., for a WEGO model is not yet implemented. The current simulation is largely client-side after initial action broadcast.
 
-This test document focuses on resolving the Lobby-to-Game transition, **implementing deterministic game world generation via a shared seed**, and then moving towards testing UI controls and basic action synchronization. The concept of a mirrored view for one player is planned for after these foundational elements are stable.
+This test document focuses on resolving the Lobby-to-Game transition, **implementing deterministic game world generation via a shared seed**, then **resolving the NDK relay connection failure**, and then moving towards testing UI controls and basic action synchronization. The concept of a mirrored view for one player is planned for after these foundational elements are stable.
 
 ## Troubleshooting Mobile DM Sending Failures
 

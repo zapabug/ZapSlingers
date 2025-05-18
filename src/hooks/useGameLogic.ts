@@ -368,13 +368,20 @@ export function useGameLogic({
     const filter = useMemo((): NDKFilter | undefined => {
         if (mode !== 'multiplayer' || !matchId || !opponentPubkey) return undefined;
         const now = Math.floor(Date.now() / 1000);
+        // Log the filter being generated
+        console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] Generating NDK filter for opponent events:`, {
+            kinds: [30079 as NDKKind],
+            authors: [opponentPubkey], // This should be the PUBKEY OF THE OTHER PLAYER
+            '#d': [matchId],
+            since: now - 3600, // INCREASED WINDOW FOR TESTING
+        });
         return {
             kinds: [30079 as NDKKind],
             authors: [opponentPubkey],
             '#d': [matchId],
-            since: now - 300, // Look back 5 minutes initially
+            since: now - 3600, // INCREASED WINDOW FOR TESTING
         };
-    }, [mode, matchId, opponentPubkey]);
+    }, [mode, matchId, opponentPubkey, localPlayerPubkey]); // Added localPlayerPubkey for console log differentiation
 
     // Use the hook without the 3rd argument; relies on NDK context
     const { events: opponentEvents } = useSubscribe(
@@ -384,7 +391,17 @@ export function useGameLogic({
 
     // --- Effect to Handle Incoming Opponent Events ---
     useEffect(() => {
-        if (mode !== 'multiplayer' || !physicsHandles || !opponentPubkey || !matchId) return;
+        if (mode !== 'multiplayer' || !physicsHandles || !opponentPubkey || !matchId || !ndk) return; // Added NDK check for safety
+
+        console.log(`[Client useGameLogic] NDK Explicit Relay URLs:`, ndk.explicitRelayUrls); // ADD THIS
+
+        // Log relay pool status
+        if (ndk.pool && ndk.pool.relays) {
+            const relayStatuses = Object.values(ndk.pool.relays).map(r => ({ url: r.url, status: r.status }));
+            console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] Relay Pool Status:`, relayStatuses);
+        }
+
+        console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] opponentEvents received:`, opponentEvents);
 
         opponentEvents.forEach(event => {
             try {
@@ -433,8 +450,10 @@ export function useGameLogic({
                     );
 
                     // Switch turn locally if needed (simple alternation for now)
-                    // setCurrentPlayerIndex(myPlayerIndex);
-                    // setSelectedAbility(null);
+                    setCurrentPlayerIndex(myPlayerIndex); // Make the local player active
+                    setSelectedAbility(null); // Reset ability selection for the local player's turn
+                    const eventSendingOpponentIndex = myPlayerIndex === 0 ? 1 : 0;
+                    console.log(`[useGameLogic multiplayer] Opponent P${eventSendingOpponentIndex} (event sender) fired. Switching turn to local player P${myPlayerIndex}.`);
 
                 } else if (content.type === 'shotResolved') {
                     // Opponent's shot finished, add their trace locally
@@ -455,7 +474,7 @@ export function useGameLogic({
             }
         });
         // Dependencies: Needs opponentPubkey, matchId added
-    }, [mode, physicsHandles, opponentEvents, myPlayerIndex, opponentPubkey, matchId, shotTracerHandlers, ABILITY_COST_HP, ndk]);
+    }, [mode, physicsHandles, opponentEvents, myPlayerIndex, opponentPubkey, matchId, shotTracerHandlers, ABILITY_COST_HP, ndk, localPlayerPubkey]);
 
     // --- Player Action Handlers ---
     const handleAimChange = useCallback((aim: { angle: number; power: number }) => {
@@ -578,8 +597,20 @@ export function useGameLogic({
                 ['p', opponentPubkey],
                 ['d', matchId]
             ];
-            ndkEvent.publish().catch(err => console.error("Error publishing fire event:", err));
+            ndkEvent.publish()
+                .then(() => console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] FIRE event publish call succeeded for event ID: ${ndkEvent.id}`))
+                .catch(err => console.error("Error publishing fire event:", err));
             console.log("[useGameLogic] Published FIRE event", fireEventContent);
+
+            // --- ADD THIS FOR MULTIPLAYER TURN SWITCH ---
+            if (mode === 'multiplayer') {
+                const opponentIndex = myPlayerIndex === 0 ? 1 : 0;
+                setCurrentPlayerIndex(opponentIndex); // Switch to opponent's turn locally
+                setSelectedAbility(null); // Reset ability for the next player (opponent)
+                console.log(`[useGameLogic multiplayer] Fired for P${myPlayerIndex}. Switching turn locally to P${opponentIndex}.`);
+            }
+            // --- END ADDITION ---
+
         }
         // --- Switch Turn Immediately ONLY in Practice Mode --- //
         else if (mode === 'practice') {

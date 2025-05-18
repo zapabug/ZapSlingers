@@ -278,6 +278,23 @@ function App() {
   const renderContent = () => {
     console.log(`[App Render] View: ${currentView}, NDK Ready: ${isNdkReady}, Logged In: ${isLoggedIn}, NIP46 Status: ${nip46Status}, IsDev: ${currentUser?.pubkey === DEV_PUBKEY}`);
 
+    // Ensure NDK is ready before rendering components that might use it immediately
+    if (!isNdkReady && currentView !== 'login') {
+        console.log("[App Render] NDK not ready, showing loading or redirecting to login...");
+        // Optionally, show a global loading spinner or redirect to login
+        return <div className="flex items-center justify-center h-screen">Loading NDK...</div>;
+    }
+
+    if (currentView === 'game' && activeGameSeed && gameSettings && ndk) {
+        console.log("[App Render - Game] About to render GameScreen. Checking NDK pool status.");
+        if (ndk.pool && ndk.pool.relays) {
+            const relayStatuses = Object.values(ndk.pool.relays).map(r => ({ url: r.url, status: r.status }));
+            console.log("[App Render - Game] NDK Relay Pool Status before GameScreen render:", relayStatuses);
+        } else {
+            console.log("[App Render - Game] NDK pool or relays object is undefined before GameScreen render.");
+        }
+    }
+
     // 1. NDK Connecting
     if (currentView === 'connecting_ndk') {
       return (
