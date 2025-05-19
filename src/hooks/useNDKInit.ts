@@ -64,6 +64,10 @@ export const useNDKInit = (): UseNDKInitReturn => {
       if (listenersAttached.current) return; // Attach only once
 
       console.log('useNDKInit: Setting up NDK listeners...');
+      console.log('[useNDKInit] Initial explicitRelayUrls from NDK instance:', JSON.stringify(ndk.explicitRelayUrls));
+      console.log('[useNDKInit] Initial NDK Pool relays (before connect):', JSON.stringify(Array.from(ndk.pool.relays.keys())));
+      console.log('[useNDKInit] Initial NDK Pool relay statuses (before connect):', JSON.stringify(Object.fromEntries(Array.from(ndk.pool.relays.entries()).map(([url, relay]) => [url, relay.status]))));
+
 
       // Initial state check
       updateReadyState(ndk.pool);
@@ -76,10 +80,28 @@ export const useNDKInit = (): UseNDKInitReturn => {
       console.log('useNDKInit: Attached relay status listeners (connect, disconnect, notice).');
 
       // Attempt connection after listeners are set up
-      console.log('[useNDKInit] About to call ndk.connect(). Current explicitRelayUrls:', JSON.stringify(ndk.explicitRelayUrls));
-      console.log('[useNDKInit] NDK Pool status BEFORE connect:', JSON.stringify(Object.keys(ndk.pool.relays)));
+      console.log('[useNDKInit] About to call ndk.connect(). Current explicitRelayUrls in NDK instance:', JSON.stringify(ndk.explicitRelayUrls));
+      console.log('[useNDKInit] NDK Pool status BEFORE connect attempt:', JSON.stringify(Object.fromEntries(Array.from(ndk.pool.relays.entries()).map(([url, relay]) => [url, relay.status]))));
       console.log('useNDKInit: Attempting NDK connection...');
-      ndk.connect().catch((error) => {
+      ndk.connect()
+        .then(() => {
+            console.log('[useNDKInit] ndk.connect() promise resolved.');
+            if (isMounted) {
+                // Even if the promise resolves, the actual connections happen asynchronously.
+                // The listeners will update the ready state.
+                // We can log the current state of the pool here for more info.
+                console.log('[useNDKInit] NDK Pool status immediately AFTER connect() promise resolved:');
+                console.log('[useNDKInit] Connected relays (from connectedRelays()):', JSON.stringify(ndk.pool.connectedRelays().map(r => r.url)));
+                
+                const poolRelaysMap = ndk.pool.relays;
+                console.log(`[useNDKInit] Pool relays map size (pool.relays.size): ${poolRelaysMap.size}`);
+                console.log('[useNDKInit] Pool relays map keys (pool.relays.keys()):', JSON.stringify(Array.from(poolRelaysMap.keys())));
+                console.log('[useNDKInit] All relays in pool (from pool.relays map entries):', JSON.stringify(Object.fromEntries(Array.from(poolRelaysMap.entries()).map(([url, relay]) => [url, relay.status]))));
+                
+                updateReadyState(ndk.pool); // Update state based on current pool status
+            }
+        })
+        .catch((error) => {
           console.error('useNDKInit: Error during ndk.connect():', error);
           if (isMounted) {
               setConnectionError(error instanceof Error ? error : new Error('Failed to connect NDK'));

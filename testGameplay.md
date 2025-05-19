@@ -3,14 +3,20 @@
 
 This document describes how to test the Nostr challenge handshake, the transition to the `GameScreen`, and initial multiplayer interactions.
 
-**Update (LATEST - {{CURRENT_DATE_TIME}}): The Nostr challenge/acceptance flow (Lobby-to-GameScreen transition) is STABLE and RELIABLE for NIP-07. Both users consistently transition to the `GameScreen`. Game worlds are SYNCHRONIZED due to identical `finalSeed` generation from `challengeId` and `acceptanceId`. However, a NEW CRITICAL BUG has been identified: NDK is failing to connect to any specified relays, which prevents all in-game Nostr event synchronization.**
+**Update (LATEST - {{CURRENT_DATE_TIME}}): The Nostr challenge/acceptance flow (Lobby-to-GameScreen transition) is STABLE and RELIABLE for NIP-07. Both users consistently transition to the `GameScreen`. Game worlds are SYNCHRONIZED due to identical `finalSeed` generation from `challengeId` and `acceptanceId`. However, a NEW CRITICAL BUG has been identified: While NDK initially connects to relays and reports active connections, the `ndk.pool.relays` Map becomes empty by the time game event subscriptions are attempted, preventing all in-game Nostr event synchronization.**
 
 **Current Test Goals & To-Do List:**
 
-1.  **Investigate & Fix NDK Relay Connection Failure (CRITICAL BLOCKER):**
-    *   [ ] Diagnose why `ndk.connect()` in `useNDKInit.ts` is not establishing connections to `explicitRelayUrls` or reporting errors/status.
-    *   [ ] Ensure NDK successfully connects to at least one relay.
-2.  **Verify UI Controls (After Relay Connection is Fixed):**
+1.  **Investigate & Fix NDK `pool.relays` Map Emptiness (CRITICAL BLOCKER):**
+    *   [ ] **Current Understanding:**
+        *   NDK connects to all 5 explicit relays successfully in `useNDKInit.ts`. `ndk.pool.relays` (the Map) is populated, and `ndk.pool.connectedRelays()` reports 5.
+        *   This healthy NDK instance is passed through `App.tsx` -> `GameScreen.tsx` -> `useGameLogic.ts`.
+        *   By the time `useEffect` in `useGameLogic.ts` (which calls `useSubscribe`) executes, `ndk.pool.relays.size` is 0, while `ndk.pool.connectedRelays()` still shows 5.
+    *   [ ] **Current Focus:** Investigate `useAuth.ts`.
+        *   Hypothesis: An operation within `useAuth.ts`, likely related to setting or changing `ndk.signer` (e.g., during NIP-07 login, NIP-46 login, or NIP-46 auto-reconnect), is causing `ndk.pool.relays` (the Map) to be cleared as an unintended side effect.
+        *   Logging has been added to `useAuth.ts` to track `ndk.pool.relays.size` around signer assignments. Awaiting log analysis.
+    *   [ ] Ensure `useSubscribe` in `useGameLogic.ts` can find relays in `ndk.pool.relays` to establish subscriptions for game events.
+2.  **Verify UI Controls (After Relay/Subscription Issue is Fixed):**
     *   [ ] PC: Keyboard controls for aiming, power, and abilities are functional for the active player.
     *   [ ] Mobile: Joystick for aiming/power and Action Buttons for abilities are functional for the active player.
 3.  **Verify Basic IGO Fire Sync (After Relay Connection & UI Controls Confirmed):**
@@ -55,15 +61,15 @@ This document describes how to test the Nostr challenge handshake, the transitio
 
 **Next Focus: In-Game Bugs (After Seed Sync Verified & Worlds Match):**
 
-- [ ] **BUG 1 (PRIMARY - NDK Relay Connection Failure): Game Event Synchronization Blocked:**
-    - [ ] **Action:** Analyze logs from `useNDKInit.ts` (especially around `ndk.connect()`) and `App.tsx` (NDK pool status before `GameScreen` render) to determine why NDK is not connecting to relays.
-    - [ ] **Expected:** NDK connects to relays, allowing `FIRE` events and other game-related Nostr events to be exchanged.
-    - [ ] **Current Bug:** `ndk.pool.relays` is empty. No game events are being sent or received.
-- [ ] **BUG 2: UI Controls - PC (User 1 or User 2, whoever is on PC) (Secondary - Blocked by Relay Issue):**
+- [ ] **BUG 1 (PRIMARY - NDK `pool.relays` Map Empty): Game Event Synchronization Blocked:**
+    - [ ] **Action:** Analyze console logs from `useAuth.ts` (new logs tracking `pool.relays.size` around signer changes) and correlate with logs from `useNDKInit.ts` and `useGameLogic.ts`. Pinpoint when and why `ndk.pool.relays` (the Map) becomes empty.
+    - [ ] **Expected:** `ndk.pool.relays` Map remains populated, allowing `useSubscribe` to function and game events to be exchanged.
+    - [ ] **Current Bug:** `ndk.pool.relays` (the Map) is empty when `useGameLogic.ts` attempts to subscribe, despite `ndk.pool.connectedRelays()` indicating active connections. No game events are being sent or received.
+- [ ] **BUG 2: UI Controls - PC (User 1 or User 2, whoever is on PC) (Secondary - Blocked by NDK Issue):**
     - [ ] **Action:** Attempt to use keyboard controls (Left/Right for angle, Up/Down for power, A/S/D for abilities if applicable to the current player).
     - [ ] **Expected:** Ship aims, power changes, abilities can be selected/activated via keyboard.
     - [ ] **Current Bug:** Keyboard controls are reported as missing or non-functional.
-- [ ] **BUG 3: UI Controls - Mobile (User 1 or User 2, whoever is on Mobile) (Secondary - Blocked by Relay Issue):**
+- [ ] **BUG 3: UI Controls - Mobile (User 1 or User 2, whoever is on Mobile) (Secondary - Blocked by NDK Issue):**
     - [ ] **Action:** Attempt to use the on-screen joystick for aiming/power and the action buttons for abilities (if applicable).
     - [ ] **Expected:** Joystick controls ship aim/power. Action buttons select/activate abilities.
     - [ ] **Current Bug:** Joystick and/or action buttons are reported as missing or non-functional.
@@ -76,7 +82,7 @@ This document describes how to test the Nostr challenge handshake, the transitio
 
 *   **Lobby Flow Success:** Both players transition to the `GameScreen` smoothly.
 *   **Game State Synchronized:** Both players see the exact same level layout (planets, ships) *due to shared seed*.
-*   **NDK Relays Connected:** NDK successfully connects to relays, enabling Nostr event communication.
+*   **NDK Relays Connected & `pool.relays` Map Populated:** NDK successfully connects to relays, AND its `pool.relays` Map remains populated, enabling Nostr event communication.
 *   **Controls Functional:** PC keyboard controls and Mobile joystick/buttons work as intended for the active player.
 *   **Basic IGO Sync:** Fire actions from one player are reflected on the other player's screen with identical outcomes.
 *   **Mirrored View (Future):** Player 2 will have a horizontally mirrored view for a consistent play experience.
@@ -86,7 +92,7 @@ This document describes how to test the Nostr challenge handshake, the transitio
 
 *   **Full Game State Sync:** Beyond initial setup and fire/action submission, comprehensive synchronization of physics results, HP, score, etc., for a WEGO model is not yet implemented. The current simulation is largely client-side after initial action broadcast.
 
-This test document focuses on resolving the Lobby-to-Game transition, **implementing deterministic game world generation via a shared seed**, then **resolving the NDK relay connection failure**, and then moving towards testing UI controls and basic action synchronization. The concept of a mirrored view for one player is planned for after these foundational elements are stable.
+This test document focuses on resolving the Lobby-to-Game transition, **implementing deterministic game world generation via a shared seed**, then **resolving the NDK `pool.relays` Map emptiness issue**, and then moving towards testing UI controls and basic action synchronization. The concept of a mirrored view for one player is planned for after these foundational elements are stable.
 
 ## Troubleshooting Mobile DM Sending Failures
 

@@ -156,7 +156,8 @@ function App() {
 
         if (storedMatchId && storedOpponentPubkey && storedGameSeed) {
             console.log(`[App Restore Check] Found active game session: Match ID ${storedMatchId}, Opponent ${storedOpponentPubkey}, Seed ${storedGameSeed}. Restoring...`);
-            
+            console.log(`[App Restore Check] NDK connected relays before restoring game: ${ndk?.pool?.connectedRelays()?.length ?? 'NDK_Not_Available'}`);
+
             if (currentUser?.pubkey === storedOpponentPubkey) {
                  console.warn("[App Restore Check] Stored opponent pubkey is same as current user. Clearing invalid session.");
                  localStorage.removeItem(ACTIVE_MATCH_ID_KEY);
@@ -168,6 +169,7 @@ function App() {
             setOpponentPubkey(storedOpponentPubkey);
             setMatchId(storedMatchId);
             setActiveGameSeed(storedGameSeed);
+            console.log("[App Restore Check] Setting view to 'game'");
             setCurrentView('game');
         } else if (storedMatchId || storedOpponentPubkey || storedGameSeed) {
             // If any part of a session is found but not all, clear it to prevent inconsistent states.
@@ -177,7 +179,7 @@ function App() {
             localStorage.removeItem(ACTIVE_GAME_SEED_KEY);
         }
     }
-  }, [isNdkReady, isLoggedIn, currentUser?.pubkey, currentView, opponentPubkey, matchId, activeGameSeed]); // Added opponentPubkey and matchId to prevent re-triggering if already set by normal flow
+  }, [isNdkReady, isLoggedIn, currentUser?.pubkey, currentView, opponentPubkey, matchId, activeGameSeed, ndk]); // Added opponentPubkey and matchId to prevent re-triggering if already set by normal flow
 
   // --- Event Handlers for Navigation/Login --- 
   // REMOVED handleNip46Login as the button now directly calls initiateNip46Login
@@ -224,38 +226,32 @@ function App() {
       clearActiveGameSession();
   }, [clearActiveGameSession]);
 
-  const handleChallengeAccepted = useCallback(( 
-    acceptedOpponentPubkey: string, 
-    challengeDMEventId: string, // This is the challengeId (event.id of the challenge DM)
-    acceptanceDMEventId: string // This is the acceptanceId (event.id of the acceptance DM)
-  ) => {
-    console.log(`[App] Challenge accepted! Opponent: ${acceptedOpponentPubkey}, ChallengeID: ${challengeDMEventId}, AcceptanceID: ${acceptanceDMEventId}`);
-    
-    // Combine challengeId and acceptanceId to create the final seed
-    // Using a sorted join to ensure consistency regardless of which ID might be "first"
-    const finalSeed = [challengeDMEventId, acceptanceDMEventId].sort().join('');
-    console.log(`[App] Combined finalSeed: ${finalSeed}`);
+  const handleChallengeAccepted = useCallback(
+    (acceptedOpponentPubkey: string, challengeDMEventId: string, acceptanceDMEventId: string) => {
+      if (currentUser?.pubkey === acceptedOpponentPubkey) {
+        console.error("[App handleChallengeAccepted] Opponent pubkey is the same as current user. This should not happen.");
+        return;
+      }
+      console.log(`[App handleChallengeAccepted] Challenge accepted by ${acceptedOpponentPubkey}, ChallengeID: ${challengeDMEventId}, AcceptanceID: ${acceptanceDMEventId}`);
+      console.log(`[App handleChallengeAccepted] NDK connected relays before starting game: ${ndk?.pool?.connectedRelays()?.length ?? 'NDK_Not_Available'}`);
+      console.log(`[App handleChallengeAccepted] NDK Signer instance: ${ndk?.signer ? 'Exists' : 'NULL'}`);
 
-    // For debugging the final seed computation: // REMOVED
-    // setDebugFinalSeed(finalSeed); 
+      const finalSeed = [challengeDMEventId, acceptanceDMEventId].sort().join('');
+      console.log(`[App handleChallengeAccepted] Combined finalSeed: ${finalSeed}`);
 
-    setOpponentPubkey(acceptedOpponentPubkey);
-    setMatchId(challengeDMEventId); // Match ID remains the challenge event's ID
-    setActiveGameSeed(finalSeed);
-
-    // Persist to localStorage
-    try {
-      localStorage.setItem(ACTIVE_MATCH_ID_KEY, challengeDMEventId);
+      localStorage.setItem(ACTIVE_MATCH_ID_KEY, challengeDMEventId); // Match ID is the challenge event's ID
       localStorage.setItem(ACTIVE_OPPONENT_PUBKEY_KEY, acceptedOpponentPubkey);
       localStorage.setItem(ACTIVE_GAME_SEED_KEY, finalSeed);
-      console.log("[App] Active game session persisted to localStorage.");
-    } catch (e) {
-      console.error("[App] Failed to save active game session to localStorage:", e);
-      // Potentially alert the user or handle this error, though game can proceed with in-memory state
-    }
+      console.log("[App handleChallengeAccepted] Active game session persisted to localStorage.");
 
-    setCurrentView('game');
-  }, []); // Dependencies: Empty, as it only uses its arguments and setState
+      setOpponentPubkey(acceptedOpponentPubkey);
+      setMatchId(challengeDMEventId); // Match ID is the challenge event's ID
+      setActiveGameSeed(finalSeed);
+      console.log("[App handleChallengeAccepted] Setting view to 'game'");
+      setCurrentView('game');
+    },
+    [currentUser?.pubkey, ndk] // ndk is needed for the logging
+  );
 
   const handleGameEnd = useCallback(() => {
       console.log("[App] Game ended. Navigating back to menu.");
@@ -287,6 +283,7 @@ function App() {
 
     if (currentView === 'game' && activeGameSeed && gameSettings && ndk) {
         console.log("[App Render - Game] About to render GameScreen. Checking NDK pool status.");
+        console.log(`[App Render - Game] NDK Signer instance: ${ndk?.signer ? 'Exists' : 'NULL'}`);
         if (ndk.pool && ndk.pool.relays) {
             const relayStatuses = Object.values(ndk.pool.relays).map(r => ({ url: r.url, status: r.status }));
             console.log("[App Render - Game] NDK Relay Pool Status before GameScreen render:", relayStatuses);

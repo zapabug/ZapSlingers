@@ -36,6 +36,7 @@ export interface UseAuthReturn {
 }
 
 export const useAuth = (): UseAuthReturn => {
+    console.log("[useAuth] HOOK EXECUTION STARTED"); // <-- ADD THIS
     // Get NDK instance and connection state from our custom hook
     const { ndkInstance: ndk, isReady: isNdkReady, connectionError: ndkConnectionError } = useNDKInit();
 
@@ -104,6 +105,7 @@ export const useAuth = (): UseAuthReturn => {
     // --- Logout ---
     const logout = useCallback(async () => {
         console.log("[useAuth] Logging out...");
+        console.log(`[useAuth logout] NDK Pool Relays Size BEFORE signer change: ${ndk?.pool?.relays?.size}`);
         setCurrentUser(null);
         setLoginMethod('none');
         setAuthError(null);
@@ -115,12 +117,14 @@ export const useAuth = (): UseAuthReturn => {
             ndk.signer = undefined;
              console.log("[useAuth] Cleared non-NIP-46 NDK signer on logout.");
         }
+        console.log(`[useAuth logout] NDK Pool Relays Size AFTER signer change: ${ndk?.pool?.relays?.size}`);
     }, [ndk, cleanupNip46]);
 
     // --- NIP-07 Login ---
     const loginWithNip07 = useCallback(async () => {
         if (!ndk || !isNdkReady || isLoggedIn) return;
         console.log("[useAuth] Attempting NIP-07 login...");
+        console.log(`[useAuth loginWithNip07] NDK Pool Relays Size BEFORE signer assignment: ${ndk?.pool?.relays?.size}`);
         setLoginMethod('nip07');
         setAuthError(null);
         // Ensure NIP-46 is cleaned up before attempting NIP-07
@@ -132,6 +136,7 @@ export const useAuth = (): UseAuthReturn => {
             }
             const nip07signer = new NDKNip07Signer();
             ndk.signer = nip07signer;
+            console.log(`[useAuth loginWithNip07] NDK Pool Relays Size AFTER signer assignment: ${ndk?.pool?.relays?.size}`);
             // Small delay might help extension respond
             await new Promise(resolve => setTimeout(resolve, 150));
             const user = await nip07signer.user();
@@ -144,7 +149,11 @@ export const useAuth = (): UseAuthReturn => {
             setAuthError(error instanceof Error ? error : new Error("NIP-07 login failed or rejected."));
             setLoginMethod('none'); // Reset login method
             setIsLoggedInState(false); // Set logged out state
-            if (ndk) ndk.signer = undefined; // Clear failed signer
+            if (ndk) {
+                console.log(`[useAuth loginWithNip07 error] NDK Pool Relays Size BEFORE clearing failed signer: ${ndk?.pool?.relays?.size}`);
+                ndk.signer = undefined; // Clear failed signer
+                console.log(`[useAuth loginWithNip07 error] NDK Pool Relays Size AFTER clearing failed signer: ${ndk?.pool?.relays?.size}`);
+            }
         }
     }, [ndk, isNdkReady, isLoggedIn, cleanupNip46]);
 
@@ -175,6 +184,7 @@ export const useAuth = (): UseAuthReturn => {
 
         try {
             console.log("[useAuth] Attempting NIP-46 connection with wrapper using URI:", targetBunkerUri);
+            console.log(`[useAuth initiateNip46Login] NDK Pool Relays Size BEFORE NostrConnectSignerWrapper.fromBunkerURI: ${ndk?.pool?.relays?.size}`);
 
             // Instantiate the wrapper using the static helper
             // Pass the AbortSignal to the wrapper options if it supports it
@@ -186,6 +196,7 @@ export const useAuth = (): UseAuthReturn => {
             };
             const signer = await NostrConnectSignerWrapper.fromBunkerURI(targetBunkerUri, signerOptions);
             nip46SignerRef.current = signer; // Store the signer instance
+            console.log(`[useAuth initiateNip46Login] NDK Pool Relays Size AFTER NostrConnectSignerWrapper.fromBunkerURI, BEFORE ndk.signer assignment: ${ndk?.pool?.relays?.size}`);
 
             // Check if the operation was aborted during the connection attempt
              if (abortController.signal.aborted) {
@@ -197,6 +208,7 @@ export const useAuth = (): UseAuthReturn => {
             if (signer.isConnected) {
                 console.log("[useAuth] NIP-46 Wrapper connected successfully. Remote pubkey:", signer.remotePubkey);
                 ndk.signer = signer;
+                console.log(`[useAuth initiateNip46Login] NDK Pool Relays Size AFTER ndk.signer assignment: ${ndk?.pool?.relays?.size}`);
                 const user = await signer.user(); // Get user AFTER connection is confirmed
 
                 // Persist bunker URI for potential auto-reconnection on refresh
@@ -245,13 +257,14 @@ export const useAuth = (): UseAuthReturn => {
                     const persistedBunkerUri = localStorage.getItem(LOCALSTORAGE_NIP46_BUNKER_URI);
                     if (persistedBunkerUri) {
                         console.log("[useAuth] Found persisted NIP-46 bunker URI. Attempting reconnect:", persistedBunkerUri);
+                        console.log(`[useAuth reconnect useEffect] NDK Pool Relays Size BEFORE calling initiateNip46Login: ${ndk?.pool?.relays?.size}`);
                         setLoginMethod('nip46'); // Indicate attempt
                         setNip46Status('connecting');
                         await initiateNip46Login(persistedBunkerUri); // Use the main login function
-                        // Status ('connected' or 'failed') will be set by initiateNip46Login
+                        console.log(`[useAuth reconnect useEffect] NDK Pool Relays Size AFTER calling initiateNip46Login: ${ndk?.pool?.relays?.size}`);
                     }
-                } catch (e) {
-                    console.error("[useAuth] Failed to read persisted NIP-46 URI or reconnect:", e);
+                } catch (error) {
+                    console.error("[useAuth] Failed to read persisted NIP-46 URI or reconnect:", error);
                     // Clear potentially invalid persisted data
                     localStorage.removeItem(LOCALSTORAGE_NIP46_BUNKER_URI);
                     setLoginMethod('none');
@@ -260,10 +273,11 @@ export const useAuth = (): UseAuthReturn => {
                 }
             }
         };
+        if (ndk) { // Ensure NDK is available before logging
+            console.log(`[useAuth reconnect useEffect] Running. NDK Pool Relays Size at entry: ${ndk.pool?.relays?.size}. NDK Ready: ${isNdkReady}, LoggedIn: ${isLoggedIn}, LoginMethod: ${loginMethod}`);
+        }
         reconnect();
-        // Run only once when NDK becomes ready
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ndk, isNdkReady /* trigger only when NDK is ready */]);
+    }, [ndk, isNdkReady, isLoggedIn, loginMethod, initiateNip46Login]);
 
     // --- New QR Code Login ---
     const initiateNip46QrCodeLogin = useCallback(async () => {

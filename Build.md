@@ -24,7 +24,7 @@
    - **Lobby (`LobbyScreen`):** Basic lobby structure exists. QR Code reader for npub input is functional.
    - **Challenges (`ChallengeHandler`):** Nostr DM challenge sending/receiving implemented and **stable. Both players reliably transition to GameScreen.**
    - **Seed Generation (Deterministic World):** "Event ID Based Seed Generation" strategy implemented. Challenger sends challenge DM (`event.id` = `challengeId`). Challenged receives, sends acceptance DM (`event.id` = `acceptanceId`). Both combine `challengeId` and `acceptanceId` (e.g., sorted join) for `finalSeed`. DM payloads no longer carry seed parts. **Status: Implemented. Game worlds are now synchronized.**
-   - **Multiplayer Sync (Basic - IGO Style):** Fire actions synchronized via Nostr events (`kind:30079`) using `useGameLogic` and manual NDK calls. `GameScreen` refactored to use `useGameLogic`. **Critical Issue: NDK is currently failing to connect to any relays, preventing all Nostr event synchronization.**
+   - **Multiplayer Sync (Basic - IGO Style):** Fire actions synchronized via Nostr events (`kind:30079`) using `useGameLogic` and manual NDK calls. `GameScreen` refactored to use `useGameLogic`. **Critical Issue: NDK's `pool.relays` Map becomes empty before `useSubscribe` is called in `useGameLogic`, preventing event synchronization. Initial connection in `useNDKInit.ts` is successful and populates the map; investigation focused on `useAuth.ts` signer changes.**
 
    **Target Features (To Be Implemented/Completed):**
    - **Visuals:** Render actual sprites/assets for ships, planets, projectiles, effects.
@@ -33,7 +33,7 @@
         *   **IGO Model (Initial Target):** Solidify turn-by-turn gameplay. Implement ability *effects* (Splitter, Gravity, Plastic). Implement full win conditions (based on HP/Vulnerability). Implement Vulnerability state. Enforce match-level ability limits (3 total, 1 per type per match). Implement turn structure (timer, 5-shot limit), round scoring (Best of 3), and Sudden Death mechanics.
         *   **WEGO Model (Tournament/Future):** Design and implement a simultaneous turn execution model (both players plan and submit actions within a time window, then actions resolve). This is the target model for more advanced/competitive play.
    - **Advanced Levels:** Add SLINGER planets, moving planets.
-   - **Nostr Integration:** Full matchmaking flow (Accept/Reject challenges). **Resolve NDK relay connection failure.** **Refine/Complete Turn/State synchronization (`kind:30079`) for the chosen gameplay model (IGO, then WEGO).** Robust error handling.
+   - **Nostr Integration:** Full matchmaking flow (Accept/Reject challenges). **Resolve NDK `pool.relays` Map emptiness issue (current focus on `useAuth.ts`).** **Refine/Complete Turn/State synchronization (`kind:30079`) for the chosen gameplay model (IGO, then WEGO).** Robust error handling.
    - **Wagering (Cashu):** Agent/Bot implementation for stake handling and payouts.
    - **UX:** Finalize UI controls, add tutorials/tooltips, refine PWA behavior.
    - **Testing:** Thorough testing, especially mobile login flows and multiplayer synchronization.
@@ -127,10 +127,10 @@
 **8. Comments & Education:**
    - `@nostr-dev-kit/ndk` provides a comprehensive toolkit...
    - The application uses a **singleton pattern** for NDK, initialized within the `useAuth` hook via `useNDKInit`.
-   - **NDK Instance Propagation:** Components needing NDK receive it via props from parent components tracing back to `useAuth`.
+   - **NDK Instance Propagation:** Components needing NDK receive it via props from parent components tracing back to `useAuth` (which gets it from `useNDKInit`).
    - **Manual NDK Usage:** Due to context/initialization complexities, the application favors direct NDK calls (`ndk.fetchProfile`, `ndk.subscribe`, `new NDKEvent().publish()`) over the `ndk-hooks` library for fetching/subscribing.
    - `kind:4` (`NDKKind.EncryptedDirectMessage`) is used for challenges...
-   - `kind:30079` (custom ephemeral kind) is used for game moves (currently just fire actions)...
+   - `kind:30079` (custom ephemeral kind) is used for game moves (currently just fire actions)... (Blocked by `pool.relays` issue)
    - `Matter.js` allows simulating 2D physics...
    - Client-side simulation ensures consistency...
    - **Planet Path Pre-calculation** required...
@@ -157,8 +157,12 @@
 **9. Next Steps:**
    - **Integration & Testing (Current Focus):**
      - **Seed Synchronization (RESOLVED):** The `finalSeed` (derived from `challengeId` and `acceptanceId`) is now identical on both clients, ensuring synchronized game worlds. The UI debug overlay for seed information has been removed.
-     - **NDK Relay Connection (CRITICAL BLOCKER):** Diagnose and fix why NDK is not connecting to specified relays. This currently prevents any multiplayer Nostr event exchange.
-     - **Mirrored View Testing (Next After Relay Fix):** After basic gameplay sync is confirmed (post-relay fix), test the mirrored view implementation.
+     - **NDK `pool.relays` Map Emptiness (CRITICAL BLOCKER - May 19 10:10pm):** 
+         - Diagnose and fix why NDK's `pool.relays` Map becomes empty. Initial NDK connection in `useNDKInit.ts` is successful and populates `pool.relays` (Map) correctly.
+         - The issue occurs before `useSubscribe` is called in `useGameLogic.ts`, even though `ndk.pool.connectedRelays()` still reports active connections.
+         - Investigation is focused on `useAuth.ts` and whether signer management operations are unintentionally clearing this map. Logs added to `useAuth.ts` to track `pool.relays.size`.
+         - This currently prevents any multiplayer Nostr event exchange.
+     - **Mirrored View Testing (Next After NDK Pool Fix):** After basic gameplay sync is confirmed (post-NDK pool fix), test the mirrored view implementation.
      - **Lobby/Challenge Flow:** **Considered STABLE.**
      - **Practice Mode:** Test functionality after `useGameLogic` refactor.
      - **Camera/Viewport:** Thoroughly test new centered dynamic zoom behavior.
@@ -166,10 +170,10 @@
      - **Visuals:** Render actual sprites/assets in `GameRenderer`. - *Immediate Next*
      - **Nostr Login:** Testing complete for NIP-07/NIP-46.
      - **Wagering (Cashu):** Define/Implement Agent/Bot logic.
-     - **Turn/State Sync (IGO First - Blocked by Relay Issue):** Refine/complete synchronization for a robust IGO model (collisions, turns, aiming) using `kind:30079`.
+     - **Turn/State Sync (IGO First - Blocked by NDK Pool Issue):** Refine/complete synchronization for a robust IGO model (collisions, turns, aiming) using `kind:30079`.
    - **Zapslingers Gameplay Completion (Iterative - IGO, then WEGO):**
-     - **IGO Model (Blocked by Relay Issue):** Implement ability physics effects, full win conditions, Vulnerability, ability limits, turn timer/limits, Sudden Death.
-     - **WEGO Model (Later - Blocked by Relay Issue):** Design and implement simultaneous turn logic (as per refined WEGO flow) if pursued after IGO stabilization.
+     - **IGO Model (Blocked by NDK Pool Issue):** Implement ability physics effects, full win conditions, Vulnerability, ability limits, turn timer/limits, Sudden Death.
+     - **WEGO Model (Later - Blocked by NDK Pool Issue):** Design and implement simultaneous turn logic (as per refined WEGO flow) if pursued after IGO stabilization.
    - **Polish:**
      - Add SLINGER planets, moving planets.
      - Visual polish (animations, effects), Sound, Error Handling, Tutorials.
@@ -314,3 +318,31 @@
     *   Replaced the default Vite icon with a new application icon (`icon.png`).
     *   Updated `index.html` to reference `/assets/icon.png`.
     *   Updated `
+
+## V. Current Status & Next Steps
+
+**Last Updated:** {{CURRENT_DATE_TIME}}
+
+*   **Current State:**
+    *   Core single-player gameplay mechanics (physics, aiming, firing, basic abilities, HP resource, round win) are implemented and functional locally.
+    *   Nostr NIP-07 login is integrated using `useAuth` (which wraps `NDKNip07Signer`). NIP-46 also uses `useAuth` with a custom wrapper.
+    *   Lobby screen structure is in place (`LobbyScreen.tsx`).
+    *   Challenge handling logic (`ChallengeHandler.tsx`) for DMs is stable, and seed sync for game world generation is working.
+    *   NDK singleton (`ndk.ts`) and initialization hook (`useNDKInit.ts`) are set up. `useNDKInit.ts` successfully connects to relays, and `ndk.pool.relays` (Map) is initially populated.
+    *   **CRITICAL BLOCKER (May 19 10:10pm):** The `ndk.pool.relays` Map becomes empty by the time `useGameLogic.ts` attempts to use `useSubscribe`. `ndk.pool.connectedRelays()` still indicates active connections. This prevents all Nostr-based in-game communication. Investigation is focused on `useAuth.ts` and potential side-effects of signer manipulation.
+
+*   **Immediate Next Steps (Focus: Resolve NDK `pool.relays` Map Emptiness):**
+    1.  **Analyze `useAuth.ts` Logs (Top Priority):**
+        *   Review console logs from `useAuth.ts` (where new logging for `pool.relays.size` was added around signer changes) to pinpoint when the map becomes empty.
+        *   Correlate these with logs from `useNDKInit.ts` (confirming initial pool population) and `useGameLogic.ts` (confirming pool is empty before `useSubscribe`).
+    2.  **Once `pool.relays` Map is Stable - Verify Basic Nostr Communication:**
+        *   Test DM functionality for lobby/challenge flow.
+        *   Test publishing/subscribing to a simple test event kind.
+
+*   **Subsequent Steps (Post NDK Connection Fix):**
+    *   Complete Lobby/Challenge Flow (DM-based).
+    *   Implement IGO (I Go, You Go) turn synchronization for `FIRE` actions using `kind:30079` events.
+    *   Test and refine UI controls (PC and Mobile).
+    *   Implement mirrored gameplay for Player 2.
+    *   Address UI/UX polish, sound effects, etc.
+    *   (Future) Explore WEGO model for Tournament Mode.

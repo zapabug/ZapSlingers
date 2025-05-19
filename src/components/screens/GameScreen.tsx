@@ -31,6 +31,24 @@ const GameScreen: React.FC<GameScreenProps> = ({
   mode,
   activeGameSeed,
 }) => {
+  // --- NDK INSTANCE CHECK ---
+  console.log('[GameScreen Init] Received NDK instance. Checking connected relays...');
+  if (ndk) {
+    const connectedRelays = ndk.pool?.connectedRelays() || [];
+    console.log(`[GameScreen Init] NDK connected relays: ${connectedRelays.length}`);
+    if (connectedRelays.length > 0) {
+      console.log('[GameScreen Init] Connected Relay URLs:', connectedRelays.map(r => r.url));
+    } else {
+      console.log('[GameScreen Init] No connected relays in NDK pool.');
+      // Also log explicit relays to see if they are still there
+      console.log('[GameScreen Init] NDK explicitRelayUrls:', ndk.explicitRelayUrls);
+    }
+    console.log(`[GameScreen Init] NDK Signer instance: ${ndk.signer ? 'Exists' : 'NULL'}`);
+  } else {
+    console.error('[GameScreen Init] NDK instance is NULL or undefined!');
+  }
+  // --- END NDK INSTANCE CHECK ---
+
   const [isJoystickActive, setIsJoystickActive] = useState(false);
 
   const {

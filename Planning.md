@@ -911,3 +911,38 @@ Key debugging steps and resolutions included:
     *   Latest logs confirm `ndk.connect()` is called, `explicitRelayUrls` are correct, but the pool is empty, and no "Relay CONNECTED/DISCONNECTED" or `ndk.connect()` error messages are appearing.
 *   **Decision & Next Steps:** The primary focus is now to investigate why `ndk.connect()` in `useNDKInit.ts` is not successfully connecting to the relays or reporting any status/errors regarding these connection attempts. All other gameplay debugging (UI controls, IGO sync) is blocked until NDK can communicate over Nostr.
 **Steps Explained:** Documented the NDK relay connection failure, the symptoms observed in logs, and the debugging steps undertaken. The immediate next step is to delve deeper into `ndk.connect()` behavior in `useNDKInit.ts` to understand why relays are not connecting. Updated `testGameplay.md` and `Build.md` to reflect this critical issue.
+
+## Interaction - Current Blocker & Focus:** Ensuring reliable Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow, specifically resolving the issue where the challenger does not transition to the `GameScreen` after the opponent accepts. Debugging is currently focused on NIP-07 to simplify variables.
+    *   **Update ({{CURRENT_DATE_TIME}}):** Actively debugging NDK relay connection failures. `useNDKInit.ts` logs show `ndk.connect()` is called, but no relays are connecting. Added verbose logging to `useNDKInit.ts` to trace relay pool status and connection attempts.
+
+## Interaction - NDK Relay Connection Failure & `pool.relays` Map Investigation (Updated May 19 10:10pm)
+**User Input:** Game stuck on "Waiting for opponent" after successful DM flow and seed sync. Console logs provided indicate an issue with NDK relay connectivity or event subscription.
+
+**VibeStorm Analysis & Evolving Understanding:**
+*   **Initial Hypothesis (Pre-May 19):** NDK was failing to connect to relays at all in `useNDKInit.ts`.
+
+*   **Refined Understanding (Post-May 19 10:10pm):**
+    1.  **Successful Initial Connection:** `useNDKInit.ts` *does* successfully connect to all 5 explicit relays. Crucially, logs confirm that immediately after `ndk.connect()` resolves, `ndk.pool.relays` (the Map object NDK uses to store relay instances) is correctly populated with 5 entries. `ndk.pool.connectedRelays()` (the method that returns an array of connected relay URLs) also correctly reports 5 connections.
+    2.  **Healthy Instance Propagation:** This NDK instance, with its populated `pool.relays` Map and active connections, is passed down the component tree: `useNDKInit.ts` -> `useAuth.ts` -> `App.tsx` -> `GameScreen.tsx` -> `useGameLogic.ts`. Logs from these components initially show they receive an NDK instance that appears healthy (e.g., `connectedRelays()` count is 5).
+    3.  **The Core Problem - `pool.relays` Map Empties:** The critical issue arises by the time the main `useEffect` hook within `useGameLogic.ts` executes. This hook is responsible for setting up game event subscriptions using `useSubscribe`. At this point, logs consistently show:
+        *   `ndk.pool.relays.size` (the size of the Map) is 0.
+        *   `ndk.pool.connectedRelays().length` (the count from the method) is still 5.
+    4.  **Implication:** This means the actual WebSocket connections to the relays likely remain active. However, the `ndk.pool.relays` Map, which `useSubscribe` almost certainly relies on to iterate over available relays and establish subscriptions, has become empty. Without relay instances in this map, `useSubscribe` cannot function, leading to no in-game events being sent or received.
+
+*   **Current Investigation Focus - `useAuth.ts`:**
+    *   The investigation has now zeroed in on `src/hooks/useAuth.ts`. This hook receives the NDK instance from `useNDKInit.ts` and is responsible for managing `ndk.signer` (for NIP-07, NIP-46 bunker, NIP-46 QR, etc.).
+    *   **Hypothesis:** An operation within `useAuth.ts`, most likely related to setting or changing `ndk.signer`, is triggering an unintended side-effect within the NDK library. This side-effect appears to clear or replace the `ndk.pool.relays` Map, or perhaps alters the NDK instance such that `useGameLogic` ends up with a reference to a different NDK object or an NDK object whose `pool.relays` map has been reset.
+    *   The NIP-46 auto-reconnection logic within `useAuth.ts` (a `useEffect` that calls `initiateNip46Login`) is a particular point of interest, as it might run after the initial `useNDKInit` connection and involve signer changes.
+
+*   **Debugging Steps & Next Actions:**
+    1.  **Confirmation Logging:** Extensive logging was previously added to `useNDKInit.ts`, `App.tsx`, `GameScreen.tsx`, and `useGameLogic.ts` to establish the timeline of when `ndk.pool.relays.size` drops to 0.
+    2.  **Targeted Logging in `useAuth.ts` (Added May 19 10:10pm):** New `console.log` statements have been inserted into `src/hooks/useAuth.ts` to specifically track `ndk.pool.relays.size` immediately before and after every point where `ndk.signer` is assigned or modified, and also within the NIP-46 reconnection `useEffect`.
+    3.  **Next Step:** Analyze the console output from the application run with these new logs in `useAuth.ts`. The goal is to find a direct correlation between an action in `useAuth.ts` and the `ndk.pool.relays.size` changing from 5 to 0.
+    4.  **Blocker Status:** This is the **CRITICAL BLOCKER**. All in-game Nostr event synchronization is impossible until `useSubscribe` can successfully find relays in `ndk.pool.relays`.
+
+**Steps Explained:** This section now details the precise nature of the NDK problem: the `pool.relays` Map becoming empty despite underlying connections persisting. The investigation is squarely focused on `useAuth.ts` and the potential side-effects of signer manipulation on the NDK instance's internal state. Documentation in `testGameplay.md` and `Build.md` will also be updated to reflect this detailed understanding.
+
+## Interaction - Current Blocker & Focus:** Ensuring reliable Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow, specifically resolving the issue where the challenger does not transition to the `GameScreen` after the opponent accepts. Debugging is currently focused on NIP-07 to simplify variables.
+    *   **Update (May 19 10:10pm):** The Lobby DM flow is stable. The **critical blocker** is now the `ndk.pool.relays` Map becoming empty. Initial NDK connection in `useNDKInit.ts` is successful, and the relay map is populated with 5 relays. The issue appears to manifest later, with `useAuth.ts` being the primary suspect due to signer management operations (NIP-07, NIP-46, NIP-46 reconnect). This state prevents `useSubscribe` in `useGameLogic.ts` from functioning, blocking all in-game Nostr events.
+
+**3. Final Low-Level Design (LLD):**

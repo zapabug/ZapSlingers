@@ -384,19 +384,19 @@ export default function ChallengeHandler({
         const subHandle = subscribeToDMs(); 
 
         const cleanup = () => {
-            console.log('[ChallengeHandler] Main Effect Cleanup: Stopping DM subscription for NDK/User:', loggedInPubkey);
-            subHandle?.stop(); // Stop the specific subscription from this effect instance
+            console.log('[ChallengeHandler] Main Effect Cleanup: Stopping DM subscription (subHandle) for NDK/User:', loggedInPubkey);
+            subHandle?.stop(); // Stop only the specific subscription from this effect instance
             
-            // Also ensure the global ref is cleared if it was this subscription
-            // This check might be overly cautious if subscribeToDMs always updates subscriptionRef.current
+            // If this effect instance was the one that set the main subscriptionRef, clear it.
+            // This prevents a future effect instance from trying to stop an already stopped subscription if the ref wasn't updated.
             if (subscriptionRef.current === subHandle) {
                 subscriptionRef.current = null;
             }
-            // Defensive: ensure any subscription potentially stored in ref is stopped too,
-            // though subHandle should be the one created by this effect instance.
-            subscriptionRef.current?.stop();
-            subscriptionRef.current = null;
 
+            // Do NOT globally stop subscriptionRef.current here again, as it might have been
+            // replaced by a new subscription if the component re-rendered and the effect re-ran quickly.
+
+            // Clearing component-local state is fine.
             clearSentChallengeState();
             clearReceivedChallengeState();
         };
