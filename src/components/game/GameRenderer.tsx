@@ -1,20 +1,21 @@
 import React, { useRef, useEffect, useState } from 'react';
 import Matter from 'matter-js';
-import { ProjectileBody } from '../../hooks/useShotTracers';
+import { ProjectileBody } from '../../hooks/useShotTracers'; // UNCOMMENTED - Needed for drawProjectile
 import { MatterPhysicsHandles } from '../../hooks/useMatterPhysics';
 import { useDynamicViewport } from '../../hooks/useDynamicViewport';
-import { UseGameLogicReturn } from '../../hooks/useGameLogic';
 import type { GameSettingsProfile } from '../../config/gameSettings';
 import { getAssetPath } from '../../utils/assetPath';
+// import type { ProjectilePathData } from '../../types/game'; // REMOVED - Was only for unused interface
+
+// interface ShotTracerHandlerFunctions { ... } // REMOVED
 
 // Define props for the GameRenderer component
 interface GameRendererProps {
   physicsHandles: MatterPhysicsHandles | null;
-  shotTracerHandlers: UseGameLogicReturn['shotTracerHandlers'];
+  lastShotTraces: { [key in 0 | 1]: Matter.Vector[][] };
   settings: GameSettingsProfile;
   aimStates: [{ angle: number; power: number }, { angle: number; power: number }];
   currentPlayerIndex: number;
-  // Add a prop to pass planet image indices if needed, or derive from body
 }
 
 // Drawing Helpers
@@ -196,7 +197,7 @@ const drawPlanet = (
         }
     } else {
         if (body.label.startsWith('planet-') && !imageToDraw) {
-            console.log(`[GameRenderer] Fallback: No image for planet ${body.label}, imageIndex: ${body.plugin?.Zapslingers?.imageIndex}`);
+            // console.log(`[GameRenderer] Fallback: No image for planet ${body.label}, imageIndex: ${body.plugin?.Zapslingers?.imageIndex}`);
         }
         // Fallback to gradient drawing if image not loaded or invalid
         // (Keeping original gradient logic for fallback)
@@ -307,7 +308,13 @@ const drawHistoricalTrace = (ctx: CanvasRenderingContext2D, trace: Matter.Vector
  };
 
 // --- GameRenderer Component (Standard Function) ---
-const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerHandlers, settings, aimStates, currentPlayerIndex }) => {
+const GameRenderer: React.FC<GameRendererProps> = ({ 
+    physicsHandles, 
+    lastShotTraces, // NEW: Destructure directly
+    settings, 
+    aimStates, 
+    currentPlayerIndex 
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [blueShipImg, setBlueShipImg] = useState<HTMLImageElement | null>(null);
   const [redShipImg, setRedShipImg] = useState<HTMLImageElement | null>(null);
@@ -315,8 +322,6 @@ const GameRenderer: React.FC<GameRendererProps> = ({ physicsHandles, shotTracerH
   const [planetImages, setPlanetImages] = useState<(HTMLImageElement | null)[]>([]);
   const [slingerImage, setSlingerImage] = useState<HTMLImageElement | null>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
-
-  const { lastShotTraces } = shotTracerHandlers;
 
   const allBodies = physicsHandles ? physicsHandles.getAllBodies() : [];
   const viewport = useDynamicViewport({

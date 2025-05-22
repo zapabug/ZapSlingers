@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 // Use the standard hooks from the library
+// import { NDKProvider } from '@nostr-dev-kit/ndk-hooks'; // REMOVE THIS - Was import NDKProvider from '@nostr-dev-kit/ndk-hooks';
 // import { useNDK, useNDKInit } from '@nostr-dev-kit/ndk-hooks'
 // Import NDKNip46Signer
 // import { NDKNip46Signer } from '@nostr-dev-kit/ndk'
@@ -27,8 +28,9 @@ import LobbyScreen from './components/lobby/LobbyScreen';
 import PracticeScreen from './components/screens/PracticeScreen'; // Corrected import path
 import { isMobileDevice } from './utils/mobileDetection'; // <-- Import the utility
 import DeveloperSandboxScreen from './components/screens/DeveloperSandboxScreen'; // Import the new screen
-import { NDKUser } from '@nostr-dev-kit/ndk'; // Import NDKUser, remove NDK if not used elsewhere
+import NDK, { NDKUser } from '@nostr-dev-kit/ndk'; // Import NDKUser, remove NDK if not used elsewhere. Import NDK here.
 import { gameSettings } from './config/gameSettings'; // <-- Import gameSettings
+import { GameEndResult } from './types/game'; // <-- Import GameEndResult
 
 // Define the Developer Npub and derive the Pubkey
 const DEV_NPUB = "npub10nxjs7e4vh7a05a0qz8u7x4kdtlq6nk5lugeczddk5l40x5kdysqt2e96x";
@@ -54,7 +56,7 @@ interface FullscreenElement extends HTMLElement {
 }
 
 // Define keys for localStorage
-const ACTIVE_MATCH_ID_KEY = 'activeZapSlingersMatchId';
+// const ACTIVE_MATCH_ID_KEY = 'activeZapSlingersMatchId'; // Removed
 const ACTIVE_OPPONENT_PUBKEY_KEY = 'activeZapSlingersOpponentPubkey';
 const ACTIVE_GAME_SEED_KEY = 'activeZapSlingersGameSeed'; // Key for persisting seed
 
@@ -81,6 +83,8 @@ function App() {
     cancelNip46LoginAttempt, // <-- Assuming useAuth exports this
   } = useAuth();
 
+  // console.log(`[App.tsx] After useAuth(). NDK object exists: ${!!ndk}. Pool Map Size: ${ndk?.pool?.relays?.size ?? 'NDK_Not_Available'}`); // Remove this log
+
   // Get the ndk instance via the hook
   // const { ndk } = useNDK();
   // TODO: Replace isReady and ndkConnectionError logic
@@ -94,7 +98,7 @@ function App() {
   // State for opponent pubkey when game starts
   const [opponentPubkey, setOpponentPubkey] = useState<string | null>(null);
   // State for the unique identifier of the match (derived from the challenge event)
-  const [matchId, setMatchId] = useState<string | null>(null);
+  // const [matchId, setMatchId] = useState<string | null>(null); // Removed
   // State for the shared game seed
   const [activeGameSeed, setActiveGameSeed] = useState<string | null>(null);
   // Debug state for seed generation - REMOVED as seed parts are no longer directly handled here for debug
@@ -112,17 +116,17 @@ function App() {
 
   // --- Effects to manage view transitions based on NDK and Auth state --- 
   useEffect(() => {
-    console.log(`[View Effect Check] NDK Ready: ${isNdkReady}, Logged In: ${isLoggedIn}, Current View: ${currentView}`);
+    console.log(`[App View Effect] NDK Ready: ${isNdkReady}, Logged In: ${isLoggedIn}, Current View: ${currentView}`); // Simplified log
     if (!isNdkReady) {
       // Always show connecting if NDK isn't ready
       if (currentView !== 'connecting_ndk') {
-        console.log('[View Effect] NDK not ready, setting view to connecting_ndk');
+        console.log('[App View Effect] NDK not ready, setting view to connecting_ndk');
         setCurrentView('connecting_ndk');
       }
     } else if (!isLoggedIn) {
       // NDK is ready, but user not logged in -> ensure login view
       if (currentView !== 'login') {
-        console.log('[View Effect] NDK ready, not logged in, setting view to login');
+        console.log('[App View Effect] NDK ready, not logged in, setting view to login');
         setCurrentView('login');
       }
     } else { // NDK is ready AND user is logged in
@@ -130,56 +134,57 @@ function App() {
       const isDeveloper = currentUser?.pubkey === DEV_PUBKEY;
       
       if (currentView === 'connecting_ndk' || currentView === 'login') {
-          console.log(`[View Effect] Logged in and NDK ready (from ${currentView}), setting view to menu`);
+          console.log(`[App View Effect] Logged in and NDK ready (from ${currentView}), setting view to menu`);
           setCurrentView('menu');
       } 
       // --- Add check for dev sandbox access --- 
       // If trying to access dev_sandbox but not the developer, redirect to menu
       else if (currentView === 'dev_sandbox' && !isDeveloper) {
-          console.warn('[View Effect] Non-developer attempting to access dev_sandbox. Redirecting to menu.');
+          console.warn('[App View Effect] Non-developer attempting to access dev_sandbox. Redirecting to menu.');
           setCurrentView('menu');
       } 
       // --- End check ---
       else {
-           console.log(`[View Effect] Logged in and NDK ready, staying in current view: ${currentView}`);
+           // console.log(`[App View Effect] Logged in and NDK ready, staying in current view: ${currentView}`); // Remove less critical log
        }
     }
   }, [isNdkReady, isLoggedIn, currentView, currentUser?.pubkey]); // Added currentUser?.pubkey dependency
 
   // --- Effect to restore active game session ---
   useEffect(() => {
-    if (isNdkReady && isLoggedIn && currentView !== 'game' && !(opponentPubkey && matchId && activeGameSeed)) { 
+    // console.log(`[App Restore Check EFFECT START] NDK Pool Relays MAP SIZE: ${ndk?.pool?.relays?.size ?? 'NDK_Not_Available'}`); // Remove this log
+    if (isNdkReady && isLoggedIn && currentView !== 'game' && !(opponentPubkey && activeGameSeed)) { // Removed matchId from condition
         console.log("[App Restore Check] Checking for active game session in localStorage...");
-        const storedMatchId = localStorage.getItem(ACTIVE_MATCH_ID_KEY);
+        // const storedMatchId = localStorage.getItem(ACTIVE_MATCH_ID_KEY); // Removed
         const storedOpponentPubkey = localStorage.getItem(ACTIVE_OPPONENT_PUBKEY_KEY);
         const storedGameSeed = localStorage.getItem(ACTIVE_GAME_SEED_KEY);
 
-        if (storedMatchId && storedOpponentPubkey && storedGameSeed) {
-            console.log(`[App Restore Check] Found active game session: Match ID ${storedMatchId}, Opponent ${storedOpponentPubkey}, Seed ${storedGameSeed}. Restoring...`);
+        if (/*storedMatchId && */ storedOpponentPubkey && storedGameSeed) { // Removed storedMatchId from condition
+            console.log(`[App Restore Check] Found active game session: Opponent ${storedOpponentPubkey}, Seed ${storedGameSeed}. Restoring...`); // Removed Match ID from log
             console.log(`[App Restore Check] NDK connected relays before restoring game: ${ndk?.pool?.connectedRelays()?.length ?? 'NDK_Not_Available'}`);
 
             if (currentUser?.pubkey === storedOpponentPubkey) {
                  console.warn("[App Restore Check] Stored opponent pubkey is same as current user. Clearing invalid session.");
-                 localStorage.removeItem(ACTIVE_MATCH_ID_KEY);
+                 // localStorage.removeItem(ACTIVE_MATCH_ID_KEY); // Removed
                  localStorage.removeItem(ACTIVE_OPPONENT_PUBKEY_KEY);
                  localStorage.removeItem(ACTIVE_GAME_SEED_KEY);
                  return;
             }
 
             setOpponentPubkey(storedOpponentPubkey);
-            setMatchId(storedMatchId);
+            // setMatchId(storedMatchId); // Removed
             setActiveGameSeed(storedGameSeed);
             console.log("[App Restore Check] Setting view to 'game'");
             setCurrentView('game');
-        } else if (storedMatchId || storedOpponentPubkey || storedGameSeed) {
+        } else if (/*storedMatchId || */ storedOpponentPubkey || storedGameSeed) { // Removed storedMatchId from condition
             // If any part of a session is found but not all, clear it to prevent inconsistent states.
             console.log("[App Restore Check] Partial/incomplete session found in localStorage. Clearing.");
-            localStorage.removeItem(ACTIVE_MATCH_ID_KEY);
+            // localStorage.removeItem(ACTIVE_MATCH_ID_KEY); // Removed
             localStorage.removeItem(ACTIVE_OPPONENT_PUBKEY_KEY);
             localStorage.removeItem(ACTIVE_GAME_SEED_KEY);
         }
     }
-  }, [isNdkReady, isLoggedIn, currentUser?.pubkey, currentView, opponentPubkey, matchId, activeGameSeed, ndk]); // Added opponentPubkey and matchId to prevent re-triggering if already set by normal flow
+  }, [isNdkReady, isLoggedIn, currentUser?.pubkey, currentView, opponentPubkey, activeGameSeed, ndk]); // Removed matchId from dependencies
 
   // --- Event Handlers for Navigation/Login --- 
   // REMOVED handleNip46Login as the button now directly calls initiateNip46Login
@@ -209,7 +214,7 @@ function App() {
 
   const clearActiveGameSession = useCallback(() => {
     try {
-        localStorage.removeItem(ACTIVE_MATCH_ID_KEY);
+        // localStorage.removeItem(ACTIVE_MATCH_ID_KEY); // Removed
         localStorage.removeItem(ACTIVE_OPPONENT_PUBKEY_KEY);
         localStorage.removeItem(ACTIVE_GAME_SEED_KEY); // Clear seed from localStorage
         console.log("[App] Cleared active game session from localStorage.");
@@ -221,7 +226,7 @@ function App() {
   const handleBackToMenu = useCallback(() => {
       setCurrentView('menu');
       setOpponentPubkey(null); // Clear opponent on back
-      setMatchId(null);      // Clear match ID on back
+      // setMatchId(null);      // Removed
       setActiveGameSeed(null); // Clear game seed
       clearActiveGameSession();
   }, [clearActiveGameSession]);
@@ -233,32 +238,36 @@ function App() {
         return;
       }
       console.log(`[App handleChallengeAccepted] Challenge accepted by ${acceptedOpponentPubkey}, ChallengeID: ${challengeDMEventId}, AcceptanceID: ${acceptanceDMEventId}`);
-      console.log(`[App handleChallengeAccepted] NDK connected relays before starting game: ${ndk?.pool?.connectedRelays()?.length ?? 'NDK_Not_Available'}`);
+      console.log(`[App handleChallengeAccepted] NDK connected relays (length) before starting game: ${ndk?.pool?.connectedRelays()?.length ?? 'NDK_Not_Available'}`);
+      console.log(`[App handleChallengeAccepted] NDK Pool Relays MAP SIZE before starting game: ${ndk?.pool?.relays?.size ?? 'NDK_Not_Available'}`);
       console.log(`[App handleChallengeAccepted] NDK Signer instance: ${ndk?.signer ? 'Exists' : 'NULL'}`);
 
       const finalSeed = [challengeDMEventId, acceptanceDMEventId].sort().join('');
       console.log(`[App handleChallengeAccepted] Combined finalSeed: ${finalSeed}`);
 
-      localStorage.setItem(ACTIVE_MATCH_ID_KEY, challengeDMEventId); // Match ID is the challenge event's ID
+      // localStorage.setItem(ACTIVE_MATCH_ID_KEY, challengeDMEventId); // Removed - Match ID is the challenge event's ID
       localStorage.setItem(ACTIVE_OPPONENT_PUBKEY_KEY, acceptedOpponentPubkey);
       localStorage.setItem(ACTIVE_GAME_SEED_KEY, finalSeed);
       console.log("[App handleChallengeAccepted] Active game session persisted to localStorage.");
 
       setOpponentPubkey(acceptedOpponentPubkey);
-      setMatchId(challengeDMEventId); // Match ID is the challenge event's ID
+      // setMatchId(challengeDMEventId); // Removed
       setActiveGameSeed(finalSeed);
       console.log("[App handleChallengeAccepted] Setting view to 'game'");
       setCurrentView('game');
     },
-    [currentUser?.pubkey, ndk] // ndk is needed for the logging
+    [currentUser?.pubkey, ndk, setActiveGameSeed, setOpponentPubkey, setCurrentView] // Added dependencies
   );
 
-  const handleGameEnd = useCallback(() => {
-      console.log("[App] Game ended. Navigating back to menu.");
-      // Perform any game-specific cleanup if needed before navigating
-      // For example, clearing specific game state that isn't covered by handleBackToMenu
-      handleBackToMenu(); // Call the existing menu navigation and session cleanup
-  }, [handleBackToMenu]);
+  // --- onGameEnd handler for GameScreen ---
+  const onGameEndedLogic = useCallback((result: GameEndResult) => { // Typed result
+    console.log("[App] Game ended. Result:", result);
+    // Potentially update score, show game over screen, etc.
+    setCurrentView('lobby'); // Or a dedicated game over screen
+    setOpponentPubkey(null);
+    setActiveGameSeed(null);
+    clearActiveGameSession();
+  }, [setCurrentView, setOpponentPubkey, setActiveGameSeed, clearActiveGameSession]);
 
   const handleNip46Connect = useCallback(() => {
     if (isMobileDevice()) {
@@ -272,24 +281,48 @@ function App() {
 
   // --- Render Logic --- 
   const renderContent = () => {
-    console.log(`[App Render] View: ${currentView}, NDK Ready: ${isNdkReady}, Logged In: ${isLoggedIn}, NIP46 Status: ${nip46Status}, IsDev: ${currentUser?.pubkey === DEV_PUBKEY}`);
+    console.log(`[App Render] View: ${currentView}, NDK: ${isNdkReady}, LoggedIn: ${isLoggedIn}, NIP46: ${nip46Status}, IsDev: ${currentUser?.pubkey === DEV_PUBKEY}`);
 
-    // Ensure NDK is ready before rendering components that might use it immediately
     if (!isNdkReady && currentView !== 'login') {
-        console.log("[App Render] NDK not ready, showing loading or redirecting to login...");
-        // Optionally, show a global loading spinner or redirect to login
         return <div className="flex items-center justify-center h-screen">Loading NDK...</div>;
     }
 
-    if (currentView === 'game' && activeGameSeed && gameSettings && ndk) {
-        console.log("[App Render - Game] About to render GameScreen. Checking NDK pool status.");
-        console.log(`[App Render - Game] NDK Signer instance: ${ndk?.signer ? 'Exists' : 'NULL'}`);
-        if (ndk.pool && ndk.pool.relays) {
-            const relayStatuses = Object.values(ndk.pool.relays).map(r => ({ url: r.url, status: r.status }));
-            console.log("[App Render - Game] NDK Relay Pool Status before GameScreen render:", relayStatuses);
-        } else {
-            console.log("[App Render - Game] NDK pool or relays object is undefined before GameScreen render.");
-        }
+    // Specific handling for 'game' view to try and keep GameScreen mounted during transient NDK/user issues
+    if (currentView === 'game') {
+      if (!(currentUser && ndk)) {
+        // If user or NDK instance is lost while in game view, show a reconnecting message
+        // This prevents GameScreen from unmounting immediately due to transient issues.
+        console.log("[App Render 'game'] currentUser or NDK not available. Displaying reconnecting message.");
+        return (
+          <div className="flex items-center justify-center h-screen bg-black text-white">
+            Re-establishing connection to game services...
+          </div>
+        );
+      }
+
+      // If user and NDK are present, but opponent or seed is missing, it implies game setup isn't complete.
+      // In this case, it's appropriate to navigate away as the game cannot proceed.
+      if (!opponentPubkey || !activeGameSeed) {
+        console.warn("[App Render 'game'] In 'game' view but opponentPubkey or activeGameSeed is missing. Navigating to menu.");
+        // Schedule navigation to avoid direct state update during render, though useEffect in handleBackToMenu handles it.
+        // queueMicrotask(() => handleBackToMenu());
+        // Direct call is fine here as handleBackToMenu sets state triggering a re-render
+        handleBackToMenu(); 
+        return <div className="flex items-center justify-center h-screen bg-black text-white">Preparing to exit game...</div>; // Show a temporary message while navigating
+      }
+
+      // All conditions met to render GameScreen
+      return (
+        <GameScreen
+          settings={gameSettings}
+          localPlayerPubkey={currentUser.pubkey}
+          opponentPubkey={opponentPubkey}
+          activeGameSeed={activeGameSeed}
+          ndk={ndk as NDK} // ndk is confirmed present here
+          onGameEnd={onGameEndedLogic}
+          onQuit={handleBackToMenu}
+        />
+      );
     }
 
     // 1. NDK Connecting
@@ -309,7 +342,7 @@ function App() {
 
         // NIP-46 QR Code Display (Desktop Only)
         if (nip46Status === 'waiting_for_scan' && nip46AuthUrl && !isMobileDevice()) {
-             console.log("[App NIP-46 QR] Displaying NIP-46 QR for authUrl:", nip46AuthUrl);
+             // console.log("[App NIP-46 QR] Displaying NIP-46 QR for authUrl:", nip46AuthUrl); // Remove this
              return (
                 // Center content, add padding for mobile
                 <div className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 text-center">
@@ -448,33 +481,6 @@ function App() {
           return <PracticeScreen ndk={ndk} currentUser={currentUser} onBackToMenu={handleBackToMenu} />;
         case 'lobby':
           return <LobbyScreen ndk={ndk} currentUser={currentUser} onChallengeAccepted={handleChallengeAccepted} onBackToMenu={handleBackToMenu} />;
-        case 'game':
-          if (opponentPubkey && matchId && activeGameSeed && currentUser && ndk) {
-            // Log gameSettings for comparison
-            console.log("[App Render - Game] gameSettings:", JSON.stringify(gameSettings));
-            console.log(`[App Render - Game] About to render GameScreen with seed: ${activeGameSeed}`);
-
-            return (
-              <>
-                <GameScreen
-                  ndk={ndk} // Pass NDKProvider's NDK
-                  currentUser={currentUser} // Pass current user NDKUser object
-                  opponentPubkey={opponentPubkey} // Pass opponent's hex pubkey
-                  matchId={matchId}
-                  settings={gameSettings} // Pass gameSettings
-                  mode="multiplayer"
-                  activeGameSeed={activeGameSeed} // Pass the seed
-                  onGameEnd={handleGameEnd} // Pass game end handler
-                  onBackToMenu={handleBackToMenu} // Pass back to menu handler
-                />
-              </>
-            );
-          }
-          // If conditions aren't met, show a fallback or redirect
-          // This case should ideally not be reached if logic is correct
-          console.warn("[App Render] Fallback in game view: Missing required props for GameScreen. Navigating to menu.");
-          handleBackToMenu(); // Navigate back to menu to prevent broken state
-          return null; // Or a loading/error component
         case 'dev_sandbox':
           if (currentUser && ndk && currentUser.pubkey === DEV_PUBKEY) {
             return <DeveloperSandboxScreen ndk={ndk} currentUser={currentUser} onBackToMenu={handleBackToMenu} />;
@@ -498,9 +504,9 @@ function App() {
   return (
     // Ensure the main App container takes full width and height
     <div className="App w-full h-full bg-black text-white flex flex-col min-h-screen">
-      {/* Original conditional rendering for NDK connection status and login view was handled inside renderContent or by view transitions. */} 
-      {/* We should ensure renderContent is called as it was before the previous incorrect edit. */} 
+      {/* <NDKProvider ndk={ndk}> REMOVE THIS WRAPPER */}
       {renderContent()} 
+      {/* </NDKProvider> REMOVE THIS WRAPPER */}
     </div>
   );
 }

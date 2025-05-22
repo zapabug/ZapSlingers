@@ -306,7 +306,7 @@ VibeStorm Questions:
 3. Still want normie-friendly UX?
 VibeStorm Response: Acknowledged user clarification on Steampunk vs. Cyberpunk theme. Proposed refined visual concepts (mechanical ships w/ energy elements, energized projectiles, cyberspace environment) and new ability names reflecting the blended theme. Asked for confirmation before finalizing LLD theme.
 Decisions: Refined Zapslingers theme to Steampunk vs. Cyberpunk contrast. Revising visual/naming conventions accordingly.
-Steps Explained: Explained how the Steampunk (player tech) vs. Cyberpunk (Nostr space) contrast could be visually represented in ships, projectiles, and environment. Offered two sets of thematic ability names for user selection. 
+Steps Explained: Explained how the Steampunk (player tech) vs. Cyberpunk (Nostr space) contrast could be visually represented in ships, projectiles, and environment. Offered two sets of thematic ability names for selection. 
 
 ## Interaction 5: YYYY-MM-DD HH:MM
 User Input: "omg you just gave me an idea !!! the ships caan and should be the pirate ships from actient times steampunk with planets being  wirl pools orang plannets acting like but thats changing alot of what i already have"
@@ -474,8 +474,8 @@ This sprint focused on aligning the visual gameplay area with logical definition
         *   **Goal:** Place Slinggers at the corners of the (now correctly defined) `gameView`, fully outside its boundary, and maintaining a diagonal opposition.
         *   Attempt 1: Placing Slingger *centers* directly on `gameView` corners. This resulted in planets being half-inside, half-outside.
         *   Attempt 2 (Final): Adjusted placement in `useGameInitialization.ts` to offset Slingger centers by their radius from the `gameView` corners. This positions their *edges* as touching the corners, ensuring they are fully outside.
-            *   First Slingger: Edge touches Bottom-Left corner of `gameView`.
-            *   Second Slingger: Edge touches Top-Right corner of `gameView`.
+            *   First Slinger: Edge touches Bottom-Left corner of `gameView`.
+            *   Second Slinger: Edge touches Top-Right corner of `gameView`.
 - **Outcome:** Slingger planets are now consistently placed just outside the visible and logical main gameplay area, at diagonally opposite corners, fulfilling the design intent.
 
 ### Camera (`useDynamicViewport.ts`) Adjustments
@@ -542,8 +542,8 @@ This sprint focused on aligning the visual gameplay area with logical definition
         *   **Goal:** Place Slinggers at the corners of the (now correctly defined) `gameView`, fully outside its boundary, and maintaining a diagonal opposition.
         *   Attempt 1: Placing Slingger *centers* directly on `gameView` corners. This resulted in planets being half-inside, half-outside.
         *   Attempt 2 (Final): Adjusted placement in `useGameInitialization.ts` to offset Slingger centers by their radius from the `gameView` corners. This positions their *edges* as touching the corners, ensuring they are fully outside.
-            *   First Slingger: Edge touches Bottom-Left corner of `gameView`.
-            *   Second Slingger: Edge touches Top-Right corner of `gameView`.
+            *   First Slinger: Edge touches Bottom-Left corner of `gameView`.
+            *   Second Slinger: Edge touches Top-Right corner of `gameView`.
 - **Outcome:** Slingger planets are now consistently placed just outside the visible and logical main gameplay area, at diagonally opposite corners, fulfilling the design intent.
 
 ### Camera (`useDynamicViewport.ts`) Adjustments
@@ -634,8 +634,8 @@ This sprint focused on aligning the visual gameplay area with logical definition
         *   **Goal:** Place Slinggers at the corners of the (now correctly defined) `gameView`, fully outside its boundary, and maintaining a diagonal opposition.
         *   Attempt 1: Placing Slingger *centers* directly on `gameView` corners. This resulted in planets being half-inside, half-outside.
         *   Attempt 2 (Final): Adjusted placement in `useGameInitialization.ts` to offset Slingger centers by their radius from the `gameView` corners. This positions their *edges* as touching the corners, ensuring they are fully outside.
-            *   First Slingger: Edge touches Bottom-Left corner of `gameView`.
-            *   Second Slingger: Edge touches Top-Right corner of `gameView`.
+            *   First Slinger: Edge touches Bottom-Left corner of `gameView`.
+            *   Second Slinger: Edge touches Top-Right corner of `gameView`.
 - **Outcome:** Slingger planets are now consistently placed just outside the visible and logical main gameplay area, at diagonally opposite corners, fulfilling the design intent.
 
 ### Camera (`useDynamicViewport.ts`) Adjustments
@@ -715,7 +715,7 @@ Steps Explained: Outlined the implications of a WEGO model on game state phases 
 ## Interaction - Gameplay Model Evolution: IGO First, WEGO for Tournament/Later (YYYY-MM-DD - Fill in current date)
 User Input: Suggestion that an IGO (I Go, You Go) implementation might be a more practical first step for multiplayer, with WEGO (simultaneous turns) being a goal for a potential "Tournament Mode" or a later enhancement.
 VibeStorm Questions: (Implicit) How does this modify the roadmap for `useGameLogic.ts` development post-DM fix?
-VibeStorm Response: Acknowledged this as a pragmatic approach. This means that after fixing the lobby DM flow, the next step for `useGameLogic.ts` could be to first create a robust and well-synchronized IGO model for general multiplayer. The more complex WEGO implementation could then follow.
+VibeStorm Response: Acknowledged this as a pragmatic approach. This means that after fixing the lobby DM flow, the next step for `useGameLogic.ts` could be to first create a robust and well-synchronized IGO (turn-by-turn) model for general multiplayer. The more complex WEGO implementation could then follow.
 Decisions:
 1.  **Lobby DM Fix Remains Top Priority:** No change to the immediate focus on resolving the challenger transition bug using NIP-07.
 2.  **Gameplay Model Phasing:** The development of multiplayer in `useGameLogic.ts` may be phased:
@@ -739,210 +739,54 @@ Steps Explained: Clarified that the immediate debugging of DM flow is unchanged.
 
 ## Interaction Log (YYYY-MM-DD)
 
-## Interaction - Challenger DM Flow Fix (2024-05-15)
-**User Input:** (Implicit from logs) Challenger (PC) still getting stuck on Lobby after phone accepts challenge. `activeSentChallenge` is `null` when acceptance DM is processed.
-**VibeStorm Questions:** (Analysis of logs) Why is `activeSentChallengeRef.current` null if a challenge was just sent and stored?
-**VibeStorm Response:** The logs consistently showed `onChallengeAccepted` prop changing identity, which caused `handleDMEvent` to change identity, triggering the main `useEffect` in `ChallengeHandler` to clean up (nullifying `activeSentChallenge`) and re-run.
-    - Traced `onChallengeAccepted` prop from `App.tsx` (stable due to `useCallback` with stable dependencies) to `LobbyScreen.tsx`.
-    - **Identified Root Cause:** `LobbyScreen.tsx` was defining its own local `handleChallengeAccepted` function on every render and passing *that* to `ChallengeHandler.tsx`. This local function, though it just called the stable prop, had a new identity each time `LobbyScreen` rendered (e.g., due to its own local state changes like `recipientNpubOrHex`).
-**Decisions:**
-1.  **Fix Applied:** Modified `LobbyScreen.tsx` to pass the `onChallengeAccepted` prop (received from `App.tsx`) *directly* to `ChallengeHandler.tsx`, removing the intermediate, unstable local function.
-2.  Updated `Gameplay.md` and `Build.md` to reflect this fix and the current debugging status.
-**Steps Explained:** Detailed the prop drilling and identified the point of instability in `LobbyScreen.tsx`. Explained how the direct prop pass-through should resolve the issue. Awaiting testing.
+## Interaction - NDK Subscription Failure & Loop Investigation (2024-05-22)
+**User Input:** Reports of "P0 continuously firing straight ahead" loop on P1's screen. Also, P1 not receiving "SHOT_RESOLVED" events, leading to investigation of NIP-46 signing. Introduction of `baseFilterForOpponent` for NDK subscriptions in `useGameLogic.ts`. User correction: Loop is NOT resolved.
+**VibeStorm Analysis & Debugging Steps:**
+*   **P1 Event Reception (Top Priority):**
+    *   Shifted from `useSubscribe` hook to a direct `ndk.subscribe(...).on('event', ...)` call within `useGameLogic.ts` for opponent events, processing events directly in the callback to eliminate the `allGameEventsRaw` state and its associated re-render issues.
+    *   Added a `useMemo` definition for `baseFilterForOpponent` in `useGameLogic.ts` to create a stable filter for the NDK subscription to opponent events. Added this filter to the dependency array of the NDK subscription `useEffect`.
+    *   The `Uncaught ReferenceError: baseFilterForOpponent is not defined` was fixed by correctly defining it and adding it to the NDK subscription `useEffect`'s dependency array.
+    *   Temporarily disabled signing and publishing of "SHOT_RESOLVED" events to reduce console noise from NIP-46 timeouts and isolate the "FIRE" event reception issue.
+*   **Continuous Firing Loop (P0 on P1's screen - Secondary Priority, Still Present):**
+    *   **Hypothesis:** The loop where P0 appeared to continuously fire was traced to the NDK subscription `useEffect` in `useGameLogic.ts` re-subscribing and re-processing P0's initial "FIRE" event. This was *thought* to be due to `currentPlayerIndex` being a dependency of `handleProjectileResolved`, which was a dependency for `useMatterPhysics` (providing `physicsHandles`), and `physicsHandles` being a dependency of the NDK subscription `useEffect`.
+    *   **Previous Attempts (Did not fully resolve loop):** Removed `currentPlayerIndex` from `handleProjectileResolved`'s dependencies. Wrapped `onPlayerHit` and `onProjectileResolved` callbacks (passed to `useMatterPhysics`) in `useRef` within `useGameLogic.ts` to ensure stable references for `physicsHandles`.
+**Decisions & Current Status (End of Day May 22, ~8:30 PM UTC):**
+*   The direct NDK subscription with `on('event')` processing is in place for P1.
+*   **CRITICAL BLOCKER (Top Priority):** P1 is still **NOT receiving game events** (Kind 30080 "FIRE" or Kind 30081 "SHOT_RESOLVED") from P0 in `useGameLogic.ts`'s `on('event')` callback, despite these events being visible on relays and P1 having active relay connections. The `baseFilterForOpponent` is correctly defined and used.
+*   **PERSISTENT BUG (Secondary Priority):** The "P0 continuously firing straight ahead" loop on P1's screen **remains unresolved**. This will be tackled *after* P1 can reliably receive events.
+**Next Steps:**
+1.  **Resolve P1 Event Reception:** Deep dive into why P1's direct NDK subscription in `useGameLogic.ts` isn't receiving events from P0. Verify event content and tags on P0's publish against P1's filter. Investigate NDK core behavior on P1 if necessary.
+2.  **Resolve Continuous Firing Loop:** Once P1 receives events, re-investigate and fix the continuous firing loop on P1's screen.
 
-## Interaction - Seed Generation for Deterministic Game World (2024-05-17)
-**User Input:** Focus on implementing deterministic game world generation using a shared seed. The strategy evolved to a "Two-Way Seed Part Exchange in Payload" to ensure both players see the same game setup.
-**VibeStorm Questions/Analysis:** How to robustly generate and exchange seed components? How to handle potential `nevent` string variations?
-**VibeStorm Response & Implementation Details:**
-*   **Strategy Recap: "Two-Way Seed Part Exchange in Payload"**
-    *   Challenger (PC) derives `seedPart1` from its own challenge `nevent` (specifically, `event.encode().slice(-16)` *before* encryption). This `seedPart1` is included in the encrypted payload of the challenge DM.
-    *   Challenged (Phone) receives the challenge DM, decrypts the payload, and extracts `seedPart1`.
-    *   Challenged then derives its own `seedPart2` from the `nevent` of the challenge event *as it received it* (again, `event.encode().slice(-16)`).
-    *   Challenged sends this `seedPart2` back in the encrypted payload of its acceptance DM.
-    *   Challenger (PC) receives the acceptance DM, decrypts its payload, and extracts `seedPart2`.
-    *   Both PC and Phone can now independently compute the `FINAL_SEED` by combining `seedPart1` and `seedPart2` (e.g., simple string concatenation like `seedPart1 + seedPart2`, or a sorted join `[seedPart1, seedPart2].sort().join('')`).
-*   **File Modifications:**
-    *   **`ChallengeHandler.tsx`:**
-        *   Interfaces (`StoredChallenge`, `ActiveReceivedChallenge`, `ChallengePayload`, `AcceptPayload`) updated to include optional `seedPart: string` fields.
-        *   `onChallengeAccepted` prop signature changed to `(opponentPubkey, matchId, seedPart1, seedPart2)`.
-        *   `handleSendChallenge` (PC): Derives `seedPartPC`, includes it in the challenge payload, and stores it.
-        *   `handleDMEvent` (Phone processes challenge): Extracts `seedPartPC` from payload, stores it.
-        *   `handleAcceptChallenge` (Phone): Derives `seedPartPhone`, includes it in acceptance payload, calls `onChallengeAccepted` with `seedPartPC` (from storage) and `seedPartPhone`.
-        *   `handleDMEvent` (PC processes acceptance): Extracts `seedPartPhone` from payload, retrieves its own `seedPartPC`, calls `onChallengeAccepted` with both.
-        *   Helper function `deriveSeedPartFromString(neventString.slice(-16))` added/confirmed for use in this file.
-        *   Linter errors related to `payload` typing in `handleDMEvent` (properties `type` and `seedPart` not existing on `never` or `{}`) and `deriveSeedPartFromString` not being found were addressed by refining payload parsing and adding the helper.
-    *   **`App.tsx`:**
-        *   `handleChallengeAccepted` function updated to accept `seedPart1` and `seedPart2`, combine them into `finalSeed`, and set `activeGameSeed` state.
-        *   `activeGameSeed` is passed to `GameScreen`.
-        *   `deriveSeedPartFromString` helper was initially here, now also (or primarily) in `ChallengeHandler.tsx`.
-    *   **`GameScreen.tsx` / `useGameLogic.ts` / `useGameInitialization.ts`:** Props updated to receive and use `activeGameSeed` to initialize the `mulberry32` PRNG for deterministic level generation.
-*   **Status (May 17, 2024, 12:29 PM):**
-    *   The logical flow for seed part exchange is largely implemented.
-    *   `ChallengeHandler.tsx` has been the main focus for modifications and linter error resolution (payload typing, helper function).
-    *   The user requested an update to documentation to reflect this current work before moving to a new chat session.
-**Decisions:**
-1.  Finalized the "Two-Way Seed Part Exchange in Payload" strategy for deterministic game seed generation.
-2.  Prioritized fixing linter errors and completing the implementation in `ChallengeHandler.tsx`.
-3.  Proceeding to update documentation (`testGameplay.md`, `Planning.md`, `Build.md`) to reflect this status and the next steps (verifying the synchronized game world).
-**Steps Explained:** Detailed the seed exchange mechanism and the necessary code changes across `ChallengeHandler.tsx`, `App.tsx`, and downstream game logic hooks. Highlighted that the immediate next step after documentation is to test this synchronized game world generation. The user's request to avoid relying on reconstructing nevent perspectives by explicitly sending the `nevent` string used for seed part derivation in the payload was also noted as a refinement, though the primary mechanism remains the exchange of the derived seed parts themselves.
+## Interaction - NDK Subscription & Loop Debugging (2024-05-22)
+**User Input (Initial):** P1 not receiving events. P0 continuous firing loop. `baseFilterForOpponent` ref error.
+**User Input (Correction ~21:00 UTC):** P1 *does* receive the initial "FIRE" event from P0. The primary problem is a loop occurring on P1 *after* this, where P0's ship on P1's screen continuously fires. A tracer (possibly active, distinct from historical) is suspected to be involved in a re-render loop. Additionally, when P1 shoots, P0 misinterprets it as P0's own shot. Historical tracers are working correctly.
 
-## Interaction - QR Code Reader Debugging & Fix (2024-05-17 ~1:55 PM)
-**User Input:** Initial report: "much better, worked fine." Follow-up confirmation: "qr scanner working as intended no double anything and currectly asked for rear camera first i didn ned to go trough it ui for this usecase simple two clicks vs 5 previouys"
-**VibeStorm Analysis & Summary of Fixes:** The QR code reader in `LobbyScreen.tsx` (using `QRCodeReader.tsx` which wraps `html5-qrcode`) was previously failing to open the camera reliably, often showing errors before camera UI or a "double video area."
-Key debugging steps and resolutions included:
-*   **Enhanced Logging:** Added verbose logging in `QRCodeReader.tsx` and enabled `html5-qrcode`'s verbose mode.
-*   **Simplified `LobbyScreen` Logic:** Removed `setTimeout` from `openScanner` and custom permission UIs, relying on the library's native handling.
-*   **Camera Configuration:** Explicitly set `videoConstraints: { facingMode: { ideal: "environment" } }` in `QRCodeReader.tsx`.
-*   **Stable Callbacks:** Wrapped `handleScanSuccess` and `handleScanError` in `LobbyScreen.tsx` with `useCallback`.
-*   **Error Handling Refinement:** Adjusted `handleScanError` in `LobbyScreen.tsx` to be less aggressive in closing the scanner for common non-fatal initial errors.
-*   **Robust `QRCodeReader` Cleanup:** Significantly improved the `useEffect` cleanup in `QRCodeReader.tsx` to nullify scanner instances and aggressively clear the placeholder DOM element. This was crucial for achieving stable behavior.
-**Outcome & Decisions:**
-*   The QR code reader camera now successfully opens, defaults to the rear camera as intended, and is fully capable of scanning npub QR codes.
-*   Previous issues like "double video area" are resolved, and the UI presents correctly.
-*   The user experience for QR scanning in the lobby is significantly improved (simpler, fewer clicks).
-*   Documentation (`Gameplay.md`, `Build.md`, `Planning.md`) updated to reflect this successful resolution.
-**Steps Explained:** Documented the successful resolution of the QR camera issue, incorporating user's final feedback. The combination of robust component cleanup, correct configuration, and stable callbacks led to the desired outcome.
+**VibeStorm Analysis & Debugging Steps (Evolving based on user feedback):**
+*   **Initial Event Reception on P1 Confirmed:** The direct NDK subscription (`ndk.subscribe(...).on('event', ...)`) in `useGameLogic.ts` is successfully delivering the *first* "FIRE" event from P0 to P1.
+*   **`baseFilterForOpponent`:** Fixed `Uncaught ReferenceError` by defining it with `useMemo` and adding to `useEffect` dependency array.
+*   **"SHOT_RESOLVED" Event Signing:** Temporarily disabled to reduce noise.
 
-## Interaction - DM Flow Resolved, Seed Sync Debugging (July 16, 2024, 2:45 PM)
-**User Input:** Confirmation that DM flow is fixed. Game generation is still different despite seed part exchange. Seed logs in `ChallengeHandler.tsx` are helpful. Request to update documentation and move to a new chat for troubleshooting the `finalSeed` mismatch.
-**VibeStorm Analysis & Summary:**
-*   **DM Flow:** The core Nostr DM challenge/acceptance flow, previously problematic for the challenger's transition to `GameScreen`, is now stable and reliable. Both players consistently reach the game.
-*   **Seed Part Exchange:** The "Two-Way Seed Part Exchange in Payload" strategy is implemented.
-    *   `seedPart1_ChallengerPerspective` (derived from challenger's outgoing challenge `nevent`'s last 16 chars) is sent in the challenge DM.
-    *   `seedPart2_receiverPerspective` (derived from the received challenge `nevent`'s last 16 chars, from the receiver's perspective) is sent back in the acceptance DM.
-    *   Both parts are received by `App.tsx` via `onChallengeAccepted` from `ChallengeHandler.tsx`.
-*   **Current Issue: `finalSeed` Mismatch (eventmismatch):** Despite successful exchange of `seedPart1` and `seedPart2`, the combined `finalSeed` (e.g., `seedPart1 + seedPart2` or sorted join) is not identical on both clients. This results in different game worlds (planet placements, etc.).
-    *   The detailed console logs added to `ChallengeHandler.tsx` for `nevent` strings and derived seed parts at each step (PC send, Phone receive, Phone send accept, PC receive accept) are crucial for diagnosing why the combination of these parts isn't yielding a synchronized `finalSeed`. The discrepancy likely lies in subtle differences in the `nevent` strings at the point of derivation or how the two parts are ultimately combined and used.
-*   **Next Steps:** Focus shifts entirely to debugging this `finalSeed` mismatch. The goal is to ensure `useGameInitialization.ts` receives an identical `activeGameSeed` on both clients.
+*   **CRITICAL BUG 1 (Loop on P1 - Top Priority): P0's ship on P1's screen continuously fires after P1 processes P0's initial "FIRE" event.**
+    *   **Hypothesis:** A re-rendering tracer (possibly active projectile tracer) is involved in a loop within `useGameLogic.ts` or `GameRenderer.tsx` after event processing.
+    *   **Previous Attempts (Did not fully resolve this specific loop):** Stabilizing `onPlayerHit`/`onProjectileResolved` callbacks with `useRef`; removing `currentPlayerIndex` from `handleProjectileResolved` dependencies.
+    *   **Next Steps for Debugging Loop:**
+        1.  Inspect `useEffect` for NDK subscription in `useGameLogic.ts`: Could re-renders/re-subscriptions (even after initial event) re-process the event or interact badly with unstable rendering-related dependencies (e.g., tracer update functions)?
+        2.  Examine `useShotTracers.ts`: How are its state/handlers (especially for active tracers) used/updated by `useGameLogic.ts` and `GameRenderer.tsx`? Look for unstable callbacks or state updates triggering re-renders leading to the loop.
+        3.  Trace P1's processing of P0's "FIRE" event: projectile creation, tracer initiation, and subsequent state changes that might feed back into a loop.
 
-**Decisions:**
-1.  Acknowledge DM flow stability.
-2.  Prioritize debugging the `finalSeed` computation and consistency across clients.
-3.  Update all relevant documentation (`Build.md`, `testGameplay.md`, `Planning.md`) to reflect this new primary focus.
-**Steps Explained:** The DM communication layer for challenges is fixed. The seed parts are exchanged. The problem is the final synthesis of these parts into a single, consistent seed. Debugging will involve comparing the `seedPart1`, `seedPart2`, and `finalSeed` values logged on both clients to pinpoint the source of the divergence.
+*   **CRITICAL BUG 2 (P0 Misinterprets P1 Event - Secondary Priority): When P1 fires, P0 processes this event as if P0 itself fired the shot from P0's ship.**
+    *   **Hypothesis:** Incorrect use of `senderPubkey` or player identifiers on P0 when processing incoming events.
+    *   **Next Steps for Debugging Misinterpretation:**
+        1.  On P0, log raw event data from P1 and how it's processed in `useGameLogic.ts`. Check usage of `senderPubkey`.
+        2.  Verify player index/pubkey mapping on P0 when processing P1's events.
 
-## Interaction - Robust Seed Generation with Event IDs ({{CURRENT_DATE_TIME}})
-**User Input:** Proposal to refactor seed generation. Instead of exchanging `nevent` slices in DM payloads, use the `event.id` of the challenge DM (`challengeId`) and the `event.id` of the acceptance DM (`acceptanceId`). Both players will have access to both immutable and universally consistent IDs. These can be combined (e.g., sorted join) in `App.tsx` to create `finalSeed`. This simplifies DM payloads and increases robustness.
-**VibeStorm Analysis & Decision:** Agreed this is a superior and more reliable method.
-**Decisions:**
-1.  **Refactor Seed Generation:** Implement the `event.id`-based strategy.
-    *   `ChallengeHandler.tsx`: Remove seed parts from DM payloads. Modify `onChallengeAccepted` prop to pass `challengeId` and `acceptanceId`. Challenger stores its `challengeId`. Challenged notes received `challengeId`, generates `acceptanceId` for its reply, and calls `onChallengeAccepted` with both. Challenger receives acceptance, notes `acceptanceId`, retrieves its `challengeId`, and calls `onChallengeAccepted`.
-    *   `App.tsx`: Update `handleChallengeAccepted` to receive `challengeId` and `acceptanceId`. Compute `finalSeed` by combining them (e.g., `[challengeId, acceptanceId].sort().join('')`).
-    *   `LobbyScreen.tsx`: Update `onChallengeAccepted` prop type to match the new signature.
-2.  **Update Documentation:** Reflect the new seed generation method in `testGameplay.md`, `Build.md`, and `Planning.md`.
-**Steps Explained:** Detailed the code modifications required in `ChallengeHandler.tsx`, `App.tsx`, and `LobbyScreen.tsx` to implement the `event.id`-based seed generation. Updated relevant documentation. The next step is to verify the `finalSeed` consistency with this new approach.
+**Decisions & Current Status (End of Day May 22, ~9:00 PM UTC):**
+*   P1 **is receiving** the initial "FIRE" event from P0.
+*   **CRITICAL BUG 1 (Top Priority):** The "P0 continuously firing" loop on P1's screen after processing P0's event is the primary focus. Suspect a tracer-related re-render loop.
+*   **CRITICAL BUG 2 (Secondary Priority):** P0 misinterpreting P1's shots as its own.
+*   Previous theories about P1 not receiving events at all are now incorrect.
 
-## Interaction - Mirrored Gameplay Planning & Debug Overlay Removal ({{CURRENT_DATE_TIME}})
-**User Input:** After confirming synchronized game worlds, requested to plan for mirrored gameplay for the player controlling `ships[1]`. Also requested removal of the UI debug seed information overlay.
-**VibeStorm Analysis & Decision:**
-1.  **Mirrored Gameplay Plan:** Agreed that after thorough testing of the current synchronized state, a mirrored perspective will be implemented for the player controlling `ships[1]` (typically the challenged player). This mirroring will be a visual transformation applied only at the rendering stage. The core physics and game logic will operate on standard, non-mirrored coordinates. Input for the mirrored player will be un-mirrored before processing. This ensures a consistent 'left-side start' experience for both players.
-2.  **Debug Overlay Removal:** Located and removed the debug seed information overlay from `App.tsx` (`renderContent` function, `game` case). Also removed the associated `debugFinalSeed` state variable and its setter from `App.tsx` as it was no longer used, resolving a linter error.
-**Steps Explained:** Outlined the strategy for mirrored gameplay: test current synchronization first, then implement visual mirroring for one player, keeping physics and game logic in standard coordinates. Detailed the removal of the debug UI and related state from `App.tsx`. Updated `Build.md` and `testGameplay.md` to reflect these changes and future plans.
-
-## Interaction - WEGO Gameplay Model Refinement ({{CURRENT_DATE_TIME}})
-**User Input:** Proposed a WEGO (We Go) gameplay model. Both players have 60s to plan and submit their shots. The first player to submit their action for a given shot exchange can then proceed to their next shot's planning phase once they receive the opponent's submission for the *previous* exchange. Resolution of shots occurs once both players have submitted for the current exchange.
-**VibeStorm Analysis & Decision:** This WEGO model aligns well with Nostr's architecture and a frontend-only approach.
-**Refined WEGO Flow:**
-1.  **Round Start / Planning Phase (Both Players):** 60s timer. Players plan their shot (aim, power, ability).
-2.  **Action Submission (Both Players):** Player submits their action (Nostr event `kind:30079` or new `committed_action` kind) with parameters for the current shot exchange. Client records submission; UI shows "Waiting for opponent".
-3.  **Action Reception & Resolution Trigger (Both Players):** Clients subscribe to opponent's `committed_action` events. Once Player A receives Player B's action (and vice-versa), their client can resolve *both* shots locally for that exchange. The deterministic nature (shared seed, identical inputs) ensures consistent outcomes.
-4.  **Next Shot / End of Round:** After resolution, if the round continues, a new planning phase begins. The 60s timer might apply to the whole round or per shot exchange. The player who submitted their *previous* shot faster can start planning for the *next* shot sooner, but resolution still waits for both current submissions.
-**Advantages:** Nostr-friendly, reduced waiting, frontend-only, fair resolution.
-**Impact:** Significant refactor needed for `useGameLogic.ts` (new states: `PLANNING`, `WAITING_FOR_OPPONENT_SUBMISSION`, `ACTIONS_SUBMITTED_RESOLVING`, `RESOLUTION_COMPLETE`). Clear Nostr event structure for committed actions. UI updates for phase indication, timer, and input locking.
-**Decision & Next Steps:**
-1.  **Solidify IGO First:** Current priority is to thoroughly test and stabilize the simpler IGO (turn-by-turn) model as outlined in `testGameplay.md` (UI controls, basic fire sync).
-2.  **Detailed WEGO Design (Later):** After IGO is stable, a detailed design for the WEGO state machine, event structure, and UI will be undertaken, incorporating the **"Staggered Local Render, Synchronized Turn Progression"** model:
-    *   **Intro Phase:** ~15s visual intro, no input.
-    *   **Planning & Submission Phase:** ~60s per player for the current shot exchange. Players plan & submit their action (Nostr event).
-        *   Upon local submission: Player can no longer change their shot. Their own shot renders *locally and immediately* on their screen. UI indicates "Shot fired, waiting for opponent..."
-    *   **Opponent's Shot Reception & Rendering:** When the opponent's shot submission event is received, their shot is then rendered on the local player's screen.
-    *   **Inter-Shot Observation Phase (Cooldown):** After both own and opponent's shots have been rendered and all projectile motion has ceased (or a fixed ~15s timer elapses), the game enters a brief observation/cooldown period before the next planning phase can begin. The camera would reset during/after this.
-    *   **Resolution & Next Turn:** If the game continues, a new Planning & Submission phase begins for both players.
-    *   **Tie-Breaker (Simultaneous Winning Hits):** If both players land a winning hit in the same shot exchange (i.e., their actions, once both resolved, lead to mutual destruction), the player whose submission Nostr event for that exchange has the earlier `created_at` timestamp is declared the winner.
-3.  **Incremental WEGO Implementation (Later):** Implement WEGO based on the detailed design.
-**Steps Explained:** Documented the refined WEGO flow, emphasizing staggered local rendering followed by opponent's shot rendering, and a cooldown/observation period. Confirmed that stabilizing the existing IGO model is the immediate prerequisite. Updated `Build.md`.
-
-## Interaction - IGO Stabilization & Future WEGO/Mirroring Roadmap ({{CURRENT_DATE_TIME}})
-**User Input:** Comprehensive summary of recent discussions and a to-do list for IGO implementation based on `testGameplay.md`.
-**VibeStorm Analysis & Decision:** Acknowledged the summary and the clear priority to stabilize the IGO model before implementing mirrored gameplay or the "Staggered Local Render, Synchronized Turn Progression" WEGO model.
-**Key Points from User Summary:**
-*   **Synchronized Game World:** Achieved via `event.id`-based seed generation. Debug UI removed.
-*   **Future - Mirrored Gameplay:** Post-IGO stability, implement visual mirroring for `ships[1]`.
-*   **Future - WEGO Model ("Staggered Local Render, Synchronized Turn Progression"):**
-    *   ~15s intro.
-    *   ~60s planning/submission per player/shot.
-    *   Local shot renders immediately on submission.
-    *   Opponent's shot renders on receiving their submission event.
-    *   ~15s inter-shot observation/cooldown.
-    *   Timestamp-based tie-breaker for simultaneous winning hits.
-*   **Immediate Priority:** Stabilize and test the current IGO model.
-
-**Current To-Do List (IGO Focus - based on `testGameplay.md`):**
-1.  **Verify UI Controls (PRIMARY FOCUS):**
-    *   **PC:** Confirm keyboard controls (aiming, power, abilities) for the active player.
-    *   **Mobile:** Confirm on-screen joystick (aiming/power) and Action Buttons (abilities) for the active player.
-2.  **Verify Basic IGO Fire Sync (After UI Controls are Confirmed):**
-    *   Ensure basic IGO fire actions (turn-by-turn) are correctly published via Nostr.
-    *   Verify actions are received by the opponent.
-    *   Confirm actions result in identical projectile paths and outcomes on both synchronized game worlds.
-**Steps Explained:** Confirmed understanding of the immediate IGO stabilization goals (UI controls, basic fire sync) before tackling mirrored gameplay or the refined WEGO model. Updated `Planning.md` to reflect this roadmap. Ready to proceed with IGO testing.
-
-## Interaction - IGO Turn Logic Implementation ({{CURRENT_DATE_TIME}})
-**User Input:** Reported game stuck on "Waiting for opponent." Logs indicated PC fired and resolved shot, but Phone did not react or take a turn. 
-**VibeStorm Analysis & Decision:** Identified missing turn-switching logic in `useGameLogic.ts` for multiplayer. Specifically, `currentPlayerIndex` was not updated after a local fire or upon receiving an opponent's fire event. 
-**Fixes Applied (`useGameLogic.ts`):**
-1.  In `handleFire()` (multiplayer): After publishing the `FIRE` event, `currentPlayerIndex` is now set to the opponent's index.
-2.  In the `useEffect` handling opponent `FIRE` events: `currentPlayerIndex` is now set to `myPlayerIndex` (the local player), making them active.
-**UI/UX & Refactoring Notes (for future sprints):**
-*   **Fullscreen on Mobile:** Investigate using Screen Fullscreen API (`element.requestFullscreen()`) for `GameScreen` entry, triggered by user interaction.
-*   **Pending Challenges List:** Implement a scrollable, persistent UI element to display pending challenges, accessible even if navigating away from the main lobby view briefly.
-*   **Nostr Event Kinds:** Refactor to use distinct kinds for `FIRE` actions (e.g., `30079`) and `SHOT_RESOLVED` notifications (e.g., `30080`) for clearer event processing.
-**Steps Explained:** Implemented IGO turn-switching logic in `useGameLogic.ts`. Documented UI/UX and refactoring points in `Planning.md` (and implicitly for `Build.md`). Ready for testing of IGO flow.
-
-## Interaction - NDK Relay Connection Failure ({{CURRENT_DATE_TIME}})
-**User Input:** Game stuck on "Waiting for opponent" after successful DM flow and seed sync. Logs from Phone and PC provided.
-**VibeStorm Analysis & Decision:** 
-*   **Symptoms:** Logs from both devices consistently show `[App Render - Game] NDK Relay Pool Status before GameScreen render: Array []` and subsequently in `useGameLogic`, `[Client useGameLogic] Relay Pool Status: Array []`. This occurs despite `[Client useGameLogic] NDK Explicit Relay URLs:` showing the correct list of configured relays.
-*   **Root Cause:** NDK is not establishing connections to any of the specified relays. This prevents all Nostr event communication (e.g., `FIRE` events for game actions), thus `opponentEvents` remains empty.
-*   **Debugging Steps Taken:**
-    *   Verified `src/ndk.ts` correctly defines `explicitRelayUrls` and instantiates the NDK singleton.
-    *   Verified `src/hooks/useNDKInit.ts` contains the `ndk.connect()` call and listeners for relay connection events.
-    *   Added logging to `useNDKInit.ts` immediately before `ndk.connect()` to confirm it's reached and to log the state of `ndk.explicitRelayUrls` and `ndk.pool.relays` at that point.
-    *   Latest logs confirm `ndk.connect()` is called, `explicitRelayUrls` are correct, but the pool is empty, and no "Relay CONNECTED/DISCONNECTED" or `ndk.connect()` error messages are appearing.
-*   **Decision & Next Steps:** The primary focus is now to investigate why `ndk.connect()` in `useNDKInit.ts` is not successfully connecting to the relays or reporting any status/errors regarding these connection attempts. All other gameplay debugging (UI controls, IGO sync) is blocked until NDK can communicate over Nostr.
-**Steps Explained:** Documented the NDK relay connection failure, the symptoms observed in logs, and the debugging steps undertaken. The immediate next step is to delve deeper into `ndk.connect()` behavior in `useNDKInit.ts` to understand why relays are not connecting. Updated `testGameplay.md` and `Build.md` to reflect this critical issue.
-
-## Interaction - Current Blocker & Focus:** Ensuring reliable Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow, specifically resolving the issue where the challenger does not transition to the `GameScreen` after the opponent accepts. Debugging is currently focused on NIP-07 to simplify variables.
-    *   **Update ({{CURRENT_DATE_TIME}}):** Actively debugging NDK relay connection failures. `useNDKInit.ts` logs show `ndk.connect()` is called, but no relays are connecting. Added verbose logging to `useNDKInit.ts` to trace relay pool status and connection attempts.
-
-## Interaction - NDK Relay Connection Failure & `pool.relays` Map Investigation (Updated May 19 10:10pm)
-**User Input:** Game stuck on "Waiting for opponent" after successful DM flow and seed sync. Console logs provided indicate an issue with NDK relay connectivity or event subscription.
-
-**VibeStorm Analysis & Evolving Understanding:**
-*   **Initial Hypothesis (Pre-May 19):** NDK was failing to connect to relays at all in `useNDKInit.ts`.
-
-*   **Refined Understanding (Post-May 19 10:10pm):**
-    1.  **Successful Initial Connection:** `useNDKInit.ts` *does* successfully connect to all 5 explicit relays. Crucially, logs confirm that immediately after `ndk.connect()` resolves, `ndk.pool.relays` (the Map object NDK uses to store relay instances) is correctly populated with 5 entries. `ndk.pool.connectedRelays()` (the method that returns an array of connected relay URLs) also correctly reports 5 connections.
-    2.  **Healthy Instance Propagation:** This NDK instance, with its populated `pool.relays` Map and active connections, is passed down the component tree: `useNDKInit.ts` -> `useAuth.ts` -> `App.tsx` -> `GameScreen.tsx` -> `useGameLogic.ts`. Logs from these components initially show they receive an NDK instance that appears healthy (e.g., `connectedRelays()` count is 5).
-    3.  **The Core Problem - `pool.relays` Map Empties:** The critical issue arises by the time the main `useEffect` hook within `useGameLogic.ts` executes. This hook is responsible for setting up game event subscriptions using `useSubscribe`. At this point, logs consistently show:
-        *   `ndk.pool.relays.size` (the size of the Map) is 0.
-        *   `ndk.pool.connectedRelays().length` (the count from the method) is still 5.
-    4.  **Implication:** This means the actual WebSocket connections to the relays likely remain active. However, the `ndk.pool.relays` Map, which `useSubscribe` almost certainly relies on to iterate over available relays and establish subscriptions, has become empty. Without relay instances in this map, `useSubscribe` cannot function, leading to no in-game events being sent or received.
-
-*   **Current Investigation Focus - `useAuth.ts`:**
-    *   The investigation has now zeroed in on `src/hooks/useAuth.ts`. This hook receives the NDK instance from `useNDKInit.ts` and is responsible for managing `ndk.signer` (for NIP-07, NIP-46 bunker, NIP-46 QR, etc.).
-    *   **Hypothesis:** An operation within `useAuth.ts`, most likely related to setting or changing `ndk.signer`, is triggering an unintended side-effect within the NDK library. This side-effect appears to clear or replace the `ndk.pool.relays` Map, or perhaps alters the NDK instance such that `useGameLogic` ends up with a reference to a different NDK object or an NDK object whose `pool.relays` map has been reset.
-    *   The NIP-46 auto-reconnection logic within `useAuth.ts` (a `useEffect` that calls `initiateNip46Login`) is a particular point of interest, as it might run after the initial `useNDKInit` connection and involve signer changes.
-
-*   **Debugging Steps & Next Actions:**
-    1.  **Confirmation Logging:** Extensive logging was previously added to `useNDKInit.ts`, `App.tsx`, `GameScreen.tsx`, and `useGameLogic.ts` to establish the timeline of when `ndk.pool.relays.size` drops to 0.
-    2.  **Targeted Logging in `useAuth.ts` (Added May 19 10:10pm):** New `console.log` statements have been inserted into `src/hooks/useAuth.ts` to specifically track `ndk.pool.relays.size` immediately before and after every point where `ndk.signer` is assigned or modified, and also within the NIP-46 reconnection `useEffect`.
-    3.  **Next Step:** Analyze the console output from the application run with these new logs in `useAuth.ts`. The goal is to find a direct correlation between an action in `useAuth.ts` and the `ndk.pool.relays.size` changing from 5 to 0.
-    4.  **Blocker Status:** This is the **CRITICAL BLOCKER**. All in-game Nostr event synchronization is impossible until `useSubscribe` can successfully find relays in `ndk.pool.relays`.
-
-**Steps Explained:** This section now details the precise nature of the NDK problem: the `pool.relays` Map becoming empty despite underlying connections persisting. The investigation is squarely focused on `useAuth.ts` and the potential side-effects of signer manipulation on the NDK instance's internal state. Documentation in `testGameplay.md` and `Build.md` will also be updated to reflect this detailed understanding.
-
-## Interaction - Current Blocker & Focus:** Ensuring reliable Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow, specifically resolving the issue where the challenger does not transition to the `GameScreen` after the opponent accepts. Debugging is currently focused on NIP-07 to simplify variables.
-    *   **Update (May 19 10:10pm):** The Lobby DM flow is stable. The **critical blocker** is now the `ndk.pool.relays` Map becoming empty. Initial NDK connection in `useNDKInit.ts` is successful, and the relay map is populated with 5 relays. The issue appears to manifest later, with `useAuth.ts` being the primary suspect due to signer management operations (NIP-07, NIP-46, NIP-46 reconnect). This state prevents `useSubscribe` in `useGameLogic.ts` from functioning, blocking all in-game Nostr events.
-
-**3. Final Low-Level Design (LLD):**
+**Next Steps (Order of Priority):**
+1.  **Resolve P0 Continuous Firing Loop on P1:** Deep dive into the interaction between event processing in `useGameLogic.ts` (P1 side), `useShotTracers.ts` (active tracer), and `GameRenderer.tsx` to find the cause of the re-render loop.
+2.  **Resolve P0 Misinterpreting P1's Shot:** Investigate event handling logic on P0's side in `useGameLogic.ts` to ensure correct attribution of shots.

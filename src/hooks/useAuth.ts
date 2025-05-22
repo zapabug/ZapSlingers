@@ -36,9 +36,9 @@ export interface UseAuthReturn {
 }
 
 export const useAuth = (): UseAuthReturn => {
-    console.log("[useAuth] HOOK EXECUTION STARTED"); // <-- ADD THIS
-    // Get NDK instance and connection state from our custom hook
+    // console.log("[useAuth] HOOK EXECUTION STARTED"); // Remove this log
     const { ndkInstance: ndk, isReady: isNdkReady, connectionError: ndkConnectionError } = useNDKInit();
+    console.log(`[useAuth] After useNDKInit. NDK object exists: ${!!ndk}. Pool Map Size: ${ndk?.pool?.relays?.size ?? 'NDK_Not_Available'}`);
 
     const [currentUser, setCurrentUser] = useState<NDKUser | null>(null);
     const [loginMethod, setLoginMethod] = useState<LoginMethod>('none');
@@ -250,32 +250,40 @@ export const useAuth = (): UseAuthReturn => {
 
     // --- Reconnect Logic (Example - Needs Integration) ---
     useEffect(() => {
+        // console.log(`[useAuth RECONNECT_EFFECT_CALLBACK] Triggered. NDK Ready: ${isNdkReady}, LoggedIn: ${isLoggedIn}, LoginMethod: ${loginMethod}, Pool Size: ${ndk?.pool?.relays?.size}`); // Keep for now, but less verbose
+
         // Attempt to reconnect using persisted NIP-46 URI on initial load if NDK is ready
         const reconnect = async () => {
+            // console.log(`[useAuth reconnect useEffect INNER] NDK Ready: ${isNdkReady}, LoggedIn: ${isLoggedIn}, LoginMethod: ${loginMethod}, Pool Size: ${ndk?.pool?.relays?.size}`); // Remove more verbose inner log
+
             if (ndk && isNdkReady && !isLoggedIn && loginMethod === 'none') {
+                let persistedBunkerUri = null; 
                 try {
-                    const persistedBunkerUri = localStorage.getItem(LOCALSTORAGE_NIP46_BUNKER_URI);
+                    persistedBunkerUri = localStorage.getItem(LOCALSTORAGE_NIP46_BUNKER_URI);
+                    // console.log("[useAuth reconnect useEffect INNER] Attempting to read persistedBunkerUri. Value:", persistedBunkerUri); // Remove this log
+                    
                     if (persistedBunkerUri) {
                         console.log("[useAuth] Found persisted NIP-46 bunker URI. Attempting reconnect:", persistedBunkerUri);
-                        console.log(`[useAuth reconnect useEffect] NDK Pool Relays Size BEFORE calling initiateNip46Login: ${ndk?.pool?.relays?.size}`);
-                        setLoginMethod('nip46'); // Indicate attempt
+                        // console.log(`[useAuth reconnect useEffect] NDK Pool Relays Size BEFORE calling initiateNip46Login: ${ndk?.pool?.relays?.size}`); // Remove this
+                        setLoginMethod('nip46'); 
                         setNip46Status('connecting');
-                        await initiateNip46Login(persistedBunkerUri); // Use the main login function
-                        console.log(`[useAuth reconnect useEffect] NDK Pool Relays Size AFTER calling initiateNip46Login: ${ndk?.pool?.relays?.size}`);
+                        await initiateNip46Login(persistedBunkerUri); 
+                        // console.log(`[useAuth reconnect useEffect] NDK Pool Relays Size AFTER calling initiateNip46Login: ${ndk?.pool?.relays?.size}`); // Remove this
+                    } else {
+                        // console.log("[useAuth reconnect useEffect INNER] No persistedBunkerUri found."); // Remove this log
                     }
                 } catch (error) {
                     console.error("[useAuth] Failed to read persisted NIP-46 URI or reconnect:", error);
-                    // Clear potentially invalid persisted data
                     localStorage.removeItem(LOCALSTORAGE_NIP46_BUNKER_URI);
                     setLoginMethod('none');
                     setNip46Status('idle');
-                    setIsLoggedInState(false); // Ensure logged out
+                    setIsLoggedInState(false); 
                 }
             }
         };
-        if (ndk) { // Ensure NDK is available before logging
-            console.log(`[useAuth reconnect useEffect] Running. NDK Pool Relays Size at entry: ${ndk.pool?.relays?.size}. NDK Ready: ${isNdkReady}, LoggedIn: ${isLoggedIn}, LoginMethod: ${loginMethod}`);
-        }
+        // if (ndk) { // Temporarily comment out this outer check for the log below
+        //     console.log(`[useAuth reconnect useEffect OUTER] Running. NDK Pool Relays Size at entry: ${ndk.pool?.relays?.size}. NDK Ready: ${isNdkReady}, LoggedIn: ${isLoggedIn}, LoginMethod: ${loginMethod}`);
+        // }
         reconnect();
     }, [ndk, isNdkReady, isLoggedIn, loginMethod, initiateNip46Login]);
 

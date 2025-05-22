@@ -5,30 +5,27 @@ import { PlayerHUD } from '../ui_overlays/PlayerHUD';
 import AimingInterface from '../ui_overlays/AimingInterface';
 import { useGameLogic } from '../../hooks/useGameLogic';
 import { GameSettingsProfile } from '../../config/gameSettings';
-import NDK, { NDKUser } from '@nostr-dev-kit/ndk';
+import NDK from '@nostr-dev-kit/ndk';
 import { GameEndResult } from '../../types/game';
+import { useKeyboardControls } from '../../hooks/useKeyboardControls';
 
 export interface GameScreenProps {
-  ndk: NDK;
-  currentUser: NDKUser;
-  opponentPubkey: string;
-  matchId: string;
-  onGameEnd: (result: GameEndResult) => void;
-  onBackToMenu: () => void;
   settings: GameSettingsProfile;
-  mode: 'practice' | 'multiplayer' | 'custom';
+  localPlayerPubkey: string;
+  opponentPubkey: string;
+  onGameEnd: (result: GameEndResult) => void;
+  onQuit: () => void;
+  ndk: NDK;
   activeGameSeed: string;
 }
 
 const GameScreen: React.FC<GameScreenProps> = ({
-  ndk,
-  currentUser,
-  opponentPubkey,
-  matchId,
-  onGameEnd,
-  onBackToMenu,
   settings,
-  mode,
+  localPlayerPubkey,
+  opponentPubkey,
+  onGameEnd,
+  onQuit,
+  ndk,
   activeGameSeed,
 }) => {
   // --- NDK INSTANCE CHECK ---
@@ -51,6 +48,16 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
   const [isJoystickActive, setIsJoystickActive] = useState(false);
 
+  const gameLogic = useGameLogic({
+    settings,
+    mode: 'multiplayer',
+    localPlayerPubkey,
+    opponentPubkey,
+    onGameEnd,
+    ndk,
+    activeGameSeed,
+  });
+
   const {
     playerStates,
     currentPlayerIndex,
@@ -61,17 +68,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
     handleAimChange,
     myPlayerIndex,
     physicsHandles,
-    shotTracerHandlers,
-  } = useGameLogic({
-    settings,
-    mode,
-    localPlayerPubkey: currentUser.pubkey,
-    opponentPubkey,
-    onGameEnd,
-    ndk,
-    matchId,
-    activeGameSeed,
-  });
+    lastShotTraces,
+  } = gameLogic;
 
   const showPlayer0Controls = myPlayerIndex === 0 && currentPlayerIndex === 0;
   const showPlayer1Controls = myPlayerIndex === 1 && currentPlayerIndex === 1;
@@ -79,8 +77,19 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const currentAim = aimStates[myPlayerIndex];
 
   // Derive player pubkeys based on my index
-  const player0Pubkey = myPlayerIndex === 0 ? currentUser.pubkey : opponentPubkey;
-  const player1Pubkey = myPlayerIndex === 1 ? currentUser.pubkey : opponentPubkey;
+  const player0Pubkey = myPlayerIndex === 0 ? localPlayerPubkey : opponentPubkey;
+  const player1Pubkey = myPlayerIndex === 1 ? localPlayerPubkey : opponentPubkey;
+
+  // --- Initialize Keyboard Controls for Aiming and Firing ---
+  useKeyboardControls({
+    isActive: isMyTurn, // Only active if it's the local player's turn
+    currentAngle: currentAim.angle,
+    currentPower: currentAim.power,
+    handleAimChange: handleAimChange,
+    handleFire: handleFire,
+    handleSelectAbility: handleSelectAbility, // Pass this down even if abilities also handled below
+  });
+  // --- End Keyboard Controls ---
 
   // Keyboard controls for abilities
   useEffect(() => {
@@ -109,7 +118,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
     <div className="relative w-full h-screen flex flex-col bg-black text-white overflow-hidden">
       {/* Top-Right Close Button */}
       <button
-          onClick={onBackToMenu}
+          onClick={onQuit}
           className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white opacity-50 bg-black/30 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
           aria-label="Back to Menu"
       >
@@ -163,7 +172,12 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
       {/* Game Renderer */}
       <div className="absolute inset-0 z-0 flex">
-        <GameRenderer physicsHandles={physicsHandles} shotTracerHandlers={shotTracerHandlers} settings={settings} aimStates={aimStates} currentPlayerIndex={currentPlayerIndex} />
+        <GameRenderer 
+            physicsHandles={physicsHandles} 
+            lastShotTraces={lastShotTraces}
+            settings={settings} 
+            aimStates={aimStates} 
+            currentPlayerIndex={currentPlayerIndex} />
       </div>
     </div>
   );

@@ -24,7 +24,7 @@
    - **Lobby (`LobbyScreen`):** Basic lobby structure exists. QR Code reader for npub input is functional.
    - **Challenges (`ChallengeHandler`):** Nostr DM challenge sending/receiving implemented and **stable. Both players reliably transition to GameScreen.**
    - **Seed Generation (Deterministic World):** "Event ID Based Seed Generation" strategy implemented. Challenger sends challenge DM (`event.id` = `challengeId`). Challenged receives, sends acceptance DM (`event.id` = `acceptanceId`). Both combine `challengeId` and `acceptanceId` (e.g., sorted join) for `finalSeed`. DM payloads no longer carry seed parts. **Status: Implemented. Game worlds are now synchronized.**
-   - **Multiplayer Sync (Basic - IGO Style):** Fire actions synchronized via Nostr events (`kind:30079`) using `useGameLogic` and manual NDK calls. `GameScreen` refactored to use `useGameLogic`. **Critical Issue: NDK's `pool.relays` Map becomes empty before `useSubscribe` is called in `useGameLogic`, preventing event synchronization. Initial connection in `useNDKInit.ts` is successful and populates the map; investigation focused on `useAuth.ts` signer changes.**
+   - **Multiplayer Sync (Basic - IGO Style):** Fire actions synchronized via Nostr events (`kind:30079`) using `useGameLogic` and manual NDK calls. `GameScreen` refactored to use `useGameLogic`. **NDK `pool.relays` Map access issue RESOLVED. `isRelayPoolReady` is now correctly true. NEW CRITICAL BLOCKER: `useSubscribe` is not receiving game events despite populated pool and correct filter. Focus is on comparing published event details with the filter. Game events (`#d` tag and `matchId` in content) now use `finalSeed` (derived from challenge and acceptance event IDs) for consistent match identification.**
 
    **Target Features (To Be Implemented/Completed):**
    - **Visuals:** Render actual sprites/assets for ships, planets, projectiles, effects.
@@ -33,7 +33,7 @@
         *   **IGO Model (Initial Target):** Solidify turn-by-turn gameplay. Implement ability *effects* (Splitter, Gravity, Plastic). Implement full win conditions (based on HP/Vulnerability). Implement Vulnerability state. Enforce match-level ability limits (3 total, 1 per type per match). Implement turn structure (timer, 5-shot limit), round scoring (Best of 3), and Sudden Death mechanics.
         *   **WEGO Model (Tournament/Future):** Design and implement a simultaneous turn execution model (both players plan and submit actions within a time window, then actions resolve). This is the target model for more advanced/competitive play.
    - **Advanced Levels:** Add SLINGER planets, moving planets.
-   - **Nostr Integration:** Full matchmaking flow (Accept/Reject challenges). **Resolve NDK `pool.relays` Map emptiness issue (current focus on `useAuth.ts`).** **Refine/Complete Turn/State synchronization (`kind:30079`) for the chosen gameplay model (IGO, then WEGO).** Robust error handling.
+   - **Nostr Integration:** Full matchmaking flow (Accept/Reject challenges). **Resolve `useSubscribe` not receiving events (current focus).** **Refine/Complete Turn/State synchronization (`kind:30079`) for the chosen gameplay model (IGO, then WEGO), ensuring game events use `finalSeed` for the `#d` tag.** Robust error handling.
    - **Wagering (Cashu):** Agent/Bot implementation for stake handling and payouts.
    - **UX:** Finalize UI controls, add tutorials/tooltips, refine PWA behavior.
    - **Testing:** Thorough testing, especially mobile login flows and multiplayer synchronization.
@@ -128,9 +128,9 @@
    - `@nostr-dev-kit/ndk` provides a comprehensive toolkit...
    - The application uses a **singleton pattern** for NDK, initialized within the `useAuth` hook via `useNDKInit`.
    - **NDK Instance Propagation:** Components needing NDK receive it via props from parent components tracing back to `useAuth` (which gets it from `useNDKInit`).
-   - **Manual NDK Usage:** Due to context/initialization complexities, the application favors direct NDK calls (`ndk.fetchProfile`, `ndk.subscribe`, `new NDKEvent().publish()`) over the `ndk-hooks` library for fetching/subscribing.
+   - **Manual NDK Usage:** Due to context/initialization complexities, the application favors direct NDK calls (`ndk.fetchProfile`, `ndk.subscribe`, `new NDKEvent().publish()`) over the `ndk-hooks` library for fetching/subscribing. For instance, game event subscriptions in `useGameLogic.ts` use `ndk.subscribe(...).on('event', ...)`.
    - `kind:4` (`NDKKind.EncryptedDirectMessage`) is used for challenges...
-   - `kind:30079` (custom ephemeral kind) is used for game moves (currently just fire actions)... (Blocked by `pool.relays` issue)
+   - `kind:30080` (for "FIRE") and `kind:30081` (for "SHOT_RESOLVED") are used for game moves... (Currently blocked by P1 not receiving these events).
    - `Matter.js` allows simulating 2D physics...
    - Client-side simulation ensures consistency...
    - **Planet Path Pre-calculation** required...
@@ -156,24 +156,16 @@
 
 **9. Next Steps:**
    - **Integration & Testing (Current Focus):**
-     - **Seed Synchronization (RESOLVED):** The `finalSeed` (derived from `challengeId` and `acceptanceId`) is now identical on both clients, ensuring synchronized game worlds. The UI debug overlay for seed information has been removed.
-     - **NDK `pool.relays` Map Emptiness (CRITICAL BLOCKER - May 19 10:10pm):** 
-         - Diagnose and fix why NDK's `pool.relays` Map becomes empty. Initial NDK connection in `useNDKInit.ts` is successful and populates `pool.relays` (Map) correctly.
-         - The issue occurs before `useSubscribe` is called in `useGameLogic.ts`, even though `ndk.pool.connectedRelays()` still reports active connections.
-         - Investigation is focused on `useAuth.ts` and whether signer management operations are unintentionally clearing this map. Logs added to `useAuth.ts` to track `pool.relays.size`.
-         - This currently prevents any multiplayer Nostr event exchange.
-     - **Mirrored View Testing (Next After NDK Pool Fix):** After basic gameplay sync is confirmed (post-NDK pool fix), test the mirrored view implementation.
-     - **Lobby/Challenge Flow:** **Considered STABLE.**
-     - **Practice Mode:** Test functionality after `useGameLogic` refactor.
-     - **Camera/Viewport:** Thoroughly test new centered dynamic zoom behavior.
-     - **SLINGGER Placement:** Verify refined placement logic.
-     - **Visuals:** Render actual sprites/assets in `GameRenderer`. - *Immediate Next*
-     - **Nostr Login:** Testing complete for NIP-07/NIP-46.
-     - **Wagering (Cashu):** Define/Implement Agent/Bot logic.
-     - **Turn/State Sync (IGO First - Blocked by NDK Pool Issue):** Refine/complete synchronization for a robust IGO model (collisions, turns, aiming) using `kind:30079`.
+     - **Seed Synchronization (RESOLVED):** The `finalSeed` is now identical on both clients.
+     - **NDK `pool.relays` Map Emptiness (RESOLVED):** `useGameLogic.ts` correctly identifies the pool is populated.
+     - **P1 Initial Event Reception (CONFIRMED - 2024-05-22 ~21:00 UTC):** P1's direct `ndk.subscribe(...).on('event', ...)` in `useGameLogic.ts` **DOES receive the initial "FIRE" event** from P0.
+     - **CRITICAL BUG 1 (Loop on P1 - TOP PRIORITY): P0 Continuous Firing Loop on P1 Screen (PERSISTS):** After P1 receives and processes P0's initial "FIRE" event, P0's ship on P1's screen enters a state of continuously firing straight ahead. Hypothesis: A tracer (potentially active tracer distinct from historical) is re-rendering and causing a loop.
+     - **CRITICAL BUG 2 (P0 Misinterprets P1 Event - HIGH PRIORITY): P0 Fires P1's Shot (PERSISTS):** When P1 fires, P0 processes this event as if P0 itself fired the shot from P0's ship.
+     - **Historical Tracers:** Working as intended.
+     - **Mirrored View Testing (Next After Critical Bug Fixes):** After gameplay sync and loop issues are resolved, test mirrored view.
    - **Zapslingers Gameplay Completion (Iterative - IGO, then WEGO):**
-     - **IGO Model (Blocked by NDK Pool Issue):** Implement ability physics effects, full win conditions, Vulnerability, ability limits, turn timer/limits, Sudden Death.
-     - **WEGO Model (Later - Blocked by NDK Pool Issue):** Design and implement simultaneous turn logic (as per refined WEGO flow) if pursued after IGO stabilization.
+     - **IGO Model (Blocked by Event Subscription Issue):** Implement ability physics effects, full win conditions, Vulnerability, ability limits, turn timer/limits, Sudden Death.
+     - **WEGO Model (Later - Blocked by Event Subscription Issue):** Design and implement simultaneous turn logic (as per refined WEGO flow) if pursued after IGO stabilization.
    - **Polish:**
      - Add SLINGER planets, moving planets.
      - Visual polish (animations, effects), Sound, Error Handling, Tutorials.
@@ -321,28 +313,53 @@
 
 ## V. Current Status & Next Steps
 
-**Last Updated:** {{CURRENT_DATE_TIME}}
+**Last Updated:** 2024-05-22 21:00 UTC
 
 *   **Current State:**
-    *   Core single-player gameplay mechanics (physics, aiming, firing, basic abilities, HP resource, round win) are implemented and functional locally.
-    *   Nostr NIP-07 login is integrated using `useAuth` (which wraps `NDKNip07Signer`). NIP-46 also uses `useAuth` with a custom wrapper.
-    *   Lobby screen structure is in place (`LobbyScreen.tsx`).
-    *   Challenge handling logic (`ChallengeHandler.tsx`) for DMs is stable, and seed sync for game world generation is working.
-    *   NDK singleton (`ndk.ts`) and initialization hook (`useNDKInit.ts`) are set up. `useNDKInit.ts` successfully connects to relays, and `ndk.pool.relays` (Map) is initially populated.
-    *   **CRITICAL BLOCKER (May 19 10:10pm):** The `ndk.pool.relays` Map becomes empty by the time `useGameLogic.ts` attempts to use `useSubscribe`. `ndk.pool.connectedRelays()` still indicates active connections. This prevents all Nostr-based in-game communication. Investigation is focused on `useAuth.ts` and potential side-effects of signer manipulation.
+    *   Core single-player gameplay mechanics functional locally.
+    *   Nostr NIP-07/NIP-46 login integrated (`useAuth`).
+    *   Lobby (`LobbyScreen.tsx`) and DM Challenge flow (`ChallengeHandler.tsx`) stable. Seed sync (`finalSeed`) for game world generation is working.
+    *   NDK singleton (`ndk.ts`, `useNDKInit.ts`) connects to relays; `pool.relays` map is correctly accessed.
+    *   Game event processing in `useGameLogic.ts` uses direct `ndk.subscribe(...).on('event', ...)`, removing `allGameEventsRaw` state.
+    *   **P1 Initial Event Reception CONFIRMED:** P1 client *does* receive the initial "FIRE" event (Kind 30080) from P0.
+    *   **CRITICAL BUG 1 (TOP PRIORITY - Loop on P1):** After P1 processes P0's initial "FIRE" event, P0's ship on P1's screen continuously fires. Suspected tracer re-render loop.
+    *   **CRITICAL BUG 2 (HIGH PRIORITY - P0 Misinterprets Event):** When P1 fires, P0 processes this event as if P0 itself fired the shot.
 
-*   **Immediate Next Steps (Focus: Resolve NDK `pool.relays` Map Emptiness):**
-    1.  **Analyze `useAuth.ts` Logs (Top Priority):**
-        *   Review console logs from `useAuth.ts` (where new logging for `pool.relays.size` was added around signer changes) to pinpoint when the map becomes empty.
-        *   Correlate these with logs from `useNDKInit.ts` (confirming initial pool population) and `useGameLogic.ts` (confirming pool is empty before `useSubscribe`).
-    2.  **Once `pool.relays` Map is Stable - Verify Basic Nostr Communication:**
-        *   Test DM functionality for lobby/challenge flow.
-        *   Test publishing/subscribing to a simple test event kind.
+*   **Immediate Next Steps (Order of Priority):**
+    1.  **Resolve P0 Continuous Firing Loop on P1 (Top Priority):**
+        *   Deep dive into `useGameLogic.ts` (P1 side), `useShotTracers.ts` (active tracer), and `GameRenderer.tsx` interaction. Focus on how P0's "FIRE" event processing by P1 might trigger a re-render loop involving tracers.
+        *   Examine `useEffect` for NDK subscription in `useGameLogic.ts` for potential re-processing or unstable dependencies related to rendering (e.g., tracer update functions).
+    2.  **Resolve P0 Misinterpreting P1's Shot (Secondary Priority):**
+        *   On P0's client, investigate event handling logic in `useGameLogic.ts` for P1's "FIRE" events. Ensure `senderPubkey` and player identifiers are used correctly to attribute actions.
 
-*   **Subsequent Steps (Post NDK Connection Fix):**
-    *   Complete Lobby/Challenge Flow (DM-based).
-    *   Implement IGO (I Go, You Go) turn synchronization for `FIRE` actions using `kind:30079` events.
-    *   Test and refine UI controls (PC and Mobile).
-    *   Implement mirrored gameplay for Player 2.
-    *   Address UI/UX polish, sound effects, etc.
-    *   (Future) Explore WEGO model for Tournament Mode.
+## Current Build Focus & Debugging (As of May 22, 2024 ~9:00 PM UTC)
+
+**Primary Goal (CRITICAL BUG 1):** Resolve the continuous firing loop of P0's ship on P1's screen. This loop starts after P1 successfully receives and processes P0's initial "FIRE" event (Kind 30080). Hypothesis: A tracer re-rendering loop is involved.
+
+**Secondary Goal (CRITICAL BUG 2):** Fix the bug where P0 misinterprets P1's "FIRE" event (Kind 30080) and fires a shot from P0's own ship.
+
+**Current Status:**
+*   **DM Flow & Seed Sync:** Stable. `activeGameSeed` is consistent.
+*   **Event Kinds:** Using `30080` for "FIRE" and `30081` for "SHOT_RESOLVED" (latter temporarily disabled for publishing).
+*   **P1 Initial Event Reception: CONFIRMED.** `useGameLogic.ts` on P1 using direct NDK subscription with `baseFilterForOpponent` *does* receive the first "FIRE" event from P0.
+*   **NDK Relay Pool (P1):** P1's NDK instance successfully connects to relays; `ndk.pool.relays.size` is `> 0`.
+*   **P0 Event Publishing:** Confirmed.
+*   **External Verification:** Events from P0 are visible on relays.
+*   **P0 Continuous Firing Loop on P1 (BUG 1 - TOP PRIORITY):** This loop is the primary issue. Starts after P1 processes P0's event. Suspect involves tracer re-renders.
+*   **P0 Misinterprets P1's Shot (BUG 2 - HIGH PRIORITY):** P0 fires from its own ship when P1 shoots.
+*   **Historical Tracers:** Working as intended.
+*   **`allGameEventsRaw` State:** Removed. Events processed directly in `on('event')`.
+
+**Conclusion:**
+The focus has shifted from P1 not receiving events to managing the consequences *after* P1 receives an event. The continuous firing loop on P1 is the most critical issue, likely tied to rendering or state updates involving tracers. The misattribution of P1's shots by P0 is the second critical bug.
+
+**Next Steps & Problem-Solving Strategy:**
+
+1.  **Diagnose P0 Continuous Firing Loop on P1 (Top Priority - `src/hooks/useGameLogic.ts`, `src/hooks/useShotTracers.ts`, `src/components/game/GameRenderer.tsx`):**
+    *   When P1 receives and processes P0's "FIRE" event:
+        *   Trace how the projectile is created and how its active tracer is initiated/updated via `useShotTracers.ts` and rendered in `GameRenderer.tsx`.
+        *   Identify any state updates or effect re-runs in `useGameLogic.ts` or `useShotTracers.ts` that could be causing a feedback loop leading to continuous firing.
+        *   Examine dependencies of `useEffect` hooks in these files, especially those related to rendering or NDK subscriptions, for instability.
+2.  **Diagnose P0 Misinterpreting P1's Shot (Secondary Priority - `src/hooks/useGameLogic.ts` on P0's client):**
+    *   When P0 receives P1's "FIRE" event, log the raw event and the logic path taken within `useGameLogic.ts`.
+    *   Ensure that `event.pubkey` (sender) is correctly used to determine the action taker and that projectiles are associated with the correct player ship (P1's ship on P0's screen).

@@ -3,7 +3,6 @@ import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { AbilityType } from '../components/ui_overlays/ActionButtons';
 import { InitialGamePositions, useGameInitialization } from './useGameInitialization';
 import NDK, { NDKEvent, NDKFilter, NDKKind } from '@nostr-dev-kit/ndk';
-import { useSubscribe } from '@nostr-dev-kit/ndk-hooks';
 import {
     PlayerState,
     FireActionEvent,
@@ -13,6 +12,7 @@ import {
     GameEndResult,
 } from '../types/game';
 import { useShotTracers } from './useShotTracers';
+import type { ProjectileBody } from './useShotTracers';
 import { GameSettingsProfile } from '../config/gameSettings';
 import { useMatterPhysics, MatterPhysicsHandles } from './useMatterPhysics';
 
@@ -27,8 +27,17 @@ export interface UseGameLogicProps {
     opponentPubkey?: string; // Optional for practice/custom?
     onGameEnd: (result: GameEndResult) => void;
     ndk?: NDK;
-    matchId?: string;
     activeGameSeed?: string; // Make optional
+}
+
+// Define the type for the shot tracer handlers explicitly
+interface ShotTracerHandlers {
+    getLastCompletedPath: () => ProjectilePathData | null;
+    handleProjectileFired: (projectile: ProjectileBody) => void;
+    handleProjectileUpdate: (projectile: ProjectileBody) => void;
+    handleProjectileRemoved: (projectile: ProjectileBody) => void;
+    addOpponentTrace: (playerIndex: 0 | 1, path: ProjectilePathData) => void;
+    resetTraces: () => void;
 }
 
 // Return value of the hook
@@ -46,8 +55,9 @@ export interface UseGameLogicReturn {
     myPlayerIndex: 0 | 1;
     // Expose physics handles for the renderer
     physicsHandles: MatterPhysicsHandles | null;
-    // Expose shot tracer handlers for the renderer
-    shotTracerHandlers: ReturnType<typeof useShotTracers>;
+    // Expose shot tracer data and handlers separately
+    lastShotTraces: { [key in 0 | 1]: Matter.Vector[][] }; 
+    shotTracerHandlerFunctions: ShotTracerHandlers; 
     settings: GameSettingsProfile;
 }
 
@@ -58,9 +68,9 @@ export function useGameLogic({
     opponentPubkey,
     onGameEnd,
     ndk,
-    matchId,
-    activeGameSeed, // Now optional
+    activeGameSeed,
 }: UseGameLogicProps): UseGameLogicReturn {
+    // Ensure no empty destructuring here
 
     // --- NDK INSTANCE CHECK AT HOOK ENTRY ---
     console.log('[useGameLogic Init] Hook received NDK instance. Checking connected relays...');
@@ -91,8 +101,8 @@ export function useGameLogic({
     // const MAX_ROUNDS_INTERNAL = 3; // Removed, use from settings
 
     // --- Validate Multiplayer Props ---
-    if (mode === 'multiplayer' && (!ndk || !matchId || !opponentPubkey)) {
-        throw new Error("useGameLogic: NDK, matchId, and opponentPubkey required for multiplayer.");
+    if (mode === 'multiplayer' && (!ndk || !activeGameSeed || !opponentPubkey)) {
+        throw new Error("useGameLogic: NDK, activeGameSeed, and opponentPubkey required for multiplayer.");
     }
 
     // --- Determine Player Indices ---
@@ -126,29 +136,30 @@ export function useGameLogic({
     const [score, setScore] = useState<[number, number]>([0, 0]);
     const [currentRound, setCurrentRound] = useState<number>(1);
     const [isRelayPoolReady, setIsRelayPoolReady] = useState(false); // New state
+    // const [allGameEventsRaw, setAllGameEventsRaw] = useState<NDKEvent[]>([]); // REMOVED - Events processed directly in NDK subscription
 
     // --- Refs ---
     const playerStatesRef = useRef(playerStates);
     useEffect(() => { playerStatesRef.current = playerStates; }, [playerStates]);
+    const shotResolvedSentForCurrentLocalShotRef = useRef(false);
+    const processedOpponentEventIdsRef = useRef(new Set<string>()); // Added ref for processed opponent event IDs
 
-    // --- Hooks ---
-    const shotTracerHandlers = useShotTracers(); // Tracer hook
+    const { handlers: shotTracerHandlerFunctions, lastShotTraces } = useShotTracers();
 
-    // Determine the seed to use for game initialization
+    // --- Game Initialization (for regenerateLevel, must be before callbacks using it) ---
     const seedForInitialization = useMemo(() => {
         if (mode === 'multiplayer' && activeGameSeed) {
             console.log(`[useGameLogic] Using provided seed for multiplayer: ${activeGameSeed}`);
             return activeGameSeed;
         }
-        // For practice or if multiplayer seed is missing, generate a random one.
         const randomSeed = Date.now().toString() + Math.random().toString().substring(2);
         console.log(`[useGameLogic] Generating random seed for practice/fallback: ${randomSeed}`);
         return randomSeed;
     }, [mode, activeGameSeed]);
 
-    const { levelData, regenerateLevel } = useGameInitialization(settings, seedForInitialization);
+    const { levelData, regenerateLevel } = useGameInitialization(settings, seedForInitialization); 
 
-    // --- Core Game Logic Callbacks (Defined BEFORE useMatterPhysics) ---
+    // --- Core Game Logic Callbacks (Defined BEFORE physics and refs that use them) ---
     const handleRoundCompletion = useCallback((winningPlayerIndex: 0 | 1 | null) => {
         const updatedScore = [...score] as [number, number];
         if (winningPlayerIndex !== null) {
@@ -323,40 +334,69 @@ export function useGameLogic({
     }, [handleRoundCompletion, setPlayerStates, MAX_HP, playerStatesRef]);
 
     const handleProjectileResolved = useCallback((path: ProjectilePathData, firedByPlayerIndex: 0 | 1) => {
-        console.log(`[useGameLogic ${mode}] handleProjectileResolved: P${firedByPlayerIndex}'s shot resolved. Current Player Before Switch Attempt: ${currentPlayerIndex}`); // Updated Log
-        if (mode === 'practice' || mode === 'custom') {
-            // Turn switching logic moved to handleFire
-        }
-        // If multiplayer, send resolved path to opponent
-        else if (mode === 'multiplayer' && ndk && matchId && opponentPubkey) {
-            const shotResolvedContent: ShotResolvedEvent = {
-                type: 'shotResolved',
-                senderPubkey: localPlayerPubkey,
-                matchId: matchId,
-                path: path,
-            };
-            const ndkEvent = new NDKEvent(ndk);
-            ndkEvent.kind = 30079 as NDKKind;
-            ndkEvent.content = JSON.stringify(shotResolvedContent);
-            ndkEvent.tags = [
-                ['p', opponentPubkey],
-                ['d', matchId]
-            ];
-            ndkEvent.publish().catch(err => console.error("Error publishing shotResolved event:", err));
-            console.log("[useGameLogic] Published SHOT_RESOLVED event");
-        }
-        // Always add historical trace - REMOVED INCORRECT CALL
-        // shotTracerHandlers.addHistoricalTrace(path, firedByPlayerIndex);
+        console.log(`[useGameLogic ${mode}] handleProjectileResolved: P${firedByPlayerIndex}'s shot resolved.`);
 
-    }, [mode, ndk, matchId, opponentPubkey, localPlayerPubkey, currentPlayerIndex]);
+        // Only send a ShotResolved event if it was the local player's projectile that resolved
+        // AND we haven't sent one for this specific shot yet.
+        if (mode === 'multiplayer' && ndk && activeGameSeed && opponentPubkey && firedByPlayerIndex === myPlayerIndex) {
+            if (!shotResolvedSentForCurrentLocalShotRef.current) {
+                shotResolvedSentForCurrentLocalShotRef.current = true; // Set flag immediately
+
+                const shotResolvedContent: ShotResolvedEvent = {
+                    type: 'shotResolved',
+                    senderPubkey: localPlayerPubkey,
+                    matchId: activeGameSeed,
+                    path: path,
+                };
+                const ndkEvent = new NDKEvent(ndk);
+                ndkEvent.kind = 30081 as NDKKind;
+                ndkEvent.content = JSON.stringify(shotResolvedContent);
+                ndkEvent.tags = [
+                    ['p', opponentPubkey],
+                    ['d', activeGameSeed]
+                ];
+                
+                (async () => {
+                    try {
+                        await ndkEvent.sign(); 
+                        const relaysToWhichPublished = await ndkEvent.publish();
+                        if (relaysToWhichPublished.size > 0) {
+                            console.log(`[Client useGameLogic] SHOT_RESOLVED event (ID: ${ndkEvent.id}) for own shot published to ${relaysToWhichPublished.size} relays.`);
+                        } else {
+                            console.warn(`[Client useGameLogic] SHOT_RESOLVED event (ID: ${ndkEvent.id}) for own shot published, but to 0 relays.`);
+                        }
+                    } catch (err) {
+                        console.error(`Error publishing SHOT_RESOLVED event for own shot (ID: ${ndkEvent.id || 'N/A before sign'}):`, err, ndkEvent);
+                         shotResolvedSentForCurrentLocalShotRef.current = false; // Allow retry on error? Or keep true?
+                                                                             // For now, keeping it true to prevent loops on persistent errors.
+                                                                             // If errors are transient, this might need adjustment.
+                    }
+                })();
+            } else {
+                console.log(`[Client useGameLogic] SHOT_RESOLVED for P${firedByPlayerIndex} (local) already sent for this turn. Skipping duplicate.`);
+            }
+        }
+    }, [mode, ndk, activeGameSeed, opponentPubkey, localPlayerPubkey, myPlayerIndex]);
+
+    // --- Refs for physics callbacks to stabilize physicsHandles ---
+    const handlePlayerHitRef = useRef(handlePlayerHit);
+    const handleProjectileResolvedRef = useRef(handleProjectileResolved);
+
+    useEffect(() => {
+        handlePlayerHitRef.current = handlePlayerHit;
+    }, [handlePlayerHit]);
+
+    useEffect(() => {
+        handleProjectileResolvedRef.current = handleProjectileResolved;
+    }, [handleProjectileResolved]);
 
     // --- Initialize Physics Engine (Pass settings) ---
     const physicsHandles = useMatterPhysics({
         settings: settings, // Pass settings to physics
         levelData: levelData, // Pass initial level data (might be null initially)
-        shotTracerHandlers: shotTracerHandlers, // Pass tracer handlers
-        onPlayerHit: handlePlayerHit, // Pass hit handler
-        onProjectileResolved: handleProjectileResolved, // Pass resolve handler
+        shotTracerHandlers: shotTracerHandlerFunctions, // Pass only the stable handlers object
+        onPlayerHit: handlePlayerHitRef.current, // Pass hit handler
+        onProjectileResolved: handleProjectileResolvedRef.current, // Pass resolve handler
     });
 
     // --- Effect to Reset Physics when Level Data Changes ---
@@ -377,191 +417,337 @@ export function useGameLogic({
         if (mode === 'practice' || mode === 'custom') {
             setSelectedAbility(null);
         }
-        // Reset aim on round change?
-        // Physics sets initial angle, maybe not needed
-        // setAimStates([{ angle: 0, power: 50 }, { angle: 180, power: 50 }]);
     }, [currentPlayerIndex, currentRound, mode]);
 
-    // --- NDK Subscription (Multiplayer Only) ---
-    const filter = useMemo((): NDKFilter | undefined => {
-        // Only compute a filter if the pool is ready and in multiplayer mode
-        if (mode !== 'multiplayer' || !matchId || !opponentPubkey || !isRelayPoolReady) return undefined;
-        
-        const now = Math.floor(Date.now() / 1000);
-        console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] Generating NDK filter for opponent events (Pool Ready: ${isRelayPoolReady}):`, {
-            kinds: [30079 as NDKKind],
-            authors: [opponentPubkey], // This should be the PUBKEY OF THE OTHER PLAYER
-            '#d': [matchId],
-            since: now - 3600, // INCREASED WINDOW FOR TESTING
+    // --- NDK Filter Definitions ---
+    const baseFilterForOpponent = useMemo((): NDKFilter | undefined => {
+        if (mode !== 'multiplayer' || !opponentPubkey || !activeGameSeed) return undefined;
+        const since = Math.floor(Date.now() / 1000) - 3600; // Calculate once
+        console.log(`[Client useGameLogic DEBUG P1] Generating WIDE filter for OPPONENT events (pubkey: ${opponentPubkey}, seed: ${activeGameSeed}, since: ${since}):`, {
+            kinds: [30080 as NDKKind, 30081 as NDKKind],
+            authors: [opponentPubkey],
+            '#d': [activeGameSeed],
+            since: since,
         });
         return {
-            kinds: [30079 as NDKKind],
+            kinds: [30080 as NDKKind, 30081 as NDKKind],
             authors: [opponentPubkey],
-            '#d': [matchId],
-            since: now - 3600, // INCREASED WINDOW FOR TESTING
+            '#d': [activeGameSeed],
+            since: since,
         };
-    }, [mode, matchId, opponentPubkey, localPlayerPubkey, isRelayPoolReady]); // Added isRelayPoolReady dependency
+    }, [mode, opponentPubkey, activeGameSeed]);
 
-    const { events: opponentEventsRaw } = useSubscribe(
-        filter ? [filter] : [], // Pass filter only if it's defined (i.e., pool is ready)
-        { closeOnEose: false, groupable: false }
-        // NDK instance is taken from context by useSubscribe, no need to pass it here
-    );
+    // For human-readable relay statuses (if still needed, ensure relayStatusMap is defined)
+    const relayStatusMap: { [key: number]: string } = useMemo(() => ({
+        0: "CONNECTING",
+        1: "OPEN",
+        2: "CLOSING",
+        3: "CLOSED",
+        4: "ERROR", 
+        5: "AUTH_REQUIRED",
+        6: "SLOW", 
+    }), []);
 
-    // --- Effect to Handle Incoming Opponent Events & Check Relay Pool Readiness ---
+    // --- Effect to clear processed opponent event IDs on new game/mode change ---
     useEffect(() => {
+        if (mode === 'multiplayer' && activeGameSeed) {
+            console.log(`[useGameLogic] New game detected (seed: ${activeGameSeed}). Clearing processed opponent event IDs and resetting traces.`);
+            processedOpponentEventIdsRef.current.clear();
+            shotTracerHandlerFunctions.resetTraces(); // Added resetTraces
+        } else if (mode !== 'multiplayer') {
+            // Clear for non-multiplayer modes or if transitioning away from multiplayer
+            console.log(`[useGameLogic] Mode changed to non-multiplayer or activeGameSeed cleared. Clearing processed opponent event IDs and resetting traces.`);
+            processedOpponentEventIdsRef.current.clear();
+            shotTracerHandlerFunctions.resetTraces(); // Added resetTraces for mode change too
+        }
+    }, [activeGameSeed, mode, shotTracerHandlerFunctions]); // Added shotTracerHandlerFunctions to dependencies
+
+    // --- NDK Subscription (Multiplayer Only) - events processed directly ---
+    useEffect(() => {
+        // DETAILED LOGGING AT THE VERY START OF THE EFFECT
+        console.log('[useGameLogic opponentEvents useEffect - START] NDK instance exists:', !!ndk);
+        if (ndk?.pool?.relays) {
+            console.log('[useGameLogic opponentEvents useEffect - START] ndk.pool.relays.size:', ndk.pool.relays.size);
+            console.log('[useGameLogic opponentEvents useEffect - START] ndk.pool.relays instance:', ndk.pool.relays);
+            let manualCountStart = 0;
+            console.log('[useGameLogic opponentEvents useEffect - START] Manual iteration:');
+            try {
+                for (const [key, value] of ndk.pool.relays) {
+                    console.log(`    Key: ${key}, Status: ${value?.status}`);
+                    manualCountStart++;
+                }
+                console.log(`    Manual iteration found ${manualCountStart} entries.`);
+            } catch (e) {
+                console.error('    Error during manual iteration:', e);
+            }
+            try {
+                const objValues = Object.values(ndk.pool.relays);
+                console.log('[useGameLogic opponentEvents useEffect - START] Object.values(ndk.pool.relAYS) result length:', objValues.length);
+                // console.log('[useGameLogic opponentEvents useEffect - START] Object.values(ndk.pool.relAYS) result:', objValues); // Potentially too verbose
+            } catch (e) {
+                console.error('[useGameLogic opponentEvents useEffect - START] Error Object.values(ndk.pool.relays):', e);
+            }
+        } else {
+            console.log('[useGameLogic opponentEvents useEffect - START] ndk.pool.relays is not accessible.');
+        }
+        // END OF DETAILED LOGGING AT THE START
+
         if (mode !== 'multiplayer' || !ndk) return; // Simplified guard
 
         let poolPopulated = false;
         if (ndk.pool && ndk.pool.relays) {
             const connectedRelays = ndk.pool.connectedRelays();
             const poolRelaysMap = ndk.pool.relays;
-            poolPopulated = Object.keys(poolRelaysMap).length > 0;
+            poolPopulated = poolRelaysMap.size > 0;
 
             if (!isRelayPoolReady && poolPopulated) {
                 console.log('[Client useGameLogic] NDK relay pool map is now populated. Setting isRelayPoolReady to true.');
                 setIsRelayPoolReady(true);
             }
             // Logging moved after potential setIsRelayPoolReady to reflect current state for this render pass
-            const relayStatuses = Object.values(poolRelaysMap).map(r => ({ url: r.url, status: r.status, connected: connectedRelays.some(cr => cr.url === r.url) }));
-            console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] Relay Pool Map Size: ${Object.keys(poolRelaysMap).length}`);
-            console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] Relay Pool Status (Full Map):`, relayStatuses);
+            const relayStatuses: { url: string; status: number | undefined; statusText: string; connected: boolean }[] = [];
+            for (const [, relay] of poolRelaysMap) {
+                if (relay && typeof relay.url === 'string') {
+                    relayStatuses.push({
+                        url: relay.url,
+                        status: relay.status,
+                        statusText: relay.status !== undefined ? (relayStatusMap[relay.status] || `UNKNOWN (${relay.status})`) : 'N/A',
+                        connected: connectedRelays.some(cr => cr.url === relay.url)
+                    });
+                }
+            }
+
+            console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] Relay Pool Map Size (from .size): ${poolRelaysMap.size}`);
+            console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] Relay Pool Status (Full Map, manually iterated):`, relayStatuses);
             console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] Connected Relays Count (from connectedRelays()): ${connectedRelays.length}`);
             console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] isRelayPoolReady: ${isRelayPoolReady}`);
 
-            if (Object.keys(poolRelaysMap).length === 0 && connectedRelays.length > 0) {
-                console.warn(`[Client useGameLogic] pool.relays map is empty, but connectedRelays() reports ${connectedRelays.length} connections.`);
+            if (poolRelaysMap.size === 0 && connectedRelays.length > 0) {
+                console.warn(`[Client useGameLogic] pool.relays map is empty (size is 0), but connectedRelays() reports ${connectedRelays.length} connections.`);
             }
         } else {
             console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] NDK Pool or relays object is undefined.`);
         }
 
-        // Only process events if the pool was ready when the filter for useSubscribe was generated
-        if (!isRelayPoolReady || !filter) {
-            console.log(`[Client useGameLogic] Relay pool not ready or filter not active. Skipping event processing. isRelayPoolReady: ${isRelayPoolReady}`);
-            return;
-        }
-        
-        if (!physicsHandles || !opponentPubkey || !matchId ) return; // Check other necessary props for event processing
-
-        console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] opponentEventsRaw received (Pool Ready: ${isRelayPoolReady}):`, opponentEventsRaw);
-
-        opponentEventsRaw.forEach(event => {
-            try {
-                const content = JSON.parse(event.content) as GameNostrEventContent;
-                console.log(`[useGameLogic] Received Event KIND ${event.kind} from ${event.pubkey}`, content);
-
-                // Basic validation
-                if (content.matchId !== matchId || content.senderPubkey !== opponentPubkey) {
-                    console.warn("[useGameLogic] Received event for wrong match/sender. Ignoring.");
+        // --- RAW NDK SUBSCRIPTION TEST FOR P1 --- 
+        if (mode === 'multiplayer' && ndk && isRelayPoolReady && baseFilterForOpponent) {
+            console.log('[Client useGameLogic DEBUG P1] Attempting RAW NDK subscription with filter:', baseFilterForOpponent);
+            const sub = ndk.subscribe(baseFilterForOpponent, { closeOnEose: false, groupable: false });
+            
+            sub.on('event', (event: NDKEvent) => {
+                // Check if this event ID has already been processed
+                if (processedOpponentEventIdsRef.current.has(event.id)) {
+                    console.log(`[Client useGameLogic DEBUG P1] Skipping already processed opponent event ID: ${event.id}`);
                     return;
                 }
+                // Add event ID to processed set before further processing
+                processedOpponentEventIdsRef.current.add(event.id);
 
-                const opponentIndex = myPlayerIndex === 0 ? 1 : 0;
+                console.log('[Client useGameLogic DEBUG P1] RAW NDK EVENT RECEIVED (and added to processed set):', event);
 
-                if (content.type === 'fire') {
-                    console.log(`[useGameLogic] Processing opponent FIRE event`, content);
+                // Process event directly here instead of storing in allGameEventsRaw
+                try {
+                    const content = JSON.parse(event.content) as GameNostrEventContent;
+                    console.log(`[useGameLogic - DIRECT PROCESSING] Event KIND ${event.kind} from ${event.pubkey}. Type: ${content.type}. MatchID: ${content.matchId}`);
 
-                    // Apply opponent HP cost locally (important for consistency)
-                    if (content.ability) {
-                        setPlayerStates(prev => {
-                            const newState = [...prev] as [PlayerState, PlayerState];
-                            const opponentState = newState[opponentIndex];
-                            const newHp = Math.max(0, opponentState.hp - ABILITY_COST_HP);
-                            const newUsedAbilities = new Set(opponentState.usedAbilities);
-                            newUsedAbilities.add(content.ability as AbilityType);
-                            // Use MAX_ABILITIES_TOTAL from settings for vulnerability check
-                            const newVulnerable = newUsedAbilities.size >= settings.MAX_ABILITIES_TOTAL;
-                            newState[opponentIndex] = {
-                                ...opponentState,
-                                hp: newHp,
-                                usedAbilities: newUsedAbilities,
-                                isVulnerable: newVulnerable,
-                            };
-                            console.log(`[useGameLogic] Applied HP cost to Opponent P${opponentIndex}. New HP: ${newHp}, Vulnerable: ${newVulnerable} (Limit: ${settings.MAX_ABILITIES_TOTAL})`);
-                            return newState;
-                        });
+                    if (event.pubkey === localPlayerPubkey) {
+                        // console.log(`[useGameLogic] Received OWN event (ID: ${event.id}, Type: ${content.type}). Not processing as opponent action.`);
+                        return;
                     }
 
-                    // Fire opponent projectile via physics handle
-                    const scaledPower = content.aim.power / 20; // Revisit power scaling?
-                    physicsHandles.fireProjectile(
-                        opponentIndex,
-                        scaledPower,
-                        content.ability as AbilityType | null
-                    );
+                    if (!opponentPubkey || !activeGameSeed || content.matchId !== activeGameSeed || content.senderPubkey !== opponentPubkey) {
+                        console.warn(`[useGameLogic] Received event from an unexpected sender or for a different match. Ignoring. Event MatchID: ${content.matchId}, Expected MatchID: ${activeGameSeed}. Event Sender: ${content.senderPubkey}, Expected Sender: ${opponentPubkey}. Full Event:`, event);
+                        return;
+                    }
 
-                    // Switch turn locally
-                    setCurrentPlayerIndex(myPlayerIndex);
-                    setSelectedAbility(null);
-                    const eventSendingOpponentIndex = myPlayerIndex === 0 ? 1 : 0;
-                    console.log(`[useGameLogic multiplayer] Opponent P${eventSendingOpponentIndex} (event sender) fired. Switching turn to local player P${myPlayerIndex}.`);
+                    const opponentIndex = myPlayerIndex === 0 ? 1 : 0;
 
-                } else if (content.type === 'shotResolved') {
-                    console.log(`[useGameLogic] Processing opponent SHOT_RESOLVED event`);
-                    shotTracerHandlers.addOpponentTrace(opponentIndex, content.path);
-                } else {
-                    const unknownContent = content as Partial<GameNostrEventContent>; // Cast to allow type access
-                    console.warn(`[useGameLogic] Received unhandled event type: ${unknownContent.type ?? 'unknown'}`);
+                    if (content.type === 'fire') {
+                        console.log(`[useGameLogic] Processing opponent FIRE event`, content);
+                        if (content.ability) {
+                            setPlayerStates(prev => {
+                                const newState = [...prev] as [PlayerState, PlayerState];
+                                const opponentState = newState[opponentIndex];
+                                const newHp = Math.max(0, opponentState.hp - ABILITY_COST_HP);
+                                const newUsedAbilities = new Set(opponentState.usedAbilities);
+                                newUsedAbilities.add(content.ability as AbilityType);
+                                const newVulnerable = newUsedAbilities.size >= settings.MAX_ABILITIES_TOTAL;
+                                newState[opponentIndex] = {
+                                    ...opponentState,
+                                    hp: newHp,
+                                    usedAbilities: newUsedAbilities,
+                                    isVulnerable: newVulnerable,
+                                };
+                                console.log(`[useGameLogic] Applied HP cost to Opponent P${opponentIndex}. New HP: ${newHp}, Vulnerable: ${newVulnerable} (Limit: ${settings.MAX_ABILITIES_TOTAL})`);
+                                return newState;
+                            });
+                        }
+                        if (physicsHandles) {
+                            // CRITICAL: Set the opponent's aim angle on our local simulation FIRST
+                            physicsHandles.setShipAim(opponentIndex, content.aim.angle);
+
+                            const scaledPower = content.aim.power / 20;
+                            physicsHandles.fireProjectile(
+                                opponentIndex,
+                                scaledPower,
+                                content.ability as AbilityType | null
+                            );
+                        }
+                        setCurrentPlayerIndex(myPlayerIndex);
+                        setSelectedAbility(null);
+                        const eventSendingOpponentIndex = myPlayerIndex === 0 ? 1 : 0;
+                        console.log(`[useGameLogic multiplayer] Opponent P${eventSendingOpponentIndex} (event sender) fired. Switching turn to local player P${myPlayerIndex}.`);
+
+                    } else if (content.type === 'shotResolved') {
+                        console.log(`[useGameLogic] Processing opponent SHOT_RESOLVED event`, content);
+                        if (shotTracerHandlerFunctions) {
+                            shotTracerHandlerFunctions.addOpponentTrace(opponentIndex, content.path);
+                        }
+                    } else {
+                        const unknownContent = content as Partial<GameNostrEventContent>;
+                        console.warn(`[useGameLogic] Received unhandled event type: ${unknownContent.type ?? 'unknown'}`);
+                    }
+                } catch (err) {
+                    console.error("[useGameLogic] Error processing opponent event directly in subscription:", err, event);
                 }
-            } catch (err) {
-                console.error("[useGameLogic] Error processing opponent event:", err, event);
-            }
-        });
-    }, [
-        mode, 
-        ndk, 
-        isRelayPoolReady, // Add to dependencies
-        filter, // Add to dependencies, so if filter becomes active, this effect re-runs
-        physicsHandles, 
-        opponentEventsRaw, 
-        myPlayerIndex, 
-        opponentPubkey, 
-        matchId, 
-        shotTracerHandlers, 
-        ABILITY_COST_HP, 
-        settings.MAX_ABILITIES_TOTAL, 
-        localPlayerPubkey, 
-        setPlayerStates, 
-        setSelectedAbility, 
-        setCurrentPlayerIndex
-    ]);
+                // setAllGameEventsRaw(prevEvents => [...prevEvents, event]); // REMOVED - Store event for processing logic below
+            });
+
+            sub.on('eose', () => {
+                console.log('[Client useGameLogic DEBUG P1] RAW NDK EOSE received for opponent subscription.');
+            });
+            
+            // Cleanup function to unsubscribe when component unmounts or dependencies change
+            return () => {
+                console.log('[Client useGameLogic DEBUG P1] Cleaning up RAW NDK subscription.');
+                sub.stop();
+            };
+        }
+        // --- END RAW NDK SUBSCRIPTION TEST --- 
+
+        // Only process events if the pool was ready when the filter for useSubscribe was generated
+        // and the baseFilter (which activeSubscriptionFilter depends on) is defined.
+        // if (!isRelayPoolReady || (combinedFiltersForSubscription.length === 0 && mode === 'multiplayer')) { // Condition for original useSubscribe
+        //     console.log(`[Client useGameLogic] Relay pool not ready or no active filters for multiplayer. Skipping event processing. isRelayPoolReady: ${isRelayPoolReady}, combinedFilters: ${combinedFiltersForSubscription.length}`);
+        //     return;
+        // }
+        
+        // Guard for multiplayer-specific processing that might have been here, ensure still valid or remove.
+        // if (mode === 'multiplayer' && (!physicsHandles || !opponentPubkey || !activeGameSeed)) { // This guard might still be relevant if some setup isn't complete
+        //     console.log('[Client useGameLogic] Multiplayer mode but missing crucial data (physics, opponentPubkey, or activeGameSeed). Skipping event processing.');
+        //     return;
+        // } 
+
+        // Log all received game events before any filtering - REMOVED as events are processed directly
+        // console.log(`[Client useGameLogic] In event processing useEffect: isRelayPoolReady=${isRelayPoolReady}, combinedFilters=${combinedFiltersForSubscription.length}. ALL raw game events count: ${allGameEventsRaw.length}`);
+        // if (allGameEventsRaw.length > 0) {
+        //     console.log(`[Client useGameLogic] ALL raw game events received this cycle (Content):`, allGameEventsRaw.map(e => ({id: e.id, kind: e.kind, pubkey: e.pubkey, content: e.content ? JSON.parse(e.content) : '{}'})));
+        // }
+
+        // allGameEventsRaw.forEach(event => { // REMOVED - Logic moved into sub.on('event')
+            // try {
+            //     const content = JSON.parse(event.content) as GameNostrEventContent;
+            //     console.log(`[useGameLogic - PROCESSING RAW EVENT] Processing event KIND ${event.kind} from ${event.pubkey}. Type: ${content.type}. MatchID: ${content.matchId}`);
+
+            //     // If it's our own event, just log it for now (unless it requires local action not tied to opponent state)
+            //     if (event.pubkey === localPlayerPubkey) {
+            //         // console.log(`[useGameLogic] Received OWN event (ID: ${event.id}, Type: ${content.type}). Not processing as opponent action.`);
+            //         // Potentially add logic here if self-events need to trigger local state changes
+            //         // not covered by optimistic updates or direct function calls.
+            //         return; // For now, skip further processing of self-events in this loop
+            //     }
+
+            //     // Basic validation for opponent events
+            //     if (!opponentPubkey || !activeGameSeed || content.matchId !== activeGameSeed || content.senderPubkey !== opponentPubkey) {
+            //         console.warn(`[useGameLogic] Received event from an unexpected sender or for a different match. Ignoring. Event MatchID: ${content.matchId}, Expected MatchID: ${activeGameSeed}. Event Sender: ${content.senderPubkey}, Expected Sender: ${opponentPubkey}. Full Event:`, event);
+            //         return;
+            //     }
+
+            //     // At this point, event is from the opponent and for the current match.
+            //     const opponentIndex = myPlayerIndex === 0 ? 1 : 0;
+
+            //     if (content.type === 'fire') {
+            //         console.log(`[useGameLogic] Processing opponent FIRE event`, content);
+
+            //         // Apply opponent HP cost locally (important for consistency)
+            //         if (content.ability) {
+            //             setPlayerStates(prev => {
+            //                 const newState = [...prev] as [PlayerState, PlayerState];
+            //                 const opponentState = newState[opponentIndex];
+            //                 const newHp = Math.max(0, opponentState.hp - ABILITY_COST_HP);
+            //                 const newUsedAbilities = new Set(opponentState.usedAbilities);
+            //                 newUsedAbilities.add(content.ability as AbilityType);
+            //                 // Use MAX_ABILITIES_TOTAL from settings for vulnerability check
+            //                 const newVulnerable = newUsedAbilities.size >= settings.MAX_ABILITIES_TOTAL;
+            //                 newState[opponentIndex] = {
+            //                     ...opponentState,
+            //                     hp: newHp,
+            //                     usedAbilities: newUsedAbilities,
+            //                     isVulnerable: newVulnerable,
+            //                 };
+            //                 console.log(`[useGameLogic] Applied HP cost to Opponent P${opponentIndex}. New HP: ${newHp}, Vulnerable: ${newVulnerable} (Limit: ${settings.MAX_ABILITIES_TOTAL})`);
+            //                 return newState;
+            //             });
+            //         }
+
+            //         // Fire opponent projectile via physics handle
+            //         if (physicsHandles) {
+            //             const scaledPower = content.aim.power / 20; // Revisit power scaling?
+            //             physicsHandles.fireProjectile(
+            //                 opponentIndex,
+            //                 scaledPower,
+            //                 content.ability as AbilityType | null
+            //             );
+            //         }
+
+            //         // Switch turn locally
+            //         setCurrentPlayerIndex(myPlayerIndex);
+            //         setSelectedAbility(null);
+            //         const eventSendingOpponentIndex = myPlayerIndex === 0 ? 1 : 0;
+            //         console.log(`[useGameLogic multiplayer] Opponent P${eventSendingOpponentIndex} (event sender) fired. Switching turn to local player P${myPlayerIndex}.`);
+
+            //     } else if (content.type === 'shotResolved') {
+            //         console.log(`[useGameLogic] Processing opponent SHOT_RESOLVED event`, content);
+            //         if (shotTracerHandlers) {
+            //             shotTracerHandlers.addOpponentTrace(opponentIndex, content.path);
+            //         }
+            //     } else {
+            //         const unknownContent = content as Partial<GameNostrEventContent>; // Cast to allow type access
+            //         console.warn(`[useGameLogic] Received unhandled event type: ${unknownContent.type ?? 'unknown'}`);
+            //     }
+            // } catch (err) {
+            //     console.error("[useGameLogic] Error processing opponent event:", err, event);
+            // }
+        // }); // END REMOVED forEach loop
+    },
+    [mode, ndk, isRelayPoolReady, baseFilterForOpponent, physicsHandles, myPlayerIndex, opponentPubkey, activeGameSeed, shotTracerHandlerFunctions, setCurrentPlayerIndex, localPlayerPubkey, ABILITY_COST_HP, settings.MAX_ABILITIES_TOTAL, relayStatusMap]
+);
 
     // --- Player Action Handlers ---
     const handleAimChange = useCallback((aim: { angle: number; power: number }) => {
-        // In practice mode, update the current player's state AND physics
         if (mode === 'practice'){
-            // console.log(`[handleAimChange ${mode}] Current Player: ${currentPlayerIndex}, Setting Aim:`, aim); // Log removed for brevity now
             setAimStates(prev => {
                 const newStates = [...prev] as typeof prev;
-                newStates[currentPlayerIndex] = aim; // Use currentPlayerIndex
+                newStates[currentPlayerIndex] = aim;
                 return newStates;
             });
-            // Update physics engine for the current player
-            physicsHandles?.setShipAim(currentPlayerIndex, aim.angle); // Use currentPlayerIndex
+            physicsHandles?.setShipAim(currentPlayerIndex, aim.angle);
         }
-        // In multiplayer AND custom mode, only update the local player's state and physics
         else if (mode === 'multiplayer' || mode === 'custom') {
-            // console.log(`[handleAimChange ${mode}] My Index: ${myPlayerIndex}, Setting Aim:`, aim); // Log removed for brevity now
             setAimStates(prev => {
                 const newStates = [...prev] as typeof prev;
                 newStates[myPlayerIndex] = aim;
                 return newStates;
             });
-            // Update physics engine for local player
             physicsHandles?.setShipAim(myPlayerIndex, aim.angle);
-            // TODO: Send aim update via Nostr?
         }
-    }, [mode, myPlayerIndex, currentPlayerIndex, physicsHandles]); // Restore correct dependencies
+    }, [mode, myPlayerIndex, currentPlayerIndex, physicsHandles]);
 
     const handleSelectAbility = useCallback((abilityType: AbilityType) => {
-        // Always check local player state in multiplayer/custom
-        // In practice, it should check currentPlayerIndex state
         const playerIndexToCheck = (mode === 'practice') ? currentPlayerIndex : myPlayerIndex;
         const currentState = playerStates[playerIndexToCheck];
         const abilitiesOfTypeUsed = Array.from(currentState.usedAbilities).filter(used => used === abilityType).length;
 
-        // Check limits (respecting settings passed in)
         if (abilitiesOfTypeUsed >= MAX_ABILITIES_PER_TYPE) {
             console.log(`Ability ${abilityType} already used max times (${MAX_ABILITIES_PER_TYPE}) for P${playerIndexToCheck}.`);
             return;
@@ -574,46 +760,48 @@ export function useGameLogic({
             console.log(`Not enough HP (${currentState.hp}) for P${playerIndexToCheck} to use ability (Cost: ${ABILITY_COST_HP}).`);
             return;
         }
-
-        // Toggle selection
         setSelectedAbility(prev => prev === abilityType ? null : abilityType);
         console.log(`Selected ability: ${selectedAbility === abilityType ? 'None' : abilityType}`);
-
     }, [
         mode, myPlayerIndex, currentPlayerIndex, playerStates, selectedAbility,
         MAX_ABILITIES_TOTAL, MAX_ABILITIES_PER_TYPE, ABILITY_COST_HP
     ]);
 
-    const handleFire = useCallback(() => {
-        // In practice, fire for current player. In multi/custom, fire for local player.
+    const handleFire = useCallback(async () => {
+        if (mode === 'multiplayer' && currentPlayerIndex !== myPlayerIndex) {
+            console.warn(`[useGameLogic handleFire] Attempted to fire in multiplayer when not local player's (P${myPlayerIndex}) turn. Current turn is P${currentPlayerIndex}. Ignoring.`);
+            return;
+        }
+
         const firingPlayerIndex = (mode === 'practice') ? currentPlayerIndex : myPlayerIndex;
 
-        // ADD LOGGING FOR PRACTICE/CUSTOM
         if (mode !== 'multiplayer') {
             console.log(`[handleFire ${mode}] Current Player Index: ${currentPlayerIndex}, Determined Firing Index: ${firingPlayerIndex}`);
         } else {
             console.log(`[handleFire ${mode}] My Index: ${myPlayerIndex}, Determined Firing Index: ${firingPlayerIndex}`);
         }
 
-        // Check HP cost for ability
+        // Reset the flag for sending shotResolved event for this new shot
+        if (firingPlayerIndex === myPlayerIndex) {
+            shotResolvedSentForCurrentLocalShotRef.current = false;
+        }
+
         const currentAim = aimStates[firingPlayerIndex];
         const currentAbility = selectedAbility;
         const playerState = playerStates[firingPlayerIndex];
 
         if (currentAbility && playerState.hp < ABILITY_COST_HP) {
             console.warn(`Cannot fire ability ${currentAbility}: Not enough HP.`);
-            setSelectedAbility(null); // Deselect if not enough HP
+            setSelectedAbility(null);
             return;
         }
 
-        // Apply HP cost and update ability usage/vulnerability state LOCALLY
         if (currentAbility) {
             setPlayerStates(prev => {
                 const newState = [...prev] as [PlayerState, PlayerState];
                 const newUsedAbilities = new Set(playerState.usedAbilities);
                 newUsedAbilities.add(currentAbility);
                 const newHp = playerState.hp - ABILITY_COST_HP;
-                // Use MAX_ABILITIES_TOTAL from settings for vulnerability check
                 const newVulnerable = newUsedAbilities.size >= settings.MAX_ABILITIES_TOTAL;
                 newState[firingPlayerIndex] = {
                     hp: newHp,
@@ -625,62 +813,70 @@ export function useGameLogic({
             });
         }
 
-        // Fire projectile via physics hook
-        const scaledPower = currentAim.power / 20; // TODO: Revisit power scaling
+        const scaledPower = currentAim.power / 20;
         physicsHandles?.fireProjectile(firingPlayerIndex, scaledPower, currentAbility);
-
-        // Reset selected ability after firing
         setSelectedAbility(null);
 
         // --- Send FIRE event in multiplayer mode --- //
-        if (mode === 'multiplayer' && ndk && matchId && opponentPubkey) {
+        console.log('[handleFire P0 DEBUG] Values for publish check:', {
+            mode: mode,
+            isNdkAvailable: !!ndk,
+            activeGameSeed: activeGameSeed,
+            opponentPubkey: opponentPubkey
+        });
+
+        if (mode === 'multiplayer' && ndk && activeGameSeed && opponentPubkey) {
             const fireEventContent: FireActionEvent = {
                 type: 'fire',
                 senderPubkey: localPlayerPubkey,
-                matchId: matchId,
+                matchId: activeGameSeed,
                 aim: currentAim,
                 ability: currentAbility,
             };
-            const ndkEvent = new NDKEvent(ndk);
-            ndkEvent.kind = 30079 as NDKKind;
-            ndkEvent.content = JSON.stringify(fireEventContent);
-            ndkEvent.tags = [
+            const gameEvent = new NDKEvent(ndk);
+            gameEvent.kind = 30080 as NDKKind;
+            gameEvent.content = JSON.stringify(fireEventContent);
+            gameEvent.tags = [
                 ['p', opponentPubkey],
-                ['d', matchId]
+                ['d', activeGameSeed]
             ];
-            ndkEvent.publish()
-                .then(() => console.log(`[${localPlayerPubkey === opponentPubkey ? 'DEBUG_OPPONENT_IS_SELF' : 'Client useGameLogic'}] FIRE event publish call succeeded for event ID: ${ndkEvent.id}`))
-                .catch(err => console.error("Error publishing fire event:", err));
-            console.log("[useGameLogic] Published FIRE event", fireEventContent);
-
-            // --- ADD THIS FOR MULTIPLAYER TURN SWITCH ---
+            console.log('[useGameLogic handleFire] Event to be published:', {
+                kind: gameEvent.kind,
+                content: gameEvent.content,
+                tags: gameEvent.tags,
+                pubkey: gameEvent.pubkey
+            });
+            try {
+                await gameEvent.sign();
+                const relaysToWhichPublished = await gameEvent.publish();
+                if (relaysToWhichPublished.size > 0) {
+                    console.log(`[Client useGameLogic] FIRE event (ID: ${gameEvent.id}) published to ${relaysToWhichPublished.size} relays. Event:`, gameEvent);
+                } else {
+                    console.warn(`[Client useGameLogic] FIRE event (ID: ${gameEvent.id}) published, but to 0 relays. Event:`, gameEvent);
+                }
+            } catch (err) {
+                console.error(`Error publishing FIRE event (ID: ${gameEvent.id || 'N/A before sign'}):`, err, gameEvent);
+            }
             if (mode === 'multiplayer') {
                 const opponentIndex = myPlayerIndex === 0 ? 1 : 0;
-                setCurrentPlayerIndex(opponentIndex); // Switch to opponent's turn locally
-                setSelectedAbility(null); // Reset ability for the next player (opponent)
+                setCurrentPlayerIndex(opponentIndex);
+                setSelectedAbility(null);
                 console.log(`[useGameLogic multiplayer] Fired for P${myPlayerIndex}. Switching turn locally to P${opponentIndex}.`);
             }
-            // --- END ADDITION ---
-
         }
-        // --- Switch Turn Immediately ONLY in Practice Mode --- //
         else if (mode === 'practice') {
             const nextPlayerIndex = currentPlayerIndex === 0 ? 1 : 0;
             console.log(`[handleFire ${mode}] Fired for P${currentPlayerIndex}. Switching turn immediately to P${nextPlayerIndex}.`);
             setCurrentPlayerIndex(nextPlayerIndex);
-            // setSelectedAbility is already reset above
         }
-        // --- No turn switch in Custom mode --- //
-
     }, [
         mode, myPlayerIndex, currentPlayerIndex, aimStates, selectedAbility, playerStates,
-        physicsHandles, ndk, matchId, opponentPubkey, localPlayerPubkey, ABILITY_COST_HP, settings
+        physicsHandles, ndk, activeGameSeed, opponentPubkey, localPlayerPubkey, ABILITY_COST_HP, settings
     ]);
 
-    // --- Return Hook State and Handlers ---
     return {
         playerStates,
-        currentPlayerIndex, // Still needed for practice mode
+        currentPlayerIndex,
         aimStates,
         selectedAbility,
         levelData,
@@ -691,7 +887,8 @@ export function useGameLogic({
         handleSelectAbility,
         myPlayerIndex,
         physicsHandles,
-        shotTracerHandlers,
+        lastShotTraces,
+        shotTracerHandlerFunctions,
         settings,
     };
-} 
+}

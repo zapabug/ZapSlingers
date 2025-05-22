@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useMemo } from 'react';
 import Matter from 'matter-js';
 import { AbilityType } from '../components/ui_overlays/ActionButtons'; // Import AbilityType
 import { ProjectilePathData, PathPoint } from '../types/game'; // Fix path and add PathPoint
@@ -112,15 +112,21 @@ export function useShotTracers() {
     console.log('[useShotTracers] All historical traces reset.');
   }, []);
 
-  return {
-    // projectileTrails, // REMOVED - No longer exposing active trails state
-    lastShotTraces, 
-    // Expose the ref's value (read-only access intended)
-    getLastCompletedPath: () => lastCompletedPathRef.current,
+  // Memoize getLastCompletedPath to stabilize the returned object reference
+  const getLastCompletedPath = useCallback(() => lastCompletedPathRef.current, []);
+
+  // Return handlers and state separately
+  const handlers = useMemo(() => ({
+    getLastCompletedPath,
     handleProjectileFired,
     handleProjectileUpdate,
     handleProjectileRemoved,
-    addOpponentTrace, // Expose the new function
+    addOpponentTrace,
     resetTraces,
+  }), [getLastCompletedPath, handleProjectileFired, handleProjectileUpdate, handleProjectileRemoved, addOpponentTrace, resetTraces]);
+
+  return {
+    handlers,
+    lastShotTraces
   };
 } 
