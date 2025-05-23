@@ -1,49 +1,52 @@
 'use strict';
 # Testing Current Gameplay & Connection Flow
 
-This document describes how to test the Nostr challenge handshake, the transition to the `GameScreen`, and initial multiplayer interactions.
+This document describes how to test the Nostr challenge handshake, the transition to the `GameScreen`, and multiplayer interactions.
 
-**Update LATEST - 2024-05-22 21:00:00 UTC**
+**Update LATEST - {{CURRENT_DATE_TIME}}**
 *   **DM Flow & Seed Sync STABLE:** Lobby-to-GameScreen transition and `finalSeed` synchronization are stable.
 *   **P0 Publishing FIRE Events CONFIRMED:** P0 successfully publishes "FIRE" (Kind 30080) events.
-*   **P1 Initial Event Reception CONFIRMED:** P1 client **DOES receive the initial "FIRE" event** from P0 via the direct NDK subscription in `useGameLogic.ts`.
-*   **CRITICAL BUG 1 (Loop on P1): P0 Continuous Firing Loop on P1 Screen (PERSISTS):** After P1 receives and processes P0's initial "FIRE" event, P0's ship on P1's screen enters a state of continuously firing straight ahead. Hypothesis: A tracer (potentially active tracer distinct from historical) is re-rendering and causing a loop.
-*   **CRITICAL BUG 2 (P0 Misinterprets P1 Event): P0 Fires P1's Shot (PERSISTS):** When P1 fires, P0 processes this event as if P0 itself fired the shot from its own ship.
-*   **Historical Tracers:** Working as intended.
+*   **P1 Initial Event Reception CONFIRMED:** P1 client **DOES receive "FIRE" events** from P0 via the direct NDK subscription in `useGameLogic.ts`.
+*   **MAJOR STABILITY IMPROVEMENT:** Recent fixes in `App.tsx` (stabilizing `onGameEnd` prop, resilient `GameScreen` mounting) have significantly reduced component re-initializations and "too many concurrent REQs" errors from relays. This has led to a much more stable multiplayer experience.
+*   **BUG 1 (Loop on P1 - POTENTIALLY RESOLVED/IMPROVED):** The "P0 Continuous Firing Loop on P1 Screen" issue, previously observed after P1 processed P0's event, appears to be resolved or significantly improved with the new stability. Needs thorough testing.
+*   **BUG 2 (P0 Misinterprets P1 Event - POTENTIALLY RESOLVED/IMPROVED):** The issue where P0 fired P1's shot also appears to be resolved or significantly improved. Needs thorough testing.
+*   **Historical Tracers:** Working as intended. Traces are now correctly reset for new game instances.
+*   **Current User Observation:** The game feels very responsive, almost like a WEGO (simultaneous turn) model.
 
 **Current Test Goals & To-Do List:**
 
-1.  **Resolve P0 Continuous Firing Loop on P1 (CRITICAL BUG 1 - TOP PRIORITY):**
-    *   **Problem:** After P1 receives P0's initial "FIRE" event, P0's ship on P1's screen continuously fires.
-    *   **Current Hypothesis:** A re-rendering tracer (possibly the active projectile tracer) is involved in a loop within `useGameLogic.ts` or `GameRenderer.tsx` after event processing.
-    *   **Debugging Strategy:**
-        1.  Inspect the `useEffect` managing the NDK subscription in `useGameLogic.ts` and its dependencies. Although P1 receives the first event, could subsequent re-renders/re-subscriptions be incorrectly re-processing the *same* event or an unstable dependency related to rendering (like a tracer update function) be causing the loop?
-        2.  Examine `useShotTracers.ts` and how its state/handlers (especially for active tracers) are used and updated by `useGameLogic.ts` and `GameRenderer.tsx`. Is there an unstable callback or state update that could trigger re-renders leading to the loop?
-        3.  When P0's "FIRE" event is processed on P1, trace how the projectile is created, how its tracer is initiated, and what state changes occur that might feed back into the NDK subscription or rendering loop.
+1.  **Verify Multiplayer Sync Stability (TOP PRIORITY):**
+    *   Thoroughly test the current player-to-player synchronization.
+    *   Observe for any remaining instances of the old loop behaviors (BUG 1) or shot misattribution (BUG 2) under various conditions.
+    *   Confirm that both players see consistent game actions and outcomes.
+    *   Test across different network conditions if possible.
 
-2.  **Resolve P0 Misinterpreting P1's FIRE Event (CRITICAL BUG 2 - HIGH PRIORITY):**
-    *   **Problem:** When P1 fires, P0 processes this event as if P0 itself fired the shot from P0's ship.
-    *   **Debugging Strategy:**
-        1.  On P0's client, when an event from P1 is received in `useGameLogic.ts`, log the raw event data and how it's being processed. Check if `senderPubkey` or other identifiers are being correctly used to distinguish P1's actions from P0's own potential actions.
-        2.  Verify that player indices and pubkeys are correctly mapped and utilized when P0 processes an incoming event from P1 to fire a projectile or update game state.
+2.  **Verify UI Controls (HIGH PRIORITY):**
+    *   PC: Confirm keyboard controls for aiming, power, and abilities are fully functional for the active player.
+    *   Mobile: Confirm Joystick for aiming/power and Action Buttons for abilities are fully functional for the active player.
+    *   Ensure "Waiting for opponent" cues and turn indicators are clear.
 
-3.  **Verify UI Controls (After Critical Bugs Fixed):**
-    *   [ ] PC: Keyboard controls for aiming, power, and abilities are functional for the active player.
-    *   [ ] Mobile: Joystick for aiming/power and Action Buttons for abilities are functional for the active player.
-4.  **Verify Basic IGO Fire Sync (After Critical Bugs & UI Controls Confirmed):**
-    *   [ ] Verify basic IGO (turn-by-turn) fire actions are published and seen by both players, resulting in identical projectile paths on their synchronized game worlds.
+3.  **Assess Current Gameplay Model (IGO vs. WEGO feel):**
+    *   While the user notes a "WEGO feel," analyze the current implementation in `useGameLogic.ts`.
+    *   Is it a very fast IGO, or does it have foundational elements of WEGO?
+    *   This assessment will inform how to proceed with implementing the full Zapslingers ruleset (HP, abilities, win conditions).
 
-5.  **Plan & Test Mirrored Gameplay (Future Step, After Basic Sync Verified):**
-    *   [ ] **Design Discussion:** Finalize how mirroring will be triggered (e.g., for player index 1).
-    *   [ ] **Implementation:** Apply visual mirroring at the rendering stage for the designated player.
-    *   [ ] **Input Handling:** Ensure input for the mirrored player is correctly un-mirrored.
-    *   [ ] **Testing:** Verify gameplay (controls, projectile paths, interactions) is correct and intuitive for the player with the mirrored view.
+4.  **Implement Full Zapslingers Rules (Next Major Feature Phase):**
+    *   Based on the assessed gameplay model, integrate:
+        *   HP system and ability costs/effects.
+        *   Detailed win/loss conditions per round.
+        *   Vulnerability mechanics.
+        *   Turn structure (e.g., 5-shot limit per round if IGO, or simultaneous submission timers if WEGO).
+        *   Sudden Death.
+
+5.  **Plan & Test Mirrored Gameplay (Future Step, After Core Gameplay Solidified):**
+    *   Design Discussion: Finalize how mirroring will be triggered.
+    *   Implementation & Testing.
 
 **Previously Verified (Considered Stable):**
-*   **Lobby-to-GameScreen Transition**
-*   **Deterministic Seed Generation (`finalSeed`)**
-*   **NDK `pool.relays` Map Availability on P0 & P1 (initial check)**
-*   **P0 Publishing FIRE (Kind 30080) & shotResolved (Kind 30081) Events**
+*   Lobby-to-GameScreen Transition
+*   Deterministic Seed Generation (`finalSeed`)
+*   P0 Publishing FIRE (Kind 30080) & shotResolved (Kind 30081) Events (Note: shotResolved publishing was temporarily disabled for some tests, ensure it's re-enabled and tested if needed).
 
 **Prerequisites:**
 
@@ -54,7 +57,7 @@ This document describes how to test the Nostr challenge handshake, the transitio
 - [x] Both clients configured to use at least one common, reliable, public Nostr relay.
 - [ ] **Ensure images/assets load correctly on both devices.** (Believed resolved, but good to keep an eye on).
 
-**Test Procedure (Lobby Flow - Considered Stable):**
+**Test Procedure (Lobby Flow - Stable):**
 
 - [x] **Login (Both Users):**
     - [x] Both users log in to Zapslingers.
@@ -72,12 +75,10 @@ This document describes how to test the Nostr challenge handshake, the transitio
     - [x] **Expected for User 1 (upon User 2's acceptance):** Navigates to `GameScreen`.
     - [x] **(Verification Step):** Confirm both players are on the `GameScreen`.
 
-**Next Focus: In-Game Bugs (As of 2024-05-22 21:00 UTC):**
-*   [ ] **BUG 1 (PRIMARY - Loop on P1): P0 Continuous Firing on P1's Screen:**
-    *   [X] P0 Client successfully publishes FIRE (Kind 30080) event.
-    *   [X] P1 Client *receives* the initial FIRE event from P0.
-    *   [ ] After P1 processes P0's event, P0's ship on P1's screen continuously fires. Suspect tracer re-render loop.
-*   [ ] **BUG 2 (HIGH PRIORITY - P0 Misinterprets P1 Event): P0 Fires P1's Shot:** When P1 shoots, P0 renders it as if P0 shot from its own ship.
+**Next Focus: In-Game Stability & Controls (As of {{CURRENT_DATE_TIME}}):**
+*   Verify the resolution of BUG 1 (P0 continuous firing loop on P1).
+*   Verify the resolution of BUG 2 (P0 misinterprets P1's shot).
+*   Thoroughly test UI controls on PC and Mobile.
 
 **Expected Outcome (After ALL Bug Fixes & For This Test Document):**
 
@@ -93,7 +94,7 @@ This document describes how to test the Nostr challenge handshake, the transitio
 
 *   **Full Game State Sync:** Beyond initial setup and fire/action submission, comprehensive synchronization of physics results, HP, score, etc., for a WEGO model is not yet implemented. The current simulation is largely client-side after initial action broadcast.
 
-This test document focuses on resolving the Lobby-to-Game transition, implementing deterministic game world generation, **resolving the P1 client-side NDK event subscription issue**, and then moving towards testing UI controls and basic action synchronization. The concept of a mirrored view for one player is planned for after these foundational elements are stable.
+This test document focuses on verifying the new stability, confirming the resolution of previous critical bugs, testing UI controls, and then planning the implementation of the full Zapslingers ruleset.
 
 ## Troubleshooting Mobile DM Sending Failures
 
@@ -117,42 +118,8 @@ This test document focuses on resolving the Lobby-to-Game transition, implementi
 - [ ] **Signer Comparison (If Possible):**
     - [ ] If you can use a NIP-07 extension in your mobile browser, try logging in via NIP-07 on mobile and sending a challenge. Does it arrive? This helps isolate if the problem is specific to the NIP-46 signing path on mobile.
 
-### Test Case: Multiplayer Game Event Synchronization (Kind 30080 for FIRE, 30081 for shotResolved)
+### Test Case: Multiplayer Game Event Synchronization (Reference)
 
-**Objective:** Verify that both players (P0 and P1) can send and receive game-specific events via Nostr, correctly filtered by `activeGameSeed`.
-(Note: P1 receiving is currently the blocker).
-
-**Preconditions:**
-*   Two clients (e.g., two browser windows or two devices).
-*   Both clients are connected to the Nostr network via NDK and have working relays.
-*   Both clients have successfully completed the DM challenge/acceptance flow, establishing a common `activeGameSeed`.
-*   Game screen is loaded on both clients with the `activeGameSeed` passed to `useGameLogic`.
-
-**Steps & Expected Results:**
-
-1.  **P1 Client (Challenger/Subscriber) - Monitor NDK Subscription (RAW):**
-    *   **Action:** Observe P1's console logs when `useGameLogic` initializes its raw `ndk.subscribe()`.
-    *   **Expected Log (P1):** `[Client useGameLogic DEBUG P1] Attempting RAW NDK subscription with filter: {kinds: [30080], authors: [<P0_PUBKEY_HERE>] ...}`.
-
-2.  **P0 Client (Challenged/Publisher) - Publish "FIRE" Event (Kind 30080):**
-    *   **Action:** P0 performs a "FIRE" action in the game.
-    *   **Expected Log (P0):** `[Client useGameLogic] FIRE event (ID: ...) published to X relays. Event: {kind: 30080, ...}`.
-
-3.  **P1 Client (Challenger/Subscriber) - Verify Event Reception (RAW):**
-    *   **Action:** Observe P1's console logs immediately after P0 publishes the "FIRE" event.
-    *   **Expected Log (P1 - SUCCESS SCENARIO):**
-        *   `[Client useGameLogic DEBUG P1] RAW NDK EVENT RECEIVED: {kind: 30080, pubkey: <P0_PUBKEY_HERE> ...}` (event details for the FIRE event).
-        *   Subsequent processing logs for the FIRE event.
-    *   **Current Actual Log (P1 - FAILURE SCENARIO - As of 2024-05-22 20:30:00 UTC):**
-        *   No `RAW NDK EVENT RECEIVED` log (or equivalent console output from the `on('event')` callback in `useGameLogic.ts`) for P0's FIRE or SHOT_RESOLVED events.
-        *   The logic within P1's `ndk.subscribe(...).on('event', ...)` in `useGameLogic.ts` is not triggered by events from P0.
-        *   (Anticipated, if events were received) P0's ship would likely start its continuous firing loop on P1's screen.
-
-4.  **External Verification (Re-confirm with new kinds if necessary):**
-    *   **Action:** Use a generic Nostr client.
-    *   Subscribe to: `kinds: [30080, 30081], authors: [<P0_PUBKEY>]`, `'#d': [<ACTIVE_GAME_SEED>]`.
-    *   **Result (Expected):** External client successfully receives both FIRE (30080) and shotResolved (30081) events from P0.
-
-**Current Debugging Focus (Per User Update):**
-*   **Primary:** The continuous firing loop of P0's ship on P1's screen after P1 receives P0's initial FIRE event. Hypothesis involves a tracer re-rendering loop.
-*   **Secondary:** P0 misinterpreting P1's FIRE event and firing from its own ship.
+**Current Debugging Focus (Historic - Potentially Resolved):**
+*   ~~Primary: The continuous firing loop of P0's ship on P1's screen after P1 receives P0's initial FIRE event.~~
+*   ~~Secondary: P0 misinterpreting P1's FIRE event and firing from its own ship.~~

@@ -790,3 +790,24 @@ Steps Explained: Clarified that the immediate debugging of DM flow is unchanged.
 **Next Steps (Order of Priority):**
 1.  **Resolve P0 Continuous Firing Loop on P1:** Deep dive into the interaction between event processing in `useGameLogic.ts` (P1 side), `useShotTracers.ts` (active tracer), and `GameRenderer.tsx` to find the cause of the re-render loop.
 2.  **Resolve P0 Misinterpreting P1's Shot:** Investigate event handling logic on P0's side in `useGameLogic.ts` to ensure correct attribution of shots.
+
+## Interaction - Major Stability Fixes & Multiplayer Viability ({{CURRENT_DATE_TIME}})
+**User Input:** Reports that previous critical bugs (P0 continuous firing loop on P1, P0 misinterpreting P1 shots) appear resolved after a series of changes aimed at stabilizing `App.tsx` and its interaction with `GameScreen.tsx` and `useGameLogic.ts`. The game now feels very responsive, "like a great WEGO already." Relays are no longer dropping connections due to excessive requests.
+**VibeStorm Analysis & Actions Taken Over Several Iterations:**
+*   **Prop Stability (`App.tsx` -> `GameScreen.tsx`):** Identified that the `onGameEnd` prop passed to `GameScreen` was not memoized. Wrapped `onGameEndedLogic` in `useCallback` within `App.tsx` and ensured `GameScreen` used this stable version. This was a key step in preventing `useGameLogic` from re-initializing due to unstable prop identities.
+*   **Resilient `GameScreen` Mounting (`App.tsx`):** Refactored the `renderContent` function in `App.tsx`. When `currentView` is `'game'`, the logic now prioritizes keeping `GameScreen` mounted if `currentUser` or `ndk` instance briefly become unavailable (showing a "Re-establishing connection..." message instead of unmounting). `GameScreen` is only unmounted and navigated away from if essential game setup data (`opponentPubkey`, `activeGameSeed`) is missing.
+*   **Tracer Reset (`useGameLogic.ts`):** Ensured `shotTracerHandlerFunctions.resetTraces()` is called when `activeGameSeed` or `mode` changes, cleaning up historical traces for new game instances.
+*   **Opponent Event ID Tracking (`useGameLogic.ts`):** Implemented tracking for processed opponent event IDs (`processedOpponentEventIdsRef`) to prevent duplicate processing of events if received multiple times (e.g., due to re-subscriptions during previous instability).
+*   **Aim Correction for Opponent Shots (`useGameLogic.ts`):** When P1 processes P0's "FIRE" event, P1 now explicitly calls `physicsHandles.setShipAim(opponentIndex, content.aim.angle)` before firing the projectile in its local simulation, ensuring correct trajectory.
+*   **Debounce `shotResolved` Event (`useGameLogic.ts`):** Added `shotResolvedSentForCurrentLocalShotRef` to prevent `handleProjectileResolved` from sending multiple `shotResolved` events for the same local shot if the physics engine emitted duplicate resolution signals.
+
+**Decisions & Current Status:**
+*   The series of fixes, particularly stabilizing `GameScreen` mounting and `onGameEnd` prop identity, has drastically improved multiplayer stability.
+*   Previous critical bugs (looping, shot misattribution) seem resolved as a byproduct of this stability. Thorough verification is the next step.
+*   The game is now in a state where focused testing of synchronization, UI controls, and then implementation of full Zapslingers rules can proceed.
+
+**Next Steps (Reflected in `testGameplay.md`):**
+1.  **Verify Multiplayer Sync Stability:** Confirm the resolution of old bugs and ensure consistent game actions.
+2.  **Verify UI Controls:** Test PC and Mobile controls.
+3.  **Assess Current Gameplay Feel:** Understand the current IGO/WEGO characteristics to inform further development.
+4.  **Implement Full Zapslingers Rules:** Begin integrating HP, abilities, win conditions, etc.

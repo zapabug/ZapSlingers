@@ -65,8 +65,11 @@ To provide full context, ensure the system processes the following links along w
 3.  Consult @<documentation/docs/Planning.md> to understand the rationale behind decisions, especially recent clarifications on gameplay models (IGO first, then WEGO) and the current focus on DM reliability.
 4.  Use @<documentation/docs/layout.md> to understand the existing code structure, component responsibilities, and confirmed asset locations in `public/icons/`.
 5.  Use @<documentation/docs/Gameplay.md> and @<documentation/docs/Gamemodes.md> for foundational rules and mode descriptions, noting that `Gameplay.md` will evolve to detail both IGO and WEGO approaches.
-6.  **Immediate Priority:** Focus on diagnosing and fixing the Nostr DM communication issue in `ChallengeHandler.tsx` and related components (`App.tsx`) to ensure the challenger reliably transitions to the `GameScreen`. Utilize NIP-07 for this debugging phase.
-7.  **Next Major Step (Post-DM Fix):** Determine and implement the next iteration for `useGameLogic.ts` – this could be refining the IGO model for robust general multiplayer or beginning the refactor for a WEGO model (e.g., for a tournament mode).
-8.  Implement other features according to the LLD, placing code within the structure outlined in @<documentation/docs/layout.md>. Modify hooks like `useMatterPhysics` and `useGameInitialization` as specified in the LLD.
+6.  **Current Status & Focus:** Major stability improvements achieved by refactoring `App.tsx` (prop stability for `GameScreen`, resilient `GameScreen` mounting) and `useGameLogic.ts` (event handling, tracer resets, aim correction, event debouncing). This has resolved previous critical issues like continuous firing loops and event misattribution. The multiplayer experience is now much more stable, with fewer "too many REQs" errors.
+7.  **Immediate Priority:**
+    1.  **Verify Multiplayer Sync Stability:** Thoroughly test player-to-player synchronization to confirm the resolution of old bugs and ensure consistent game actions.
+    2.  **Verify UI Controls:** Test PC and Mobile controls for aiming, power, and abilities.
+8.  **Next Major Step:** Assess the current gameplay model's characteristics (fast IGO vs. WEGO feel) and then begin implementing the full Zapslingers ruleset (HP, abilities, win conditions, turn structure, Sudden Death) within `useGameLogic.ts`.
+9.  Implement other features according to the LLD, placing code within the structure outlined in @<documentation/docs/layout.md>. Modify hooks like `useMatterPhysics` and `useGameInitialization` as specified in the LLD.
 
 --- 

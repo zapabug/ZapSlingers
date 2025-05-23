@@ -157,7 +157,8 @@ export function useGameLogic({
         return randomSeed;
     }, [mode, activeGameSeed]);
 
-    const { levelData, regenerateLevel } = useGameInitialization(settings, seedForInitialization); 
+    // Pass currentRound to useGameInitialization
+    const { levelData, regenerateLevel } = useGameInitialization(settings, seedForInitialization, currentRound); 
 
     // --- Core Game Logic Callbacks (Defined BEFORE physics and refs that use them) ---
     const handleRoundCompletion = useCallback((winningPlayerIndex: 0 | 1 | null) => {
@@ -175,7 +176,8 @@ export function useGameLogic({
         const player1Wins = updatedScore[1] >= roundsToWin;
         const isFinalRound = currentRound >= MAX_ROUNDS;
 
-        // Check game end conditions (win score reached OR final round completed)
+        let gameHasEnded = false;
+
         if ((mode === 'practice' || mode === 'custom') && (player0Wins || player1Wins || isFinalRound)) {
             let finalScore: [number, number] = [...updatedScore];
             let winnerIndex: 0 | 1 | null = null;
@@ -185,75 +187,54 @@ export function useGameLogic({
                 winnerIndex = 0;
             } else if (player1Wins) {
                 winnerIndex = 1;
-            } else if (isFinalRound) { // Final round, check for tie-breaker
+            } else if (isFinalRound) {
                 if (finalScore[0] === finalScore[1]) {
-                    // HP Tie-breaker
                     const hp0 = playerStatesRef.current[0].hp;
                     const hp1 = playerStatesRef.current[1].hp;
                     if (hp0 > hp1) {
                         winnerIndex = 0;
-                        finalScore = [roundsToWin, finalScore[1]]; // Assign win score
+                        finalScore = [roundsToWin, finalScore[1]];
                     } else if (hp1 > hp0) {
                         winnerIndex = 1;
-                        finalScore = [finalScore[0], roundsToWin]; // Assign win score
+                        finalScore = [finalScore[0], roundsToWin];
                     } else {
-                        winnerIndex = null; // True draw
+                        winnerIndex = null;
                     }
                     reason = 'hp_tiebreaker';
-                } else { // Scores unequal on final round
+                } else {
                     winnerIndex = finalScore[0] > finalScore[1] ? 0 : 1;
                 }
             } else {
-                // Should not happen if logic above is correct
                 winnerIndex = null;
                 reason = 'error'; 
                 console.error("Game Over in unexpected state!");
             }
-
-            const result: GameEndResult = {
-                winnerIndex,
-                finalScore,
-                reason,
-            };
-
+            const result: GameEndResult = { winnerIndex, finalScore, reason };
             onGameEnd(result);
+            gameHasEnded = true;
+        } else if (mode === 'multiplayer' && (player0Wins || player1Wins || isFinalRound)) {
+            const winnerIndex = player0Wins ? 0 : (player1Wins ? 1 : null);
+            const reason: GameEndResult['reason'] = 'score';
+            const result: GameEndResult = { winnerIndex, finalScore: updatedScore, reason };
+            onGameEnd(result);
+            gameHasEnded = true;
+        }
 
-        } else if (mode === 'practice' || mode === 'custom'){
-            // Start Next Round logic
-            console.log(`Starting Round ${currentRound + 1}`);
+        if (!gameHasEnded) {
             const nextRound = currentRound + 1;
-            // Determine starting player based on round number (P0 starts odd rounds, P1 starts even)
             const startingPlayerIndex: 0 | 1 = (nextRound % 2 === 1) ? 0 : 1;
+
+            console.log(`[useGameLogic ${mode}] Game continues. Round ${currentRound} won/completed. Starting Round ${nextRound}. Starting Player: P${startingPlayerIndex}. Score: ${updatedScore[0]}-${updatedScore[1]}`);
+
             setCurrentRound(nextRound);
-
-            regenerateLevel(); // Trigger level regeneration
-
-            // Reset player states (HP, abilities, vulnerability)
+            regenerateLevel();
             setPlayerStates([
                 { hp: MAX_HP, usedAbilities: new Set(), isVulnerable: false },
                 { hp: MAX_HP, usedAbilities: new Set(), isVulnerable: false }
             ]);
-            setCurrentPlayerIndex(startingPlayerIndex); // Set who starts next round
+            setCurrentPlayerIndex(startingPlayerIndex);
             setSelectedAbility(null);
             setAimStates([{ angle: 0, power: 50 }, { angle: 180, power: 50 }]);
-
-        } else if (mode === 'multiplayer') {
-            // Multiplayer game end logic needs refinement.
-            // For now, just end game if win condition met.
-            // TODO: Handle ties/HP tiebreaker in multiplayer?
-            if (player0Wins || player1Wins || isFinalRound) {
-                const winnerIndex = player0Wins ? 0 : (player1Wins ? 1 : null);
-                const reason: GameEndResult['reason'] = 'score'; // Basic reason for now
-                const result: GameEndResult = {
-                    winnerIndex,
-                    finalScore: updatedScore,
-                    reason,
-                };
-                onGameEnd(result);
-            } else {
-                // Multiplayer next round logic (unchanged)
-                // ...
-            }
         }
     }, [mode, currentRound, score, onGameEnd, MAX_ROUNDS, MAX_HP, regenerateLevel, playerStatesRef]);
 
@@ -873,6 +854,9 @@ export function useGameLogic({
         mode, myPlayerIndex, currentPlayerIndex, aimStates, selectedAbility, playerStates,
         physicsHandles, ndk, activeGameSeed, opponentPubkey, localPlayerPubkey, ABILITY_COST_HP, settings
     ]);
+
+    // DEBUG: Log state before returning
+    console.log(`[useGameLogic RETURN] Mode: ${mode}, MyPIdx: ${myPlayerIndex}, CurrentPIdx: ${currentPlayerIndex}, Round: ${currentRound}, Score: ${score[0]}-${score[1]}, HP_P0: ${playerStates[0].hp}, HP_P1: ${playerStates[1].hp}`);
 
     return {
         playerStates,

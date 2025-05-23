@@ -127,10 +127,23 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
       {/* Player HUDs */}
       <div className={`absolute top-0 left-0 w-1/3 z-10 p-2 opacity-50 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-        <PlayerHUD pubkey={player0Pubkey} currentHp={playerStates[0].hp} maxHp={settings.MAX_HP} isPlayer1={true} ndk={ndk} />
+        <PlayerHUD 
+            pubkey={player0Pubkey} 
+            currentHp={playerStates[0].hp} 
+            maxHp={settings.MAX_HP} 
+            score={gameLogic.score[0]}
+            currentRound={gameLogic.currentRound}
+            isPlayer1={true}
+            ndk={ndk} />
       </div>
       <div className={`absolute top-0 right-0 w-1/3 z-10 p-2 flex justify-end opacity-50 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-        <PlayerHUD pubkey={player1Pubkey} currentHp={playerStates[1].hp} maxHp={settings.MAX_HP} isPlayer1={false} ndk={ndk} />
+        <PlayerHUD 
+            pubkey={player1Pubkey} 
+            currentHp={playerStates[1].hp} 
+            maxHp={settings.MAX_HP} 
+            score={gameLogic.score[1]}
+            isPlayer1={false}
+            ndk={ndk} />
       </div>
 
       {/* Aiming Interface for current player if it's their turn */}

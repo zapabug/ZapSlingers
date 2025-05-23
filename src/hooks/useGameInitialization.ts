@@ -41,7 +41,7 @@ export const generateInitialPositions = (settings: GameSettingsProfile, seed: st
         seedAsNumber = (seedAsNumber + seed.charCodeAt(i) * (i + 1)) % 2**32;
     }
     const random = mulberry32(seedAsNumber);
-    console.log(`[generateInitialPositions] Generating with settings and seed: "${seed}" (numeric: ${seedAsNumber})`);
+    console.log(`[generateInitialPositions] Generating with settings and effective seed: "${seed}" (numeric: ${seedAsNumber})`);
 
     // Destructure all required settings for use in this hook
     const {
@@ -362,35 +362,34 @@ export const generateInitialPositions = (settings: GameSettingsProfile, seed: st
     return { ships, planets };
 };
 
-// --- The Hook (Now returns level data and a regeneration function) ---
-export const useGameInitialization = (settings: GameSettingsProfile, seed: string): UseGameInitializationReturn => {
+// --- Hook for managing level generation ---
+export const useGameInitialization = (settings: GameSettingsProfile, baseSeed: string, currentRound: number): UseGameInitializationReturn => {
     const [levelData, setLevelData] = useState<InitialGamePositions | null>(null);
-    const initialSeedRef = useRef(seed); // Store the initial seed
 
-    // Function to generate and set level data
-    const generateLevel = useCallback(() => {
-        // Use the seed stored in the ref for all generations within this hook instance
-        console.log(`[useGameInitialization] Calling generateInitialPositions with seed: "${initialSeedRef.current}"`);
-        const newLevelData = generateInitialPositions(settings, initialSeedRef.current);
-        setLevelData(newLevelData);
-    }, [settings]); // Dependency on settings, initialSeedRef.current is stable for the hook instance
-
-    // Initial level generation
+    // Use a ref for currentRound to ensure regenerateLevel has the latest value
+    // without needing to be a dependency of regenerateLevel itself, which could cause loops
+    // if regenerateLevel was then passed as a dep to useGameLogic's effects.
+    const currentRoundRef = useRef(currentRound);
     useEffect(() => {
-        // Check if seed has changed since last generation (e.g. if hook re-runs with new seed prop)
-        // This ensures that if App.tsx somehow provides a new seed, we re-gen.
-        if (seed !== initialSeedRef.current) {
-            console.log(`[useGameInitialization] Seed prop changed from "${initialSeedRef.current}" to "${seed}". Regenerating.`);
-            initialSeedRef.current = seed; // Update the ref to the new seed
-        }
-        generateLevel();
-    }, [settings, seed, generateLevel]); // Add seed to dependency array to react to its changes
+        currentRoundRef.current = currentRound;
+    }, [currentRound]);
 
-    // Exposed function to allow consumers to regenerate the level
     const regenerateLevel = useCallback(() => {
-        console.log("[useGameInitialization] regenerateLevel called.");
-        generateLevel(); // This will use the seed logic within generateLevel
-    }, [generateLevel]);
+        // Combine baseSeed with the currentRound from the ref to make it round-specific
+        const roundSpecificSeed = `${baseSeed}-round-${currentRoundRef.current}`;
+        console.log(`[useGameInitialization] Regenerating level with baseSeed: "${baseSeed}", currentRound: ${currentRoundRef.current}, effectiveSeed: "${roundSpecificSeed}"`);
+        const newLevelData = generateInitialPositions(settings, roundSpecificSeed);
+        setLevelData(newLevelData);
+    }, [settings, baseSeed]); // baseSeed is stable for the game, settings should be too
 
-    return { levelData, regenerateLevel };
+    // Effect to generate level on initial mount or when seed/settings/round change significantly
+    useEffect(() => {
+        console.log(`[useGameInitialization Effect] Initializing/Regenerating. BaseSeed: ${baseSeed}, Round: ${currentRoundRef.current}`);
+        regenerateLevel(); // Call the memoized regenerateLevel
+    }, [regenerateLevel]); // regenerateLevel is memoized with its own stable dependencies
+
+    return {
+        levelData,
+        regenerateLevel,
+    };
 }; 

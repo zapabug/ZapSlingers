@@ -313,7 +313,7 @@
 
 ## V. Current Status & Next Steps
 
-**Last Updated:** 2024-05-22 21:00 UTC
+**Last Updated:** {{CURRENT_DATE_TIME}}
 
 *   **Current State:**
     *   Core single-player gameplay mechanics functional locally.
@@ -321,45 +321,47 @@
     *   Lobby (`LobbyScreen.tsx`) and DM Challenge flow (`ChallengeHandler.tsx`) stable. Seed sync (`finalSeed`) for game world generation is working.
     *   NDK singleton (`ndk.ts`, `useNDKInit.ts`) connects to relays; `pool.relays` map is correctly accessed.
     *   Game event processing in `useGameLogic.ts` uses direct `ndk.subscribe(...).on('event', ...)`, removing `allGameEventsRaw` state.
-    *   **P1 Initial Event Reception CONFIRMED:** P1 client *does* receive the initial "FIRE" event (Kind 30080) from P0.
-    *   **CRITICAL BUG 1 (TOP PRIORITY - Loop on P1):** After P1 processes P0's initial "FIRE" event, P0's ship on P1's screen continuously fires. Suspected tracer re-render loop.
-    *   **CRITICAL BUG 2 (HIGH PRIORITY - P0 Misinterprets Event):** When P1 fires, P0 processes this event as if P0 itself fired the shot.
+    *   **MAJOR STABILITY IMPROVEMENT:** Fixes in `App.tsx` (stabilizing `onGameEnd` prop, resilient `GameScreen` mounting) and `useGameLogic.ts` (event handling, tracer resets) have significantly reduced component re-initializations and "too many concurrent REQs" errors. Multiplayer is much more stable.
+    *   **P1 Initial Event Reception CONFIRMED:** P1 client *does* receive "FIRE" events from P0.
+    *   **CRITICAL BUG 1 (Loop on P1 - POTENTIALLY RESOLVED/IMPROVED):** The P0 continuous firing loop on P1's screen appears resolved or significantly improved. Needs verification.
+    *   **CRITICAL BUG 2 (P0 Misinterprets Event - POTENTIALLY RESOLVED/IMPROVED):** The issue where P0 fired P1's shot also appears resolved or significantly improved. Needs verification.
+    *   **Historical Tracers:** Working and correctly reset for new games.
 
 *   **Immediate Next Steps (Order of Priority):**
-    1.  **Resolve P0 Continuous Firing Loop on P1 (Top Priority):**
-        *   Deep dive into `useGameLogic.ts` (P1 side), `useShotTracers.ts` (active tracer), and `GameRenderer.tsx` interaction. Focus on how P0's "FIRE" event processing by P1 might trigger a re-render loop involving tracers.
-        *   Examine `useEffect` for NDK subscription in `useGameLogic.ts` for potential re-processing or unstable dependencies related to rendering (e.g., tracer update functions).
-    2.  **Resolve P0 Misinterpreting P1's Shot (Secondary Priority):**
-        *   On P0's client, investigate event handling logic in `useGameLogic.ts` for P1's "FIRE" events. Ensure `senderPubkey` and player identifiers are used correctly to attribute actions.
+    1.  **Verify Multiplayer Sync Stability & Bug Resolution (Top Priority):**
+        *   Thoroughly test player-to-player synchronization.
+        *   Confirm the resolution of former critical bugs (Loop on P1, P0 misinterprets P1's shot).
+        *   Ensure consistent game actions and outcomes for both players.
+    2.  **Verify UI Controls (High Priority):**
+        *   PC: Confirm keyboard controls for aiming, power, and abilities are functional.
+        *   Mobile: Confirm Joystick for aiming/power and Action Buttons for abilities are functional.
+        *   Ensure turn indicators and opponent waiting cues are clear.
+    3.  **Assess Current Gameplay Model & Plan Full Rules Implementation:**
+        *   Analyze the current gameplay feel (fast IGO vs. elements of WEGO).
+        *   Based on this, plan and begin implementing the full Zapslingers ruleset: HP system, ability costs/effects, detailed win conditions, Vulnerability, turn structure (timers/shot limits), Sudden Death.
 
-## Current Build Focus & Debugging (As of May 22, 2024 ~9:00 PM UTC)
+## Current Build Focus & Debugging (As of {{CURRENT_DATE_TIME}})
 
-**Primary Goal (CRITICAL BUG 1):** Resolve the continuous firing loop of P0's ship on P1's screen. This loop starts after P1 successfully receives and processes P0's initial "FIRE" event (Kind 30080). Hypothesis: A tracer re-rendering loop is involved.
+**Primary Goal:** Verify the stability of the multiplayer experience and the resolution of previous critical bugs. Test UI controls thoroughly.
 
-**Secondary Goal (CRITICAL BUG 2):** Fix the bug where P0 misinterprets P1's "FIRE" event (Kind 30080) and fires a shot from P0's own ship.
+**Secondary Goal:** Assess the current gameplay model (IGO/WEGO feel) to inform the strategy for implementing the full Zapslingers ruleset.
 
 **Current Status:**
-*   **DM Flow & Seed Sync:** Stable. `activeGameSeed` is consistent.
-*   **Event Kinds:** Using `30080` for "FIRE" and `30081` for "SHOT_RESOLVED" (latter temporarily disabled for publishing).
-*   **P1 Initial Event Reception: CONFIRMED.** `useGameLogic.ts` on P1 using direct NDK subscription with `baseFilterForOpponent` *does* receive the first "FIRE" event from P0.
-*   **NDK Relay Pool (P1):** P1's NDK instance successfully connects to relays; `ndk.pool.relays.size` is `> 0`.
+*   **DM Flow & Seed Sync:** Stable.
+*   **Event Kinds:** Using `30080` for "FIRE" and `30081` for "SHOT_RESOLVED".
+*   **P1 Event Reception:** Confirmed.
+*   **NDK Relay Pool & Connections:** Stable, no excessive REQs.
 *   **P0 Event Publishing:** Confirmed.
-*   **External Verification:** Events from P0 are visible on relays.
-*   **P0 Continuous Firing Loop on P1 (BUG 1 - TOP PRIORITY):** This loop is the primary issue. Starts after P1 processes P0's event. Suspect involves tracer re-renders.
-*   **P0 Misinterprets P1's Shot (BUG 2 - HIGH PRIORITY):** P0 fires from its own ship when P1 shoots.
-*   **Historical Tracers:** Working as intended.
-*   **`allGameEventsRaw` State:** Removed. Events processed directly in `on('event')`.
+*   **Critical Bugs (Loop, Shot Misattribution): POTENTIALLY RESOLVED/IMPROVED** due to overall stability enhancements. Need extensive testing.
+*   **Historical Tracers:** Working & resetting correctly.
 
 **Conclusion:**
-The focus has shifted from P1 not receiving events to managing the consequences *after* P1 receives an event. The continuous firing loop on P1 is the most critical issue, likely tied to rendering or state updates involving tracers. The misattribution of P1's shots by P0 is the second critical bug.
+The application has reached a significant stability milestone. The focus shifts from fixing fundamental connection/eventing issues to verifying this stability, ensuring UI controls are perfect, and then moving on to implementing the complete Zapslingers game rules and mechanics.
 
 **Next Steps & Problem-Solving Strategy:**
 
-1.  **Diagnose P0 Continuous Firing Loop on P1 (Top Priority - `src/hooks/useGameLogic.ts`, `src/hooks/useShotTracers.ts`, `src/components/game/GameRenderer.tsx`):**
-    *   When P1 receives and processes P0's "FIRE" event:
-        *   Trace how the projectile is created and how its active tracer is initiated/updated via `useShotTracers.ts` and rendered in `GameRenderer.tsx`.
-        *   Identify any state updates or effect re-runs in `useGameLogic.ts` or `useShotTracers.ts` that could be causing a feedback loop leading to continuous firing.
-        *   Examine dependencies of `useEffect` hooks in these files, especially those related to rendering or NDK subscriptions, for instability.
-2.  **Diagnose P0 Misinterpreting P1's Shot (Secondary Priority - `src/hooks/useGameLogic.ts` on P0's client):**
-    *   When P0 receives P1's "FIRE" event, log the raw event and the logic path taken within `useGameLogic.ts`.
-    *   Ensure that `event.pubkey` (sender) is correctly used to determine the action taker and that projectiles are associated with the correct player ship (P1's ship on P0's screen).
+1.  **Verification & UI Testing (`testGameplay.md`):**
+    *   Execute test plan to confirm bug resolutions and UI control functionality.
+2.  **Gameplay Model Assessment & Rules Implementation (`useGameLogic.ts`, `Gameplay.md`):
+    *   Document the characteristics of the current synchronized play.
+    *   Begin incrementally adding HP, ability logic, scoring, win conditions, and other Zapslingers rules based on the findings.
