@@ -36,6 +36,9 @@
    - **Nostr Integration:** Full matchmaking flow (Accept/Reject challenges). **Resolve `useSubscribe` not receiving events (current focus).** **Refine/Complete Turn/State synchronization (`kind:30079`) for the chosen gameplay model (IGO, then WEGO), ensuring game events use `finalSeed` for the `#d` tag.** Robust error handling.
    - **Wagering (Cashu):** Agent/Bot implementation for stake handling and payouts.
    - **UX:** Finalize UI controls, add tutorials/tooltips, refine PWA behavior.
+     - Implemented "click anywhere to aim" on `GameScreen`.
+     - Implemented hiding all UI overlays (including aiming controls) when aiming is active (`isJoystickActive` state in `GameScreen`).
+     - Re-added `GameInfoOverlay.tsx` and "i" button on `GameScreen` for future settings/info display, also hidden during active aiming.
    - **Testing:** Thorough testing, especially mobile login flows and multiplayer synchronization.
 
 **3. Tech Stack:**
@@ -313,7 +316,7 @@
 
 ## V. Current Status & Next Steps
 
-**Last Updated:** {{CURRENT_DATE_TIME}}
+**Last Updated:** May 23rd, 2024, 02:05 AM
 
 *   **Current State:**
     *   Core single-player gameplay mechanics functional locally.
@@ -321,6 +324,7 @@
     *   Lobby (`LobbyScreen.tsx`) and DM Challenge flow (`ChallengeHandler.tsx`) stable. Seed sync (`finalSeed`) for game world generation is working.
     *   NDK singleton (`ndk.ts`, `useNDKInit.ts`) connects to relays; `pool.relays` map is correctly accessed.
     *   Game event processing in `useGameLogic.ts` uses direct `ndk.subscribe(...).on('event', ...)`, removing `allGameEventsRaw` state.
+    *   **SCOREBOARD UI 통일:** Multiplayer scoreboard (`GameScreen.tsx`) now mirrors the practice mode's top-center display.
     *   **MAJOR STABILITY IMPROVEMENT:** Fixes in `App.tsx` (stabilizing `onGameEnd` prop, resilient `GameScreen` mounting) and `useGameLogic.ts` (event handling, tracer resets) have significantly reduced component re-initializations and "too many concurrent REQs" errors. Multiplayer is much more stable.
     *   **P1 Initial Event Reception CONFIRMED:** P1 client *does* receive "FIRE" events from P0.
     *   **CRITICAL BUG 1 (Loop on P1 - POTENTIALLY RESOLVED/IMPROVED):** The P0 continuous firing loop on P1's screen appears resolved or significantly improved. Needs verification.
@@ -328,7 +332,7 @@
     *   **Historical Tracers:** Working and correctly reset for new games.
 
 *   **Immediate Next Steps (Order of Priority):**
-    1.  **Verify Multiplayer Sync Stability & Bug Resolution (Top Priority):**
+    1.  **Verify Multiplayer Sync Stability (Top Priority):**
         *   Thoroughly test player-to-player synchronization.
         *   Confirm the resolution of former critical bugs (Loop on P1, P0 misinterprets P1's shot).
         *   Ensure consistent game actions and outcomes for both players.
@@ -340,7 +344,7 @@
         *   Analyze the current gameplay feel (fast IGO vs. elements of WEGO).
         *   Based on this, plan and begin implementing the full Zapslingers ruleset: HP system, ability costs/effects, detailed win conditions, Vulnerability, turn structure (timers/shot limits), Sudden Death.
 
-## Current Build Focus & Debugging (As of {{CURRENT_DATE_TIME}})
+## Current Build Focus & Debugging (As of May 23rd, 2024, 02:05 AM)
 
 **Primary Goal:** Verify the stability of the multiplayer experience and the resolution of previous critical bugs. Test UI controls thoroughly.
 
@@ -354,6 +358,7 @@
 *   **P0 Event Publishing:** Confirmed.
 *   **Critical Bugs (Loop, Shot Misattribution): POTENTIALLY RESOLVED/IMPROVED** due to overall stability enhancements. Need extensive testing.
 *   **Historical Tracers:** Working & resetting correctly.
+*   **Scoreboard UI:** Unified between practice and multiplayer.
 
 **Conclusion:**
 The application has reached a significant stability milestone. The focus shifts from fixing fundamental connection/eventing issues to verifying this stability, ensuring UI controls are perfect, and then moving on to implementing the complete Zapslingers game rules and mechanics.

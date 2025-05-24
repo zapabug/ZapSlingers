@@ -76,7 +76,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ ndk, currentUser, onChallenge
     };
     
     return (
-        <div className="relative w-full h-dvh bg-black text-white overflow-hidden flex flex-col">
+        <div className="relative w-full h-dvh bg-black text-white overflow-hidden flex flex-col items-center p-4">
             {isScannerOpen && (
                  <div 
                     className="fixed inset-0 bg-black bg-opacity-75 flex flex-col items-center justify-center z-50 p-4"
@@ -110,43 +110,45 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ ndk, currentUser, onChallenge
                 </button>
             </div>
 
-            <h1 className="text-3xl font-bold mb-6">Multiplayer Lobby</h1>
+            <div className="flex-grow overflow-y-auto w-full flex flex-col items-center">
+                <h1 className="text-3xl font-bold mb-6 text-center">Multiplayer Lobby</h1>
 
-            <div className="mb-6 p-4 bg-gray-700 rounded-lg shadow-md w-full max-w-md text-center">
-                 <p className="text-lg text-gray-300 mb-2">
-                    Your Nostr ID (Share this!)
-                 </p>
-                 <p className="text-sm font-mono text-purple-300 break-all mb-4 select-all" title="Click to select">
-                    {userNpub || 'Could not get npub'}
-                 </p>
-                 <div className="flex justify-center">
-                    <div className="bg-white p-2 rounded-md inline-block">
-                        {nostrUri ? (
-                             <QRCodeCanvas value={nostrUri} size={128} />
-                        ) : (
-                            <p className="text-red-500 text-xs">Could not generate QR code</p> 
-                        )}
+                <div className="mb-6 p-4 bg-gray-700 rounded-lg shadow-md w-full max-w-md text-center">
+                    <p className="text-lg text-gray-300 mb-2">
+                        Your Nostr ID (Share this!)
+                    </p>
+                    <p className="text-sm font-mono text-purple-300 break-all mb-4 select-all" title="Click to select">
+                        {userNpub || 'Could not get npub'}
+                    </p>
+                    <div className="flex justify-center">
+                        <div className="bg-white p-2 rounded-md inline-block">
+                            {nostrUri ? (
+                                <QRCodeCanvas value={nostrUri} size={128} />
+                            ) : (
+                                <p className="text-red-500 text-xs">Could not generate QR code</p> 
+                            )}
+                        </div>
                     </div>
-                 </div>
-            </div>
+                </div>
 
-            <div className="w-full max-w-lg p-4 bg-gray-700 rounded-lg shadow-md">
-                <div className="flex justify-between items-center mb-2">
-                    <h2 className="text-xl font-semibold">Challenge Players</h2>
-                     <button
-                         onClick={openScanner}
-                         className="px-3 py-1 bg-purple-600 rounded hover:bg-purple-700 text-sm disabled:opacity-50"
-                     >
-                         Scan QR
-                     </button>
-                 </div>
-                <ChallengeHandler 
-                    ndk={ndk} 
-                    loggedInPubkey={currentUser.pubkey} 
-                    onChallengeAccepted={onChallengeAccepted}
-                    recipientNpubOrHex={recipientNpubOrHex}
-                    setRecipientNpubOrHex={setRecipientNpubOrHex}
-                />
+                <div className="w-full max-w-lg p-4 bg-gray-700 rounded-lg shadow-md">
+                    <div className="flex justify-between items-center mb-2">
+                        <h2 className="text-xl font-semibold">Challenge Players</h2>
+                        <button
+                            onClick={openScanner}
+                            className="px-3 py-1 bg-purple-600 rounded hover:bg-purple-700 text-sm disabled:opacity-50"
+                        >
+                            Scan QR
+                        </button>
+                    </div>
+                    <ChallengeHandler 
+                        ndk={ndk} 
+                        loggedInPubkey={currentUser.pubkey} 
+                        onChallengeAccepted={onChallengeAccepted}
+                        recipientNpubOrHex={recipientNpubOrHex}
+                        setRecipientNpubOrHex={setRecipientNpubOrHex}
+                    />
+                </div>
             </div>
         </div>
     );

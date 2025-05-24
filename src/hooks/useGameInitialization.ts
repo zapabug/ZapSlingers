@@ -362,34 +362,36 @@ export const generateInitialPositions = (settings: GameSettingsProfile, seed: st
     return { ships, planets };
 };
 
-// --- Hook for managing level generation ---
+// --- Exportable Hook ---
 export const useGameInitialization = (settings: GameSettingsProfile, baseSeed: string, currentRound: number): UseGameInitializationReturn => {
     const [levelData, setLevelData] = useState<InitialGamePositions | null>(null);
-
-    // Use a ref for currentRound to ensure regenerateLevel has the latest value
-    // without needing to be a dependency of regenerateLevel itself, which could cause loops
-    // if regenerateLevel was then passed as a dep to useGameLogic's effects.
-    const currentRoundRef = useRef(currentRound);
+    // Use a ref to ensure that the settings object for generateInitialPositions 
+    // is stable across re-renders unless it actually changes.
+    const settingsRef = useRef(settings);
     useEffect(() => {
-        currentRoundRef.current = currentRound;
-    }, [currentRound]);
+        settingsRef.current = settings;
+    }, [settings]);
+
+    // Memoize the function to generate level data based on seed and round
+    const generateForCurrentRound = useCallback(() => {
+        // Create a round-specific seed by combining the baseSeed and currentRound
+        const roundSpecificSeed = `${baseSeed}-round-${currentRound}`;
+        console.log(`[useGameInitialization] Generating level for round ${currentRound} with seed: "${roundSpecificSeed}" (base: "${baseSeed}")`);
+        return generateInitialPositions(settingsRef.current, roundSpecificSeed);
+    }, [baseSeed, currentRound, settingsRef]); // settingsRef is stable, generateInitialPositions is pure
+
+    useEffect(() => {
+        console.log(`[useGameInitialization] Initializing or currentRound/baseSeed changed. Round: ${currentRound}, BaseSeed: "${baseSeed}"`);
+        setLevelData(generateForCurrentRound());
+    }, [baseSeed, currentRound, generateForCurrentRound]); // Dependency on the memoized generation function
 
     const regenerateLevel = useCallback(() => {
-        // Combine baseSeed with the currentRound from the ref to make it round-specific
-        const roundSpecificSeed = `${baseSeed}-round-${currentRoundRef.current}`;
-        console.log(`[useGameInitialization] Regenerating level with baseSeed: "${baseSeed}", currentRound: ${currentRoundRef.current}, effectiveSeed: "${roundSpecificSeed}"`);
-        const newLevelData = generateInitialPositions(settings, roundSpecificSeed);
-        setLevelData(newLevelData);
-    }, [settings, baseSeed]); // baseSeed is stable for the game, settings should be too
+        console.log(`[useGameInitialization] regenerateLevel called for round ${currentRound}.`);
+        // The generateForCurrentRound function will use the current value of `currentRound`
+        // from its own closure when it was defined, or if currentRound is a direct dep here, it will re-create it.
+        // So, when setCurrentRound updates in useGameLogic, this effect runs, re-runs generateForCurrentRound which uses new round.
+        setLevelData(generateForCurrentRound()); 
+    }, [currentRound, generateForCurrentRound]);
 
-    // Effect to generate level on initial mount or when seed/settings/round change significantly
-    useEffect(() => {
-        console.log(`[useGameInitialization Effect] Initializing/Regenerating. BaseSeed: ${baseSeed}, Round: ${currentRoundRef.current}`);
-        regenerateLevel(); // Call the memoized regenerateLevel
-    }, [regenerateLevel]); // regenerateLevel is memoized with its own stable dependencies
-
-    return {
-        levelData,
-        regenerateLevel,
-    };
+    return { levelData, regenerateLevel };
 }; 

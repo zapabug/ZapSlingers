@@ -3,103 +3,117 @@
 
 This document describes how to test the Nostr challenge handshake, the transition to the `GameScreen`, and multiplayer interactions.
 
-**Update LATEST - {{CURRENT_DATE_TIME}}**
+**Update LATEST - May 24th, 2024, 14:02**
 *   **DM Flow & Seed Sync STABLE:** Lobby-to-GameScreen transition and `finalSeed` synchronization are stable.
 *   **P0 Publishing FIRE Events CONFIRMED:** P0 successfully publishes "FIRE" (Kind 30080) events.
 *   **P1 Initial Event Reception CONFIRMED:** P1 client **DOES receive "FIRE" events** from P0 via the direct NDK subscription in `useGameLogic.ts`.
+*   **SCOREBOARD UI 통일:** Multiplayer scoreboard display in `GameScreen.tsx` now matches the practice mode's top-center layout.
 *   **MAJOR STABILITY IMPROVEMENT:** Recent fixes in `App.tsx` (stabilizing `onGameEnd` prop, resilient `GameScreen` mounting) have significantly reduced component re-initializations and "too many concurrent REQs" errors from relays. This has led to a much more stable multiplayer experience.
-*   **BUG 1 (Loop on P1 - POTENTIALLY RESOLVED/IMPROVED):** The "P0 Continuous Firing Loop on P1 Screen" issue, previously observed after P1 processed P0's event, appears to be resolved or significantly improved with the new stability. Needs thorough testing.
-*   **BUG 2 (P0 Misinterprets P1 Event - POTENTIALLY RESOLVED/IMPROVED):** The issue where P0 fired P1's shot also appears to be resolved or significantly improved. Needs thorough testing.
+*   **BUG 1 (Loop on P1 - RESOLVED/IMPROVED):** The "P0 Continuous Firing Loop on P1 Screen" issue, previously observed after P1 processed P0's event, appears to be resolved or significantly improved with the new stability. Needs thorough testing.
+*   **BUG 2 (P0 Misinterprets P1 Event - RESOLVED/IMPROVED):** The issue where P0 fired P1's shot also appears to be resolved or significantly improved. Needs thorough testing.
 *   **Historical Tracers:** Working as intended. Traces are now correctly reset for new game instances.
-*   **Current User Observation:** The game feels very responsive, almost like a WEGO (simultaneous turn) model.
+*   **Core Gameplay Model Clarified (Crucial Update):**
+    *   The game feels dynamic, allowing a player to fire and potentially hit an opponent even if the opponent's last projectile is still in flight.
+    *   Turns switch immediately upon a player firing their shot.
+    *   **Outstanding:** A player cannot fire a new shot until their *own* previous shot has resolved. (This is the current focus for `useGameLogic.ts`).
 
-**Current Test Goals & To-Do List:**
+**Current Test Goals & To-Do List (Updated 2025-05-24 14:11 - Refined for LLM Action):**
 
-1.  **Verify Multiplayer Sync Stability (TOP PRIORITY):**
-    *   Thoroughly test the current player-to-player synchronization.
-    *   Observe for any remaining instances of the old loop behaviors (BUG 1) or shot misattribution (BUG 2) under various conditions.
-    *   Confirm that both players see consistent game actions and outcomes.
-    *   Test across different network conditions if possible.
+**Phase 1: Mobile UI/UX Refinement (RESOLVED)**
 
-2.  **Verify UI Controls (HIGH PRIORITY):**
-    *   PC: Confirm keyboard controls for aiming, power, and abilities are fully functional for the active player.
-    *   Mobile: Confirm Joystick for aiming/power and Action Buttons for abilities are fully functional for the active player.
-    *   Ensure "Waiting for opponent" cues and turn indicators are clear.
+1.  **Address Mobile UI Layout & Display Issues (RESOLVED)**
+2.  **GameScreen UI Enhancements (Power Bar, Info Overlay) (RESOLVED/UPDATED)**
+    *   **Actions for LLM (`GameScreen.tsx` and related):**
+        *   **Power Bar Visibility (Portrait/Landscape):** (Considered DONE)
+        *   **Settings/Info Overlay Button & Overlay (`GameInfoOverlay.tsx`):** (Considered DONE - Fullscreen toggle added, placeholder for future settings)
+        *   **Hide Overlays While Aiming (NEW UX):** (Considered DONE)
+        *   **Click Anywhere to Aim (NEW UX):** (Considered DONE)
 
-3.  **Assess Current Gameplay Model (IGO vs. WEGO feel):**
-    *   While the user notes a "WEGO feel," analyze the current implementation in `useGameLogic.ts`.
-    *   Is it a very fast IGO, or does it have foundational elements of WEGO?
-    *   This assessment will inform how to proceed with implementing the full Zapslingers ruleset (HP, abilities, win conditions).
+3.  **Fullscreen Transition Robustness (Medium Priority - Feature Implemented):**
+    *   *Context:* External signer popups can interrupt fullscreen. The game itself cannot prevent this.
+    *   *Action:* Fullscreen toggle added to info overlay. Ensure the game UI (`GameScreen.tsx`) correctly re-renders and maintains its state/layout integrity if the browser window loses/regains focus or if viewport dimensions change. Check for resilience in UI state management.
 
-4.  **Implement Full Zapslingers Rules (Next Major Feature Phase):**
-    *   Based on the assessed gameplay model, integrate:
+**Phase 2: Core Gameplay Logic & Stability (MOSTLY RESOLVED)**
+
+4.  **Implement "Wait for Own Shot Resolution" (RESOLVED):**
+    *   **Task:** A player cannot fire a new shot until their *own* previous projectile has resolved (e.g., hit a planet, gone off-screen, hit opponent).
+    *   **Affected Components:** `src/hooks/useGameLogic.ts` (primarily the `handleFire` or equivalent logic and state management for player's active shot).
+    *   **Action:** Modify `useGameLogic.ts` to track the active state of the current player's projectile. Disable firing controls/logic until that projectile is marked as resolved.
+
+5.  **Verify Multiplayer Sync & Core Rules (RESOLVED):**
+    *   **Task:** Confirm continued stability of multiplayer synchronization and core gameplay rule consistency *after* "Wait for Own Shot" is implemented.
+    *   **Affected Components:** `src/hooks/useGameLogic.ts`, game event handling logic.
+    *   **Actions:**
+        *   Confirm previously resolved issues (BUG 1, BUG 2) remain resolved.
+        *   Verify that fundamental gameplay elements (basic firing, current planet interactions, scoring) function consistently in multiplayer.
+        *   Log any observed anomalies for future investigation.
+
+**Phase 3: Feature Implementation & Polish (CURRENT FOCUS)**
+
+6.  **Implement Full Zapslingers Rules (RESOLVED):**
+    *   Integrate:
         *   HP system and ability costs/effects.
         *   Detailed win/loss conditions per round.
         *   Vulnerability mechanics.
-        *   Turn structure (e.g., 5-shot limit per round if IGO, or simultaneous submission timers if WEGO).
-        *   Sudden Death.
+        *   Sudden Death or draw conditions (players choose and submit choices).
 
-5.  **Plan & Test Mirrored Gameplay (Future Step, After Core Gameplay Solidified):**
+7.  **Plan & Test Mirrored Gameplay (Future Step):**
     *   Design Discussion: Finalize how mirroring will be triggered.
     *   Implementation & Testing.
 
-**Previously Verified (Considered Stable):**
+8.  **Test Scoreboard Display & Polish (Mostly DONE - Future Polish):**
+    *   Confirm the multiplayer scoreboard is correctly positioned and displaying information. (DONE)
+    *   (Future Polish) Add subtle animations between rounds.
+
+**Previously Verified (WORKING):**
 *   Lobby-to-GameScreen Transition
 *   Deterministic Seed Generation (`finalSeed`)
-*   P0 Publishing FIRE (Kind 30080) & shotResolved (Kind 30081) Events (Note: shotResolved publishing was temporarily disabled for some tests, ensure it's re-enabled and tested if needed).
+*   P0 Publishing FIRE (Kind 30080) & shotResolved (Kind 30081) Events (Note: shotResolved publishing to be verified as part of "Wait for Own Shot").
 
-**Prerequisites:**
-
-- [x] Two separate devices or browser profiles/windows (e.g., PC and a mobile phone).
-- [x] Two distinct Nostr accounts, accessible via NIP-07 extension (for PC) or a NIP-46 signer (for mobile). HTTPS setup for local dev server is functional.
-- [x] Access to the running Zapslingers application on both instances.
+**Prerequisites:** (All Checked - Considered Stable)
+- [x] Two separate devices or browser profiles/windows.
+- [x] Two distinct Nostr accounts (NIP-07/NIP-46). HTTPS setup functional.
+- [x] Access to the running Zapslingers application.
 - [x] Know the `npub` or hex `pubkey` of the other player.
 - [x] Both clients configured to use at least one common, reliable, public Nostr relay.
-- [ ] **Ensure images/assets load correctly on both devices.** (Believed resolved, but good to keep an eye on).
+- [x] Images/assets load correctly.
 
-**Test Procedure (Lobby Flow - Stable):**
+**Test Procedure (Lobby Flow - Stable & COMPLETE):**
+- [x] **Login (Both Users)**
+- [x] **Navigate to Lobby (Both Users)**
+- [x] **Initiate Challenge (User 1 - Challenger)**
+- [x] **Accept Challenge (User 2 - Challenged)**
+- [x] **Verify Challenger's Transition (User 1 - Challenger)**
 
-- [x] **Login (Both Users):**
-    - [x] Both users log in to Zapslingers.
-- [x] **Navigate to Lobby (Both Users):**
-    - [x] Both users navigate from the Main Menu to the Multiplayer Lobby.
-- [x] **Initiate Challenge (User 1 - Challenger):**
-    - [x] User 1 enters User 2\'s `npub` or hex `pubkey`.
-    - [x] User 1 clicks "Send Challenge".
-    *   **Expected for User 1:** Sees "Challenge sent... Waiting for acceptance".
-- [x] **Accept Challenge (User 2 - Challenged):**
-    - [x] **Expected for User 2:** Sees "Incoming challenge from: [User 1 npub]".
-    - [x] User 2 clicks "Accept Challenge".
-    - [x] **Expected for User 2:** Navigates to `GameScreen`.
-- [x] **Verify Challenger's Transition (User 1 - Challenger):**
-    - [x] **Expected for User 1 (upon User 2's acceptance):** Navigates to `GameScreen`.
-    - [x] **(Verification Step):** Confirm both players are on the `GameScreen`.
+**Next Focus (As of 2025-05-24 14:11):**
+*   **Future Goals (Post-Core Gameplay):**
+    *   **Spectator Mode & Interactive Target Zaps:**
+        *   Enable spectators to join live game sessions and observe gameplay via Nostr.
+        *   Allow spectators to tip players directly using zaps.
+        *   Allow spectators to add to a prize pot or tournament pool.
+        *   Implement "Target Zaps": interactive bounties placed by spectators at specific game coordinates, rewarding players who hit those targets.
+    *   Implement other features according to the LLD, placing code within the structure outlined in @<documentation/docs/layout.md>. Modify hooks like `useMatterPhysics` and `useGameInitialization` as specified in the LLD.
+*   **Plan & Test Mirrored Gameplay** (Item 7 from To-Do list).
 
-**Next Focus: In-Game Stability & Controls (As of {{CURRENT_DATE_TIME}}):**
-*   Verify the resolution of BUG 1 (P0 continuous firing loop on P1).
-*   Verify the resolution of BUG 2 (P0 misinterprets P1's shot).
-*   Thoroughly test UI controls on PC and Mobile.
-
-**Expected Outcome (After ALL Bug Fixes & For This Test Document):**
-
-*   **Lobby Flow Success:** Both players transition to the `GameScreen` smoothly.
-*   **Game State Synchronized:** Both players see the exact same level layout (planets, ships) *due to shared seed*.
-*   **NDK Relays Connected & `pool.relays` Map Populated:** NDK successfully connects to relays, AND its `pool.relays` Map remains populated and is correctly read, enabling Nostr event communication attempts.
-*   **Controls Functional:** PC keyboard controls and Mobile joystick/buttons work as intended for the active player.
-*   **Basic IGO Sync:** Fire actions from one player are reflected on the other player's screen with identical outcomes, **without looping behavior or misattributed shots.**
-*   **Mirrored View (Future):** Player 2 will have a horizontally mirrored view for a consistent play experience.
-*   **Future Goal (Simultaneous Turns):** Both players can independently plan their shots, submit them, and then see both shots resolve simultaneously.
+**Expected Outcome (After Current Focus):**
+*   **Lobby Flow Success:** Both players transition to the `GameScreen` smoothly. (DONE)
+*   **Game State Synchronized:** Both players see the exact same level layout. (DONE)
+*   **Controls Functional:** PC keyboard controls and Mobile joystick/buttons work. (DONE)
+*   **Core Firing Logic:**
+    *   Fire actions from one player are reflected on the other player's screen.
+    *   Turns switch immediately upon firing.
+    *   A player cannot fire again until their own projectile has resolved. (RESOLVED)
+*   **Zapslingers Rules Implemented:** HP, abilities, win conditions, etc., are functional. (RESOLVED)
+*   **FUTURE GOAL (Spectators):** Allow external viewers to join a live game session. They can tip users, add money to game pot/tournament, place a target zap.
+*   **Test Scoreboard Display:** Confirmed. (DONE)
 
 **Known Limitations (General):**
-
 *   **Full Game State Sync:** Beyond initial setup and fire/action submission, comprehensive synchronization of physics results, HP, score, etc., for a WEGO model is not yet implemented. The current simulation is largely client-side after initial action broadcast.
 
 This test document focuses on verifying the new stability, confirming the resolution of previous critical bugs, testing UI controls, and then planning the implementation of the full Zapslingers ruleset.
 
-## Troubleshooting Mobile DM Sending Failures
-
-(This section remains as is, but preface it with a note that current debugging is focused on NIP-07 on desktop/laptop for simplicity).
-**Note:** Current primary debugging for the Lobby-to-Game flow and seed generation is focused on NIP-07 on desktop/laptop environments to simplify troubleshooting. NIP-46 issues can be revisited once the core flow is stable.
+## Troubleshooting Mobile DM Sending Failures **(Considered Resolved/Stable)**
+**(Historic Reference - Keeping for now if NIP-46 issues re-emerge)**
 
 - [ ] **Mobile Relay Connections:**
     - [ ] Check the mobile browser's developer console. Are there errors related to WebSocket disconnections or failures to connect to specific relays?
@@ -120,6 +134,9 @@ This test document focuses on verifying the new stability, confirming the resolu
 
 ### Test Case: Multiplayer Game Event Synchronization (Reference)
 
-**Current Debugging Focus (Historic - Potentially Resolved):**
+**Current Debugging Focus (Historic - Resolved):**
 *   ~~Primary: The continuous firing loop of P0's ship on P1's screen after P1 receives P0's initial FIRE event.~~
 *   ~~Secondary: P0 misinterpreting P1's FIRE event and firing from its own ship.~~
+
+**Future UX Considerations (For Later Planning):**
+*   **Signer Request Timing:** Consider triggering Nostr signer requests for game communication permissions immediately upon the user selecting 'Multiplayer' mode from the `MainMenuScreen.tsx`, rather than waiting for a challenge to be sent/received from `LobbyScreen.tsx`. This might streamline the initial lobby interaction and reduce perceived delays before gameplay can commence, especially if fullscreen transitions are also desired early.

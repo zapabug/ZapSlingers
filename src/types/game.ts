@@ -26,6 +26,7 @@ export interface FireActionEvent {
     aim: { angle: number; power: number };
     ability: string | null; // Use string representation if AbilityType is complex
     // shotId: string; // Consider adding a unique ID per shot if needed later
+    didHit?: boolean; // Optional: Did this shot hit a target according to the sender's simulation?
 }
 
 // Define the structure for sending the resolved path data
@@ -34,6 +35,7 @@ export interface ShotResolvedEvent {
     matchId: string; // Include matchId for filtering
     senderPubkey: string;
     path: ProjectilePathData;
+    hitTarget?: boolean; // Optional: Did this shot hit a target according to the sender's simulation?
     // shotId: string; // Include if added to FireActionEvent
 }
 

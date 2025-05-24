@@ -8,11 +8,18 @@ We're using React, Vite, TypeScript, Matter.js for physics, and NDK for all thin
 
 *   **Physics Fun:** Launch projectiles that curve around planets. Bank shots ftw!
 *   **Nostr Powered:** Uses Nostr for logins (`nostr-login`), challenges (DMs), and syncing game actions (`kind:30079`).
+*   **Live Spectator Interactions (Planned):**
+    *   Spectators will be able to join live games.
+    *   Tip players with zaps.
+    *   Contribute to prize pools.
+    *   Place "Target Zaps" - bounties on specific coordinates!
 *   **eCash Wagering (Planned):** Put your sats where your mouth is! Mandatory NUT-18 wagers via a backend are planned.
-*   **Zapslingers Rules (Work in Progress):**
-    *   Spend HP on abilities (Max 3 per match).
-    *   Abilities like Splitter, Gravity, and Plastic are coming soon.
-    *   Sudden Death mode planned for tie rounds.
+*   **Zapslingers Rules (Implemented):**
+    *   HP system, ability costs/effects.
+    *   Vulnerability mechanics.
+    *   Detailed win/loss conditions per round.
+    *   Sudden Death mode for tie rounds.
+    *   Abilities like Splitter, Gravity, and Plastic.
 *   **Dynamic Levels:** Random planets and gravity keep things fresh.
 *   **Shot Tracers:** See your last 10 shots to dial in your aim.
 *   **Keyboard Controls:** Aim with Left/Right arrows, set power with Up/Down.
@@ -35,20 +42,25 @@ We've got the core local gameplay loop working, including practice mode (best-of
 *   Practice Mode Logic
 *   Nostr Login (`nostr-login`)
 *   DM Challenges (`kind:4`)
-*   Basic Fire Sync (`kind:30079`)
+*   Full Multiplayer Sync (`kind:30079` for actions, game state, turns, etc.)
+*   "Wait for Own Shot" Gameplay Mechanic
+*   Zapslingers Rules (HP, Abilities, Vulnerability, Sudden Death, etc.)
 *   Updated Keyboard Controls
 
 **What's Next:**
-*   🎨 **Visuals:** Replacing placeholders with actual game sprites!
-*   룰 **Zapslingers Rules:** Implementing ability effects, vulnerability, turns, sudden death.
-*   🔗 **Multiplayer Sync:** Fully sync game state (collisions, turns, etc.).
+*   🎨 **Visuals:** Replacing placeholders with actual game sprites! 1/2 donish
+*   👀 **Spectator Mode & Target Zaps:** Building out the live interaction features.
 *   💰 **Wagering:** Building the NUT-18 backend.
+*   ↔️ **Mirrored Gameplay:** Planning and implementing mirrored gameplay mode.
 *   🔧 **Polish:** PWA setup, UI tweaks, testing.
 
 *(See `src/docs/` for more details)*
 
-## Recent Progress (May 15, 2024)
+## Recent Progress (May 24, 2025)
 
+*   **Core Gameplay Update ("Wait for Own Shot"):** Implemented a key gameplay mechanic in `useGameLogic.ts` where a player cannot fire a new shot until their own previous projectile has resolved. This enhances the turn-based feel while keeping the action dynamic.
+*   **Zapslingers Ruleset & Multiplayer Sync:** Successfully implemented the full Zapslingers ruleset (HP, abilities, vulnerability, win/loss conditions, Sudden Death) and further refined multiplayer synchronization for a stable and consistent game experience.
+*   **Documentation Updates:** `LLM_Context_ZapSlingers.md` and `testGameplay.md` were updated to reflect the new "Wait for Own Shot" feature and to outline future goals, including Spectator Mode and Interactive Target Zaps.
 *   **GitHub Pages Deployment:** Successfully configured the project for deployment to GitHub Pages. This involved:
     *   Setting the `base` path to `'/ZapSlingers/'` in `vite.config.ts`.
     *   Adding `homepage: "https://zapabug.github.io/ZapSlingers/"` to `package.json`.

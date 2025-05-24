@@ -136,6 +136,7 @@ export function useGameLogic({
     const [score, setScore] = useState<[number, number]>([0, 0]);
     const [currentRound, setCurrentRound] = useState<number>(1);
     const [isRelayPoolReady, setIsRelayPoolReady] = useState(false); // New state
+    const [isLocalPlayerProjectileActive, setIsLocalPlayerProjectileActive] = useState(false); // New state for local player's active shot
     // const [allGameEventsRaw, setAllGameEventsRaw] = useState<NDKEvent[]>([]); // REMOVED - Events processed directly in NDK subscription
 
     // --- Refs ---
@@ -143,6 +144,7 @@ export function useGameLogic({
     useEffect(() => { playerStatesRef.current = playerStates; }, [playerStates]);
     const shotResolvedSentForCurrentLocalShotRef = useRef(false);
     const processedOpponentEventIdsRef = useRef(new Set<string>()); // Added ref for processed opponent event IDs
+    const lastShotDidHitOpponentRef = useRef<boolean>(false); // Tracks if the local player's last shot hit an opponent
 
     const { handlers: shotTracerHandlerFunctions, lastShotTraces } = useShotTracers();
 
@@ -177,46 +179,45 @@ export function useGameLogic({
         const isFinalRound = currentRound >= MAX_ROUNDS;
 
         let gameHasEnded = false;
+        let finalGameResult: GameEndResult | null = null;
 
-        if ((mode === 'practice' || mode === 'custom') && (player0Wins || player1Wins || isFinalRound)) {
-            let finalScore: [number, number] = [...updatedScore];
+        if (player0Wins || player1Wins || isFinalRound) {
             let winnerIndex: 0 | 1 | null = null;
+            let finalScore: [number, number] = [...updatedScore]; // Start with current score
             let reason: GameEndResult['reason'] = 'score';
 
             if (player0Wins) {
                 winnerIndex = 0;
             } else if (player1Wins) {
                 winnerIndex = 1;
-            } else if (isFinalRound) {
-                if (finalScore[0] === finalScore[1]) {
+            } else if (isFinalRound) { // Covers cases where no one reached roundsToWin by MAX_ROUNDS
+                if (finalScore[0] === finalScore[1]) { // Scores are tied in the final round
                     const hp0 = playerStatesRef.current[0].hp;
                     const hp1 = playerStatesRef.current[1].hp;
                     if (hp0 > hp1) {
                         winnerIndex = 0;
-                        finalScore = [roundsToWin, finalScore[1]];
+                        // Adjust score to reflect win, e.g., by setting winner's score to roundsToWin
+                        // or just keep score as is if preferred, but winner is clear
+                        finalScore = [roundsToWin, finalScore[1]]; 
                     } else if (hp1 > hp0) {
                         winnerIndex = 1;
-                        finalScore = [finalScore[0], roundsToWin];
+                        finalScore = [finalScore[0], roundsToWin]; 
                     } else {
-                        winnerIndex = null;
+                        winnerIndex = null; // True tie
                     }
                     reason = 'hp_tiebreaker';
-                } else {
+                } else { // Scores are different in the final round, higher score wins
                     winnerIndex = finalScore[0] > finalScore[1] ? 0 : 1;
                 }
             } else {
-                winnerIndex = null;
+                // This case should ideally not be reached if logic is sound, implies game end without specific win/loss/tie condition by round end
+                winnerIndex = null; 
                 reason = 'error'; 
-                console.error("Game Over in unexpected state!");
+                console.error("Game Over in unexpected state! isFinalRound was false, but no one had enough rounds to win.");
             }
-            const result: GameEndResult = { winnerIndex, finalScore, reason };
-            onGameEnd(result);
-            gameHasEnded = true;
-        } else if (mode === 'multiplayer' && (player0Wins || player1Wins || isFinalRound)) {
-            const winnerIndex = player0Wins ? 0 : (player1Wins ? 1 : null);
-            const reason: GameEndResult['reason'] = 'score';
-            const result: GameEndResult = { winnerIndex, finalScore: updatedScore, reason };
-            onGameEnd(result);
+            
+            finalGameResult = { winnerIndex, finalScore, reason };
+            onGameEnd(finalGameResult);
             gameHasEnded = true;
         }
 
@@ -242,29 +243,26 @@ export function useGameLogic({
         console.log(`[useGameLogic] handlePlayerHit: P${firingPlayerIndex} (Type: ${projectileType}) hit P${hitPlayerIndex}.`);
 
         let determinedWinningPlayer: 0 | 1 | null = null;
-        const ABILITY_USED_VULNERABILITY_THRESHOLD = 2;
-        
-        const currentStates = playerStatesRef.current; // Use ref for up-to-date read
+        const VULNERABILITY_THRESHOLD = settings.MAX_ABILITIES_TOTAL; // Use MAX_ABILITIES_TOTAL from settings
+
+        const currentStates = playerStatesRef.current;
         const hitPlayerOriginalState = currentStates[hitPlayerIndex];
         let finalHpForHitPlayer = hitPlayerOriginalState.hp;
         let hpDidChange = false;
 
-        // 1. Handle Self-Hit
         if (hitPlayerIndex === firingPlayerIndex) {
             determinedWinningPlayer = firingPlayerIndex === 0 ? 1 : 0;
             console.log(`[useGameLogic] Self-hit by P${firingPlayerIndex}. P${determinedWinningPlayer} wins round.`);
-            // HP for self-hit player does not change due to this event's damage
         } else {
-            // 2. Calculate HP Damage for Non-Self-Hits
             let damageToApply = 0;
             if (projectileType === 'standard') {
-                damageToApply = MAX_HP; // Standard projectile does full MAX_HP damage
+                damageToApply = MAX_HP;
                 console.log(`[useGameLogic] P${hitPlayerIndex} targeted by standard shot from P${firingPlayerIndex}. HP before: ${hitPlayerOriginalState.hp}. Damage: ${damageToApply}`);
-            } else { // Ability Hit
-                damageToApply = MAX_HP * 0.5; // Ability projectile does 50% MAX_HP damage
+            } else {
+                damageToApply = MAX_HP * 0.5;
                 console.log(`[useGameLogic] P${hitPlayerIndex} targeted by ability shot from P${firingPlayerIndex}. HP before: ${hitPlayerOriginalState.hp}. Damage: ${damageToApply}`);
             }
-            
+
             const hpAfterDamage = Math.max(0, hitPlayerOriginalState.hp - damageToApply);
 
             if (hpAfterDamage !== hitPlayerOriginalState.hp) {
@@ -273,61 +271,71 @@ export function useGameLogic({
                 console.log(`[useGameLogic] P${hitPlayerIndex} HP updated: ${hitPlayerOriginalState.hp} -> ${finalHpForHitPlayer}`);
             }
 
-            // 3. Determine Round Winner for Non-Self-Hits (based on HP after damage AND vulnerability)
+            // If this hit was by the local player against the opponent, mark it.
+            if (firingPlayerIndex === myPlayerIndex && hitPlayerIndex !== myPlayerIndex) {
+                lastShotDidHitOpponentRef.current = true;
+            }
+
             if (finalHpForHitPlayer <= 0) {
                 determinedWinningPlayer = firingPlayerIndex;
                 console.log(`[useGameLogic] P${hitPlayerIndex} HP depleted by P${firingPlayerIndex}. P${determinedWinningPlayer} wins round.`);
-            } else if (projectileType !== 'standard') { // Ability hit that didn't deplete HP
-                // Vulnerability is based on the player's state *before* this hit
-                const hitPlayerWasVulnerable = hitPlayerOriginalState.usedAbilities.size >= ABILITY_USED_VULNERABILITY_THRESHOLD;
+            } else if (projectileType !== 'standard') {
+                const hitPlayerWasVulnerable = hitPlayerOriginalState.usedAbilities.size >= VULNERABILITY_THRESHOLD;
                 if (hitPlayerWasVulnerable) {
                     determinedWinningPlayer = firingPlayerIndex;
-                    console.log(`[useGameLogic] P${hitPlayerIndex} was vulnerable (used ${hitPlayerOriginalState.usedAbilities.size} abilities) and hit by ability from P${firingPlayerIndex}. P${determinedWinningPlayer} wins round.`);
+                    console.log(`[useGameLogic] P${hitPlayerIndex} was vulnerable (used ${hitPlayerOriginalState.usedAbilities.size}, threshold ${VULNERABILITY_THRESHOLD}) and hit by ability from P${firingPlayerIndex}. P${determinedWinningPlayer} wins round.`);
                 } else {
-                    console.log(`[useGameLogic] P${hitPlayerIndex} hit by ability from P${firingPlayerIndex}. Not vulnerable and HP > 0. No round change solely from this hit.`);
+                    console.log(`[useGameLogic] P${hitPlayerIndex} hit by ability from P${firingPlayerIndex}. Not vulnerable (used ${hitPlayerOriginalState.usedAbilities.size}, threshold ${VULNERABILITY_THRESHOLD}) and HP > 0. No round change solely from this hit.`);
                 }
-            } else { // Standard hit that didn't deplete HP
+            } else {
                  console.log(`[useGameLogic] P${hitPlayerIndex} hit by standard shot from P${firingPlayerIndex}. HP > 0. No round change solely from this hit.`);
             }
         }
 
-        // 4. Update Player State if HP changed
         if (hpDidChange) {
             setPlayerStates(prevPlayerStates => {
-                // Create a new state tuple for the update
                 const newStatesTuple: [PlayerState, PlayerState] = [
                     { ...prevPlayerStates[0], usedAbilities: new Set(prevPlayerStates[0].usedAbilities) },
                     { ...prevPlayerStates[1], usedAbilities: new Set(prevPlayerStates[1].usedAbilities) }
                 ];
-                
-                // Update the HP of the correct player in the new tuple
                 newStatesTuple[hitPlayerIndex].hp = finalHpForHitPlayer;
-                
                 return newStatesTuple;
             });
         }
 
-        // 5. Complete Round if a winner was determined
         if (determinedWinningPlayer !== null) {
+            console.log(`[useGameLogic handlePlayerHit] Winner determined (P${determinedWinningPlayer}). Calling handleRoundCompletion.`);
             handleRoundCompletion(determinedWinningPlayer);
+        } else {
+            console.log(`[useGameLogic handlePlayerHit] No winner determined from this hit. Current HP P0: ${playerStatesRef.current[0].hp}, P1: ${playerStatesRef.current[1].hp}`);
         }
 
-    }, [handleRoundCompletion, setPlayerStates, MAX_HP, playerStatesRef]);
+    }, [handleRoundCompletion, setPlayerStates, MAX_HP, playerStatesRef, myPlayerIndex, settings.MAX_ABILITIES_TOTAL]);
 
     const handleProjectileResolved = useCallback((path: ProjectilePathData, firedByPlayerIndex: 0 | 1) => {
         console.log(`[useGameLogic ${mode}] handleProjectileResolved: P${firedByPlayerIndex}'s shot resolved.`);
 
-        // Only send a ShotResolved event if it was the local player's projectile that resolved
-        // AND we haven't sent one for this specific shot yet.
+        // If the resolved projectile was fired by the local player, mark it as no longer active
+        if ((mode === 'multiplayer' && firedByPlayerIndex === myPlayerIndex) || (mode === 'practice' && firedByPlayerIndex === currentPlayerIndex)) {
+            setIsLocalPlayerProjectileActive(false);
+            console.log(`[useGameLogic handleProjectileResolved] Local player P${firedByPlayerIndex}'s projectile resolved. Can fire again.`);
+        }
+
         if (mode === 'multiplayer' && ndk && activeGameSeed && opponentPubkey && firedByPlayerIndex === myPlayerIndex) {
             if (!shotResolvedSentForCurrentLocalShotRef.current) {
-                shotResolvedSentForCurrentLocalShotRef.current = true; // Set flag immediately
+                shotResolvedSentForCurrentLocalShotRef.current = true; 
+
+                const projectileHitOpponent = lastShotDidHitOpponentRef.current;
+                // Reset the ref *after* reading its value for the current event, 
+                // so it's clean for the *next* potential hit detection cycle.
+                lastShotDidHitOpponentRef.current = false; 
 
                 const shotResolvedContent: ShotResolvedEvent = {
                     type: 'shotResolved',
                     senderPubkey: localPlayerPubkey,
                     matchId: activeGameSeed,
                     path: path,
+                    hitTarget: projectileHitOpponent, // Include hit status
                 };
                 const ndkEvent = new NDKEvent(ndk);
                 ndkEvent.kind = 30081 as NDKKind;
@@ -357,7 +365,10 @@ export function useGameLogic({
                 console.log(`[Client useGameLogic] SHOT_RESOLVED for P${firedByPlayerIndex} (local) already sent for this turn. Skipping duplicate.`);
             }
         }
-    }, [mode, ndk, activeGameSeed, opponentPubkey, localPlayerPubkey, myPlayerIndex]);
+    }, [
+        mode, ndk, activeGameSeed, opponentPubkey, localPlayerPubkey, myPlayerIndex,
+        isLocalPlayerProjectileActive, setIsLocalPlayerProjectileActive
+    ]);
 
     // --- Refs for physics callbacks to stabilize physicsHandles ---
     const handlePlayerHitRef = useRef(handlePlayerHit);
@@ -756,15 +767,24 @@ export function useGameLogic({
 
         const firingPlayerIndex = (mode === 'practice') ? currentPlayerIndex : myPlayerIndex;
 
+        // Check if the local player's projectile is already active (MOVED AFTER firingPlayerIndex declaration)
+        if (isLocalPlayerProjectileActive && 
+            ((mode === 'multiplayer' && firingPlayerIndex === myPlayerIndex) || 
+             (mode === 'practice' && firingPlayerIndex === currentPlayerIndex))) { // Ensure correct player check
+            console.warn(`[useGameLogic handleFire] Attempted to fire while local player's (P${firingPlayerIndex}) projectile is already active. Ignoring.`);
+            return;
+        }
+
         if (mode !== 'multiplayer') {
             console.log(`[handleFire ${mode}] Current Player Index: ${currentPlayerIndex}, Determined Firing Index: ${firingPlayerIndex}`);
         } else {
             console.log(`[handleFire ${mode}] My Index: ${myPlayerIndex}, Determined Firing Index: ${firingPlayerIndex}`);
         }
 
-        // Reset the flag for sending shotResolved event for this new shot
+        // Reset the flag for sending shotResolved event and hit status for this new shot
         if (firingPlayerIndex === myPlayerIndex) {
             shotResolvedSentForCurrentLocalShotRef.current = false;
+            lastShotDidHitOpponentRef.current = false; // Reset hit status for the new local shot
         }
 
         const currentAim = aimStates[firingPlayerIndex];
@@ -797,6 +817,11 @@ export function useGameLogic({
         const scaledPower = currentAim.power / 20;
         physicsHandles?.fireProjectile(firingPlayerIndex, scaledPower, currentAbility);
         setSelectedAbility(null);
+
+        // If this was the local player firing, mark their projectile as active
+        if ((mode === 'multiplayer' && firingPlayerIndex === myPlayerIndex) || (mode === 'practice' && firingPlayerIndex === currentPlayerIndex)) {
+            setIsLocalPlayerProjectileActive(true);
+        }
 
         // --- Send FIRE event in multiplayer mode --- //
         console.log('[handleFire P0 DEBUG] Values for publish check:', {
@@ -852,7 +877,8 @@ export function useGameLogic({
         }
     }, [
         mode, myPlayerIndex, currentPlayerIndex, aimStates, selectedAbility, playerStates,
-        physicsHandles, ndk, activeGameSeed, opponentPubkey, localPlayerPubkey, ABILITY_COST_HP, settings
+        physicsHandles, ndk, activeGameSeed, opponentPubkey, localPlayerPubkey, ABILITY_COST_HP, settings,
+        isLocalPlayerProjectileActive, setIsLocalPlayerProjectileActive
     ]);
 
     // DEBUG: Log state before returning

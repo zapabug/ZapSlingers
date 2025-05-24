@@ -811,3 +811,39 @@ Steps Explained: Clarified that the immediate debugging of DM flow is unchanged.
 2.  **Verify UI Controls:** Test PC and Mobile controls.
 3.  **Assess Current Gameplay Feel:** Understand the current IGO/WEGO characteristics to inform further development.
 4.  **Implement Full Zapslingers Rules:** Begin integrating HP, abilities, win conditions, etc.
+
+## Interaction - Scoreboard UI Unification & Stability Update (May 23rd, 2024, 02:05 AM)
+**User Input:** Request to update documentation following the successful unification of the scoreboard UI in multiplayer (`GameScreen.tsx`) to match the practice mode's top-center display, and to note overall stability improvements.
+**VibeStorm Analysis & Actions Taken:**
+*   **Scoreboard UI:** Confirmed that `GameScreen.tsx` now incorporates the top-center score/round display, removing this information from individual player HUDs, consistent with `PracticeScreen.tsx`.
+*   **Stability:** Acknowledged the significant improvements in multiplayer stability due to cumulative fixes in `App.tsx` (prop memoization, resilient `GameScreen` mounting) and `useGameLogic.ts` (event handling, tracer resets, opponent event ID tracking, aim correction for opponent shots, debouncing `shotResolved`). These changes have mitigated previous issues like excessive NDK requests and component re-initializations.
+*   **Critical Bug Status:** Noted that previously critical bugs (P0 continuous firing loop on P1, P0 misinterpreting P1 shots) are now considered potentially resolved or significantly improved due to the enhanced stability. Rigorous testing is required for full confirmation.
+
+**Decisions & Current Status:**
+*   Scoreboard UI in multiplayer is now consistent with practice mode.
+*   Multiplayer stability is greatly enhanced, with previous critical bugs likely resolved.
+*   The application is ready for focused testing on synchronization, UI controls, and then progressing to full Zapslingers rule implementation.
+
+**Next Steps:**
+1.  Thoroughly verify multiplayer synchronization stability and confirm the resolution of previous bugs.
+2.  Test UI controls across PC and mobile.
+3.  Assess the current gameplay model (IGO/WEGO characteristics) to guide further rules development.
+4.  Proceed with implementing the complete Zapslingers game rules (HP, abilities, win conditions, etc.).
+
+## Interaction - Aiming UX Refinements & Info Overlay (2025-05-24 13:32)
+**User Input:** Requests to implement "click anywhere to aim" and hide all UI overlays (including joystick/power bar) when aiming is active. Also, a reversal on the Info Overlay, requesting it be re-added for future settings (sound, fullscreen, tips toggle).
+**VibeStorm Analysis & Actions Taken:**
+*   **Click Anywhere to Aim:** Implemented in `GameScreen.tsx` by adding event handlers (`onMouseDown`, `onTouchStart`) to the `GameRenderer` container. These set `isJoystickActive` to `true` if it's the player's turn and aiming isn't already active.
+*   **Hide All Overlays While Aiming:** Modified `GameScreen.tsx` so that when `isJoystickActive` is true:
+    *   Standard UI overlays (HUDs, Score, Close Button, new Info Button) become `opacity-0` and `pointer-events-none`.
+    *   The `AimingInterface` container itself becomes `opacity-0` but crucially retains `pointer-events-auto` so the invisible controls remain interactive.
+    *   The `ActionButtons` area also becomes `opacity-0` and `pointer-events-none`.
+*   **Power Bar `onAimStart`/`onAimEnd`:** Updated `AimingInterface.tsx` to ensure interactions with the power bar correctly trigger `onAimStart` and `onAimEnd` callbacks, synchronizing `isJoystickActive` state.
+*   **Info Overlay Re-added:**
+    *   Recreated `src/components/ui_overlays/GameInfoOverlay.tsx`.
+    *   Re-added the "i" button and state management for the overlay in `GameScreen.tsx`. The button and overlay are also hidden when `isJoystickActive` is true.
+**Decisions:**
+*   Implemented "click anywhere to aim" for a more fluid aiming initiation.
+*   Implemented hiding all UI elements (including the aiming controls themselves via opacity) during active aiming to provide an unobstructed game view.
+*   Re-instated the `GameInfoOverlay` and its trigger button, with the understanding it will serve as a placeholder for future game settings/toggles.
+**Steps Explained:** Detailed changes in `GameScreen.tsx` for managing overlay visibility via `isJoystickActive`, adding global click-to-aim, and re-integrating the info overlay. Detailed changes in `AimingInterface.tsx` for correct `onAimStart`/`onAimEnd` propagation from power bar interactions. Updated `testGameplay.md` and `Build.md` to reflect these changes.

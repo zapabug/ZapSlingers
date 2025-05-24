@@ -3,6 +3,7 @@ import GameRenderer from '../game/GameRenderer';
 import ActionButtons, { AbilityType } from '../ui_overlays/ActionButtons';
 import { PlayerHUD } from '../ui_overlays/PlayerHUD';
 import AimingInterface from '../ui_overlays/AimingInterface';
+import GameInfoOverlay from '../ui_overlays/GameInfoOverlay';
 import { useGameLogic } from '../../hooks/useGameLogic';
 import { GameSettingsProfile } from '../../config/gameSettings';
 import NDK from '@nostr-dev-kit/ndk';
@@ -47,6 +48,19 @@ const GameScreen: React.FC<GameScreenProps> = ({
   // --- END NDK INSTANCE CHECK ---
 
   const [isJoystickActive, setIsJoystickActive] = useState(false);
+  const [isInfoOverlayOpen, setIsInfoOverlayOpen] = useState(false);
+
+  const handleToggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(err => {
+        alert(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+      });
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    }
+  };
 
   const gameLogic = useGameLogic({
     settings,
@@ -115,40 +129,54 @@ const GameScreen: React.FC<GameScreenProps> = ({
   }
 
   return (
-    <div className="relative w-full h-screen flex flex-col bg-black text-white overflow-hidden">
+    <div className="relative w-full h-dvh flex flex-col bg-black text-white overflow-hidden">
+      {/* Top-Left Info Button */}
+      <button
+          onClick={() => {
+            if (!isJoystickActive) setIsInfoOverlayOpen(true);
+          }}
+          className={`absolute top-2 left-2 z-20 px-2 py-1 rounded text-lg font-bold text-white bg-black/30 hover:bg-black/50 transition-opacity duration-100 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+          aria-label="Game Information"
+      >
+          i
+      </button>
+
       {/* Top-Right Close Button */}
       <button
           onClick={onQuit}
-          className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white opacity-50 bg-black/30 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+          className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 transition-opacity duration-100 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
           aria-label="Back to Menu"
       >
           X
       </button>
 
+      {/* Top-Center Score/Round Display */}
+      <div className={`absolute top-2 left-1/2 transform -translate-x-1/2 z-20 flex items-center space-x-4 px-3 py-1 bg-black/30 rounded transition-opacity duration-100 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+          <span className="text-sm font-semibold text-yellow-300">Round: {gameLogic.currentRound} / {settings.MAX_ROUNDS}</span>
+          <span className="text-sm font-semibold text-yellow-300">Score: {gameLogic.score[0]} - {gameLogic.score[1]}</span>
+      </div>
+
       {/* Player HUDs */}
-      <div className={`absolute top-0 left-0 w-1/3 z-10 p-2 opacity-50 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+      <div className={`absolute top-0 left-8 w-1/3 z-10 p-2 transition-opacity duration-100 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-75'}`}>
         <PlayerHUD 
             pubkey={player0Pubkey} 
             currentHp={playerStates[0].hp} 
             maxHp={settings.MAX_HP} 
-            score={gameLogic.score[0]}
-            currentRound={gameLogic.currentRound}
             isPlayer1={true}
             ndk={ndk} />
       </div>
-      <div className={`absolute top-0 right-0 w-1/3 z-10 p-2 flex justify-end opacity-50 transition-opacity duration-300 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+      <div className={`absolute top-0 right-8 w-1/3 z-10 p-2 flex justify-end transition-opacity duration-75 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-75'}`}>
         <PlayerHUD 
             pubkey={player1Pubkey} 
             currentHp={playerStates[1].hp} 
             maxHp={settings.MAX_HP} 
-            score={gameLogic.score[1]}
             isPlayer1={false}
             ndk={ndk} />
       </div>
 
-      {/* Aiming Interface for current player if it's their turn */}
+      {/* Aiming Interface container - becomes transparent but remains interactive when aiming */}
       {isMyTurn && (
-        <div className="absolute bottom-4 left-4 z-10 pointer-events-auto flex flex-col items-start max-w-xs">
+        <div className={`absolute bottom-4 left-4 z-10 pointer-events-auto flex flex-col items-start w-auto max-w-sm md:max-w-md lg:max-w-lg px-0 transition-opacity duration-100 opacity-100`}>
             <AimingInterface
                 currentAngle={currentAim.angle}
                 currentPower={currentAim.power}
@@ -159,32 +187,49 @@ const GameScreen: React.FC<GameScreenProps> = ({
         </div>
       )}
 
-      {/* Action Buttons Area */}
-      <div className={`absolute bottom-0 left-0 right-0 z-10 flex justify-center p-4 opacity-50 ${isJoystickActive && isMyTurn ? 'hidden' : ''} ${isMyTurn ? '' : 'pointer-events-none'}`}>
-        {(showPlayer0Controls || showPlayer1Controls) && (
-            <ActionButtons
-              onFire={handleFire}
-              selectedAbility={selectedAbility}
-              onAbilitySelect={handleSelectAbility}
-              usedAbilities={playerStates[currentPlayerIndex].usedAbilities}
-              currentHp={playerStates[currentPlayerIndex].hp}
-              abilityCost={settings.ABILITY_COST_HP}
-              maxAbilityUsesTotal={settings.MAX_ABILITIES_TOTAL}
-              maxAbilityUsesPerType={settings.MAX_ABILITIES_PER_TYPE}
-              availableAbilities={settings.AVAILABLE_ABILITIES}
-              disabled={!isMyTurn}
-              showTooltips={false}
-            />
-        )}
-        {!isMyTurn && (
-          <div className="text-center text-gray-400 bg-black/50 p-2 rounded opacity-100">
+      {/* Action Buttons Area / Waiting Message */}
+      <div className={`absolute bottom-0 right-4 z-10 flex justify-end p-4 transition-opacity duration-100 ${isMyTurn && isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+        {isMyTurn ? (
+          // Controls for my turn (ActionButtons)
+          // This inner div ensures ActionButtons are only shown if not actively aiming
+          <div className={`${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}> 
+            {(showPlayer0Controls || showPlayer1Controls) && (
+              <ActionButtons
+                onFire={handleFire}
+                selectedAbility={selectedAbility}
+                onAbilitySelect={handleSelectAbility}
+                usedAbilities={playerStates[currentPlayerIndex].usedAbilities}
+                currentHp={playerStates[currentPlayerIndex].hp}
+                abilityCost={settings.ABILITY_COST_HP}
+                maxAbilityUsesTotal={settings.MAX_ABILITIES_TOTAL}
+                maxAbilityUsesPerType={settings.MAX_ABILITIES_PER_TYPE}
+                availableAbilities={settings.AVAILABLE_ABILITIES}
+                disabled={false} // Already guarded by isMyTurn block
+                showTooltips={false}
+              />
+            )}
+          </div>
+        ) : (
+          // Message for opponent's turn
+          <div className="text-center text-gray-200 bg-black/75 p-3 rounded-lg shadow-md">
             Waiting for opponent...
           </div>
         )}
       </div>
 
-      {/* Game Renderer */}
-      <div className="absolute inset-0 z-0 flex">
+      {/* Game Renderer - handles click to start aiming */}
+      <div 
+        className="absolute inset-0 z-0 flex"
+        onMouseDown={(e) => {
+          // Prevent starting aim if clicking on an already interactive element (like a button if it was visible)
+          if (e.target !== e.currentTarget) return;
+          if (isMyTurn && !isJoystickActive) setIsJoystickActive(true);
+        }}
+        onTouchStart={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (isMyTurn && !isJoystickActive) setIsJoystickActive(true);
+        }}
+      >
         <GameRenderer 
             physicsHandles={physicsHandles} 
             lastShotTraces={lastShotTraces}
@@ -192,6 +237,13 @@ const GameScreen: React.FC<GameScreenProps> = ({
             aimStates={aimStates} 
             currentPlayerIndex={currentPlayerIndex} />
       </div>
+
+      {/* Information Overlay */}
+      <GameInfoOverlay 
+        isOpen={isInfoOverlayOpen} 
+        onClose={() => setIsInfoOverlayOpen(false)} 
+        onToggleFullscreen={handleToggleFullscreen} 
+      />
     </div>
   );
 };

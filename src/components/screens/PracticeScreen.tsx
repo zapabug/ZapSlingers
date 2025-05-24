@@ -70,7 +70,8 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
         handleSelectAbility,
         // Get handles for renderer
         physicsHandles,
-        shotTracerHandlers,
+        lastShotTraces, // Correctly destructure lastShotTraces (the data)
+        // shotTracerHandlerFunctions, // Destructure if needed by PracticeScreen, but not passed to GameRenderer
         settings, // Destructure settings
     } = useGameLogic({
         settings: practiceSettings, // Pass the imported practice settings
@@ -149,7 +150,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                 <div className="absolute inset-0 z-0 w-full h-full">
                     <GameRenderer
                         physicsHandles={physicsHandles}
-                        shotTracerHandlers={shotTracerHandlers}
+                        lastShotTraces={lastShotTraces} // Pass the actual trace data
                         settings={settings}
                         aimStates={aimStates}
                         currentPlayerIndex={currentPlayerIndex}

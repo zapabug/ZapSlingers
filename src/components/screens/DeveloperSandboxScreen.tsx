@@ -37,7 +37,7 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
         handleFire,
         handleSelectAbility,
         physicsHandles,
-        shotTracerHandlers,
+        lastShotTraces,
         settings,
     } = useGameLogic({
         settings: sandboxSettings,
@@ -77,10 +77,10 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
 
             <div className="relative flex-grow w-full h-full">
                 <div className="absolute inset-0 z-0 w-full h-full">
-                    {levelData && physicsHandles && shotTracerHandlers && aimStates && settings && (
+                    {levelData && physicsHandles && lastShotTraces && aimStates && settings && (
                         <GameRenderer
                             physicsHandles={physicsHandles}
-                            shotTracerHandlers={shotTracerHandlers}
+                            lastShotTraces={lastShotTraces}
                             settings={settings}
                             aimStates={aimStates}
                             currentPlayerIndex={currentPlayerIndex}

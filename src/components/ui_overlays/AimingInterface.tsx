@@ -75,7 +75,7 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
   }, [isDragging, onAimEnd]);
 
   const powerBarRef = useRef<HTMLDivElement>(null);
-  const handlePowerClickOrTouch = useCallback((event: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
+  const handlePowerInteraction = useCallback((event: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
     if (!powerBarRef.current) return;
     const rect = powerBarRef.current.getBoundingClientRect();
     let clientX: number;
@@ -90,7 +90,7 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
     let power = (relativeX / rect.width) * 100; // Power increases from left to right
     power = Math.max(0, Math.min(100, Math.round(power))); // Clamp and round
 
-    console.log(`[AimingInterface] Power bar interaction. X: ${relativeX.toFixed(1)}, Width: ${rect.width.toFixed(1)}, Calculated Power: ${power}`);
+    // console.log(`[AimingInterface] Power bar interaction. X: ${relativeX.toFixed(1)}, Width: ${rect.width.toFixed(1)}, Calculated Power: ${power}`);
     onAimChange({ angle: currentAngle, power: power });
 
   }, [currentAngle, onAimChange]);
@@ -133,10 +133,22 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
 
       <div 
         ref={powerBarRef} 
-        className="w-40 h-9 bg-gray-800/70 rounded-lg cursor-pointer relative overflow-hidden mt-2 mb-0.5"
-        onClick={handlePowerClickOrTouch}
-        onTouchStart={handlePowerClickOrTouch}
-        onTouchMove={handlePowerClickOrTouch}
+        className="w-full h-5 bg-gray-800/70 rounded-lg cursor-pointer relative overflow-hidden mt-2 mb-0.5"
+        onMouseDown={(e) => { 
+          onAimStart?.(); 
+          handlePowerInteraction(e); 
+        }}
+        onTouchStart={(e) => { 
+          onAimStart?.(); 
+          handlePowerInteraction(e); 
+        }}
+        onMouseUp={onAimEnd}
+        onTouchEnd={onAimEnd}
+        onMouseMove={(e) => { 
+          // Only call handlePowerInteraction if mouse button is pressed (dragging)
+          if (e.buttons === 1) handlePowerInteraction(e); 
+        }}
+        onTouchMove={handlePowerInteraction}
       >
         {/* Power Level Indicator - Horizontal with Stepped Color */}
         <div 
@@ -147,6 +159,12 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
           }`}
           style={{ width: `${currentPower}%` }}
         />
+        {/* Power Percentage Text */}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="text-xs font-bold text-white pointer-events-none select-none">
+            {Math.round(currentPower)}%
+          </span>
+        </div>
       </div>
       
     </div>

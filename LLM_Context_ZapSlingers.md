@@ -5,7 +5,7 @@ description: Overview and context for LLM and developer onboarding.
 
 # LLM Context Dump: Zapslingers Project
 
-**Date:** {{CURRENT_DATE_TIME}}
+**Date:** 2025-05-24 14:11:11 WEST
 
 **Objective:** Provide a comprehensive context package for the Zapslingers project, suitable for onboarding an LLM or developer.
 
@@ -19,7 +19,7 @@ Zapslingers is a 2-player, turn-based steampunk space artillery game. It feature
 **2. Planning & Decision Summary (See @<documentation/docs/Planning.md> for full history):**
 
 *   **Origin:** Branched from the "Zapslingers" concept.
-*   **Initial Ideas:** Explored a viewer-interaction feature using Nostr zaps for a "streaming chaos" mode (Deferred to future enhancement).
+*   **Initial Ideas:** Explored a viewer-interaction feature using Nostr zaps for a "streaming chaos" mode (Deferred to future enhancement, now being expanded - see Future Goals).
 *   **Theme Evolution:**
     *   Initial: Standard space artillery.
     *   Explored: Steampunk vs. Cyberpunk contrast.
@@ -34,10 +34,9 @@ Zapslingers is a 2-player, turn-based steampunk space artillery game. It feature
     *   **Camera/Viewport:** Centered on the main game area (inner border), dynamically zooms out with padding (currently 200 units) to keep projectiles visible.
     *   **Asset Paths:** Confirmed visual assets (icons, backgrounds) are served from `public/icons/`.
     *   **Gameplay Model Evolution:** 
-        *   The current `useGameLogic.ts` has a basic IGO (I Go, You Go) style sync for multiplayer fire actions.
-        *   A more robust IGO model may be the initial target for multiplayer after DM fixes.
-        *   A simultaneous turn execution (WEGO) model is a future goal, potentially for a specific "Tournament Mode" or as a later phase enhancement. This would require a significant refactor of `useGameLogic.ts`.
-    *   **Current Blocker & Focus:** Ensuring reliable Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow, specifically resolving the issue where the challenger does not transition to the `GameScreen` after the opponent accepts. Debugging is currently focused on NIP-07 to simplify variables.
+        *   The current `useGameLogic.ts` implements a fast-paced sequential turn system with overlapping projectile times (turns switch on fire, player can't fire again until own shot resolves).
+        *   This distinct model will be the target for further refinement.
+    *   **Current Blocker & Focus:** Ensuring "Wait for Own Shot Resolution" is fully robust in `useGameLogic.ts`.
 
 **3. Final Low-Level Design (LLD):**
 
@@ -49,7 +48,7 @@ Zapslingers is a 2-player, turn-based steampunk space artillery game. It feature
 To provide full context, ensure the system processes the following links along with this summary and @<documentation/docs/Build.md>:
 
 *   @<documentation/docs/Planning.md> : Complete history of the brainstorming and decision-making process.
-*   @<documentation/docs/Gameplay.md> : Describes the core game mechanics and rules. (Note: This will need updates to detail both IGO and the target WEGO models).
+*   @<documentation/docs/Gameplay.md> : Describes the core game mechanics and rules. (Note: This will need updates to detail the current refined gameplay model).
 *   @<documentation/docs/Gamemodes.md> : Outlines the different game modes/screens.
 *   @<documentation/docs/layout.md> : **Crucial** for understanding the existing project structure, key components, and custom hooks (also clarifies asset locations in `public/icons/`).
 
@@ -61,15 +60,27 @@ To provide full context, ensure the system processes the following links along w
 **5. Instructions for LLM/Developer:**
 
 1.  Start with this `LLM_Context_ZapSlingers.md` overview.
-2.  Refer to @<documentation/docs/Build.md> for the detailed **target LLD** (keeping in mind the evolving gameplay model for `useGameLogic.ts`).
-3.  Consult @<documentation/docs/Planning.md> to understand the rationale behind decisions, especially recent clarifications on gameplay models (IGO first, then WEGO) and the current focus on DM reliability.
+2.  Refer to @<documentation/docs/Build.md> for the detailed **target LLD**.
+3.  Consult @<documentation/docs/Planning.md> to understand the rationale behind decisions.
 4.  Use @<documentation/docs/layout.md> to understand the existing code structure, component responsibilities, and confirmed asset locations in `public/icons/`.
-5.  Use @<documentation/docs/Gameplay.md> and @<documentation/docs/Gamemodes.md> for foundational rules and mode descriptions, noting that `Gameplay.md` will evolve to detail both IGO and WEGO approaches.
-6.  **Current Status & Focus:** Major stability improvements achieved by refactoring `App.tsx` (prop stability for `GameScreen`, resilient `GameScreen` mounting) and `useGameLogic.ts` (event handling, tracer resets, aim correction, event debouncing). This has resolved previous critical issues like continuous firing loops and event misattribution. The multiplayer experience is now much more stable, with fewer "too many REQs" errors.
-7.  **Immediate Priority:**
-    1.  **Verify Multiplayer Sync Stability:** Thoroughly test player-to-player synchronization to confirm the resolution of old bugs and ensure consistent game actions.
-    2.  **Verify UI Controls:** Test PC and Mobile controls for aiming, power, and abilities.
-8.  **Next Major Step:** Assess the current gameplay model's characteristics (fast IGO vs. WEGO feel) and then begin implementing the full Zapslingers ruleset (HP, abilities, win conditions, turn structure, Sudden Death) within `useGameLogic.ts`.
-9.  Implement other features according to the LLD, placing code within the structure outlined in @<documentation/docs/layout.md>. Modify hooks like `useMatterPhysics` and `useGameInitialization` as specified in the LLD.
+5.  Use @<documentation/docs/Gameplay.md> and @<documentation/docs/Gamemodes.md> for foundational rules and mode descriptions.
+6.  **Current Status & Focus:** 
+    *   "Wait for Own Shot Resolution" mechanic implemented and verified in `useGameLogic.ts`.
+    *   Multiplayer synchronization further refined and core Zapslingers ruleset (HP, abilities, win conditions, Sudden Death) implemented.
+    *   Major stability improvements achieved. Multiplayer experience is stable.
+    *   UI Controls (PC and Mobile) verified.
+7.  **Immediate Priority (COMPLETED):**
+    1.  ~~**Verify "Wait for Own Shot Resolution"**~~ (COMPLETED)
+    2.  ~~**Verify Multiplayer Sync Stability & Core Rules**~~ (COMPLETED)
+    3.  ~~**Verify UI Controls**~~ (COMPLETED)
+8.  **Next Major Step (Core Gameplay - COMPLETED):** ~~Implement the full Zapslingers ruleset (HP, abilities, win conditions, Sudden Death) within `useGameLogic.ts`.~~ (COMPLETED)
+9.  **Current Focus & Next Steps (Post-Core Gameplay):**
+    *   **Spectator Mode & Interactive Target Zaps:**
+        *   Enable spectators to join live game sessions and observe gameplay via Nostr.
+        *   Allow spectators to tip players directly using zaps.
+        *   Allow spectators to add to a prize pot or tournament pool.
+        *   Implement "Target Zaps": interactive bounties placed by spectators at specific game coordinates, rewarding players who hit those targets.
+    *   **Plan & Test Mirrored Gameplay.**
+    *   Implement other features according to the LLD, placing code within the structure outlined in @<documentation/docs/layout.md>. Modify hooks like `useMatterPhysics` and `useGameInitialization` as specified in the LLD.
 
 --- 

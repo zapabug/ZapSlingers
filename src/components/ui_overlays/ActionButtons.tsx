@@ -83,13 +83,13 @@ const ActionButtons: React.FC<ActionButtonsProps> = (props) => {
       <button
         onClick={handleFireClick}
         disabled={disabled}
-        className={`absolute bottom-6 right-6 z-20 px-5 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow-lg transition-colors duration-150 focus:outline-none select-none bg-opacity-75 text-opacity-90 ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+        className={`absolute bottom-1 right-6 z-20 w-15 h-15 flex items-center justify-center bg-red-600 hover:bg-red-700 text-white font-bold rounded-full shadow-lg transition-colors duration-150 focus:outline-none select-none bg-opacity-75 text-opacity-90 ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
       >
         {'Fire!'}
       </button>
 
       {/* Ability Buttons Origin - Positioned absolutely, offset from the corner */}
-      <div className="absolute bottom-8 right-16 z-10 w-0 h-0">
+      <div className="absolute bottom-7 right-16 z-10 w-0 h-0">
         {availableAbilities.map((ability, index) => {
           // Calculate if used max times for this specific type
           const abilitiesOfTypeUsed = Array.from(usedAbilities).filter(used => used === ability).length;

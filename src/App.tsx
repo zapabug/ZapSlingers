@@ -153,8 +153,8 @@ function App() {
   // --- Effect to restore active game session ---
   useEffect(() => {
     // console.log(`[App Restore Check EFFECT START] NDK Pool Relays MAP SIZE: ${ndk?.pool?.relays?.size ?? 'NDK_Not_Available'}`); // Remove this log
-    if (isNdkReady && isLoggedIn && currentView !== 'game' && !(opponentPubkey && activeGameSeed)) { // Removed matchId from condition
-        console.log("[App Restore Check] Checking for active game session in localStorage...");
+    if (isNdkReady && isLoggedIn && currentView !== 'game' && currentView !== 'practice' && !(opponentPubkey && activeGameSeed)) { // Added currentView !== 'practice'
+        console.log("[App Restore Check] Checking for active game session in localStorage (and not in practice mode)...");
         // const storedMatchId = localStorage.getItem(ACTIVE_MATCH_ID_KEY); // Removed
         const storedOpponentPubkey = localStorage.getItem(ACTIVE_OPPONENT_PUBKEY_KEY);
         const storedGameSeed = localStorage.getItem(ACTIVE_GAME_SEED_KEY);
