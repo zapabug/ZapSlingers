@@ -18,6 +18,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ ndk, currentUser, onChallenge
     
     const [recipientNpubOrHex, setRecipientNpubOrHex] = useState('');
     const [isScannerOpen, setIsScannerOpen] = useState(false);
+    const [scannerKey, setScannerKey] = useState(0);
 
     const handleScanSuccess = useCallback((scannedText: string) => {
             console.log('Scanned QR Code:', scannedText);
@@ -72,6 +73,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ ndk, currentUser, onChallenge
              alert("Camera access requires a secure connection (HTTPS). Please ensure the app is served over HTTPS.");
              return;
         }
+        setScannerKey(prevKey => prevKey + 1);
         setIsScannerOpen(true);
     };
     
@@ -88,6 +90,7 @@ const LobbyScreen: React.FC<LobbyScreenProps> = ({ ndk, currentUser, onChallenge
                     >
                          <h3 className="text-xl font-semibold mb-4 text-gray-800 text-center">Scan Opponent's QR Code</h3>
                         <QRCodeReader
+                            key={scannerKey}
                             onScanSuccess={handleScanSuccess}
                             onScanError={handleScanError}
                         />

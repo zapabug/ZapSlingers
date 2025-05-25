@@ -60,6 +60,12 @@ We've got the core local gameplay loop working, including practice mode (best-of
 
 *   **Core Gameplay Update ("Wait for Own Shot"):** Implemented a key gameplay mechanic in `useGameLogic.ts` where a player cannot fire a new shot until their own previous projectile has resolved. This enhances the turn-based feel while keeping the action dynamic.
 *   **Zapslingers Ruleset & Multiplayer Sync:** Successfully implemented the full Zapslingers ruleset (HP, abilities, vulnerability, win/loss conditions, Sudden Death) and further refined multiplayer synchronization for a stable and consistent game experience.
+*   **UI Refinements (Multiplayer GameScreen):**
+    *   Corrected control layout: Joystick/Power Bar to bottom-left, Action Buttons to bottom-right.
+    *   Adjusted Player HUD positions to prevent overlap with corner buttons and ensured consistent opacity.
+    *   Power Bar in `AimingInterface` made thinner and now displays the current power percentage (0-100%).
+    *   Fire Button in `ActionButtons` made round and repositioned for better ergonomics.
+    *   Refined aiming logic: `AimingInterface` (joystick/power bar) is visible when it's the player's turn. Pressing/dragging on the game screen initiates aiming, hiding other UI elements while keeping the `AimingInterface` active.
 *   **Documentation Updates:** `LLM_Context_ZapSlingers.md` and `testGameplay.md` were updated to reflect the new "Wait for Own Shot" feature and to outline future goals, including Spectator Mode and Interactive Target Zaps.
 *   **GitHub Pages Deployment:** Successfully configured the project for deployment to GitHub Pages. This involved:
     *   Setting the `base` path to `'/ZapSlingers/'` in `vite.config.ts`.

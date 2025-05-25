@@ -17,17 +17,35 @@ This document describes how to test the Nostr challenge handshake, the transitio
     *   Turns switch immediately upon a player firing their shot.
     *   **Outstanding:** A player cannot fire a new shot until their *own* previous shot has resolved. (This is the current focus for `useGameLogic.ts`).
 
+**Current Known Issues (To Be Addressed Post-Refactor / Future Iteration):**
+
+*   **Duplicate QR Scanner Modal:**
+    *   *Symptom:* When navigating back to the lobby and attempting to scan a QR code for a second time (without a full page refresh), two QR scanner camera views are rendered.
+    *   *Suspected Cause:* The `QRCodeReader` component or the `Html5QrcodeScanner` library it uses may not be cleaning up its previous instance or DOM elements correctly upon being re-rendered/re-opened. The key-based re-mounting in `LobbyScreen.tsx` was an attempt to fix this but the issue persists.
+    *   *Status:* Active. Deferred for deeper investigation, potentially related to component lifecycle or library interaction.
+
+*   **Multiplayer Turn Desynchronization on Reconnect:**
+    *   *Symptom:* When a player disconnects and reconnects to an ongoing multiplayer game, the game state (specifically whose turn it is) is not always correctly restored. The client sometimes only processes the very last "FIRE" event from the opponent, leading to an incorrect turn assignment.
+    *   *Suspected Cause:* The initial fetching of historical "FIRE" events via `ndk.fetchEvents` in `useGameLogic.ts` might be incomplete or failing to retrieve the full event history for the game session from relays. This prevents accurate calculation of the current turn based on the total number of shots fired.
+    *   *Status:* Active. Attempts to make `ndk.fetchEvents` more robust (e.g., adjusting subscription options) have not yet fully resolved the issue. Deferred for deeper investigation into event fetching reliability and NDK behavior in this context.
+
 **Current Test Goals & To-Do List (Updated 2025-05-24 14:11 - Refined for LLM Action):**
 
-**Phase 1: Mobile UI/UX Refinement (RESOLVED)**
+**Phase 1: UI/UX Refinement (Mostly RESOLVED - Ongoing Polish)**
 
-1.  **Address Mobile UI Layout & Display Issues (RESOLVED)**
-2.  **GameScreen UI Enhancements (Power Bar, Info Overlay) (RESOLVED/UPDATED)**
-    *   **Actions for LLM (`GameScreen.tsx` and related):**
-        *   **Power Bar Visibility (Portrait/Landscape):** (Considered DONE)
-        *   **Settings/Info Overlay Button & Overlay (`GameInfoOverlay.tsx`):** (Considered DONE - Fullscreen toggle added, placeholder for future settings)
-        *   **Hide Overlays While Aiming (NEW UX):** (Considered DONE)
-        *   **Click Anywhere to Aim (NEW UX):** (Considered DONE)
+1.  **Address Mobile UI Layout & Display Issues (RESOLVED - covered by subsequent general UI fixes)**
+2.  **GameScreen UI Enhancements (Power Bar, Info Overlay, Controls Layout, HUDs) (RESOLVED/UPDATED - Ongoing Polish)**
+    *   **Actions for LLM (`GameScreen.tsx`, `AimingInterface.tsx`, `ActionButtons.tsx` and related):**
+        *   Power Bar Visibility (Portrait/Landscape): (Considered DONE)
+        *   Settings/Info Overlay Button & Overlay (`GameInfoOverlay.tsx`): (Considered DONE - Fullscreen toggle added, placeholder for future settings)
+        *   Hide Overlays While Aiming (NEW UX): (Considered DONE)
+        *   Click Anywhere to Aim (NEW UX): (Considered DONE)
+        *   **Recent Fixes (Multiplayer GameScreen):**
+            *   Corrected control layout: Joystick/Power Bar to bottom-left, Action Buttons to bottom-right.
+            *   Adjusted Player HUD positions (moved inwards) and ensured consistent opacity.
+            *   Power Bar in `AimingInterface` made thinner and now displays current power percentage.
+            *   Fire Button in `ActionButtons` made round and repositioned.
+            *   Refined aiming logic for `AimingInterface` visibility and interaction.
 
 3.  **Fullscreen Transition Robustness (Medium Priority - Feature Implemented):**
     *   *Context:* External signer popups can interrupt fullscreen. The game itself cannot prevent this.
@@ -98,7 +116,7 @@ This document describes how to test the Nostr challenge handshake, the transitio
 **Expected Outcome (After Current Focus):**
 *   **Lobby Flow Success:** Both players transition to the `GameScreen` smoothly. (DONE)
 *   **Game State Synchronized:** Both players see the exact same level layout. (DONE)
-*   **Controls Functional:** PC keyboard controls and Mobile joystick/buttons work. (DONE)
+*   **Controls Functional:** PC keyboard controls and Mobile joystick/buttons work, GameScreen layout for controls (joystick, power bar, action buttons) corrected. (VERIFIED)
 *   **Core Firing Logic:**
     *   Fire actions from one player are reflected on the other player's screen.
     *   Turns switch immediately upon firing.

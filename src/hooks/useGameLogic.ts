@@ -2,7 +2,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { AbilityType } from '../components/ui_overlays/ActionButtons';
 import { InitialGamePositions, useGameInitialization } from './useGameInitialization';
-import NDK, { NDKEvent, NDKFilter, NDKKind } from '@nostr-dev-kit/ndk';
+import NDK, { NDKEvent, NDKFilter, NDKKind, NDKSubscriptionOptions } from '@nostr-dev-kit/ndk';
 import {
     PlayerState,
     FireActionEvent,
@@ -137,7 +137,7 @@ export function useGameLogic({
     const [currentRound, setCurrentRound] = useState<number>(1);
     const [isRelayPoolReady, setIsRelayPoolReady] = useState(false); // New state
     const [isLocalPlayerProjectileActive, setIsLocalPlayerProjectileActive] = useState(false); // New state for local player's active shot
-    // const [allGameEventsRaw, setAllGameEventsRaw] = useState<NDKEvent[]>([]); // REMOVED - Events processed directly in NDK subscription
+    const [isInitialTurnSyncd, setIsInitialTurnSyncd] = useState(false); // New state for historical sync
 
     // --- Refs ---
     const playerStatesRef = useRef(playerStates);
@@ -404,6 +404,83 @@ export function useGameLogic({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [levelData, physicsHandles?.resetPhysics]); // Depend on levelData and the resetPhysics function identity
 
+    // --- Effect for Initial Turn Synchronization in Multiplayer ---
+    useEffect(() => {
+        if (mode === 'multiplayer' && ndk && activeGameSeed && localPlayerPubkey && opponentPubkey && !isInitialTurnSyncd) {
+            console.log(`[useGameLogic] Attempting initial turn synchronization for game: ${activeGameSeed}`);
+
+            const historicalFireFilter: NDKFilter = {
+                kinds: [30080 as NDKKind],
+                '#d': [activeGameSeed],
+                // No authors filter, fetch from both players
+                // No since filter, fetch all history for this game ID
+            };
+
+            (async () => {
+                try {
+                    console.log(`[useGameLogic TurnSync DEBUG] Entered async IIFE for turn sync. Game: ${activeGameSeed}`);
+                    const subscriptionOptions: NDKSubscriptionOptions = { 
+                        closeOnEose: true 
+                        // timeout: 10000 // Temporarily removed due to linter/type issue
+                    };
+                    console.log('[useGameLogic TurnSync DEBUG] Preparing to call ndk.fetchEvents with filter:', historicalFireFilter, 'and options:', subscriptionOptions);
+                    
+                    const historicalEvents = await ndk.fetchEvents(historicalFireFilter, subscriptionOptions);
+                    
+                    console.log('[useGameLogic TurnSync DEBUG] ndk.fetchEvents call completed.');
+                    if (historicalEvents === undefined) {
+                        console.error('[useGameLogic TurnSync CRITICAL] ndk.fetchEvents returned undefined!');
+                    } else {
+                        console.log(`[useGameLogic TurnSync DEBUG] Type of historicalEvents: ${typeof historicalEvents}, isSet: ${historicalEvents instanceof Set}`);
+                    }
+
+                    console.log(`[useGameLogic] Fetched ${historicalEvents ? historicalEvents.size : 'undefined'} historical events for turn sync.`);
+
+                    // Deduplicate by ID (though fetchEvents should handle this as it returns a Set) and sort by creation time
+                    const sortedEvents = Array.from(historicalEvents).sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0));
+                    
+                    let validFireEventCount = 0;
+                    const processedForTurnSync = new Set<string>();
+
+                    sortedEvents.forEach(event => {
+                        if (processedForTurnSync.has(event.id)) return; // Should not happen if uniqueEventsMap worked
+
+                        try {
+                            const content = JSON.parse(event.content) as GameNostrEventContent;
+                            if (event.kind === 30080 && content.type === 'fire' && content.matchId === activeGameSeed) {
+                                // Further validation: ensure sender is one of the two players
+                                if (content.senderPubkey === localPlayerPubkey || content.senderPubkey === opponentPubkey) {
+                                    validFireEventCount++;
+                                    processedForTurnSync.add(event.id);
+                                     console.log(`[useGameLogic TurnSync] Valid FIRE event from ${content.senderPubkey} (created_at: ${event.created_at}). Count: ${validFireEventCount}`);
+                                } else {
+                                    console.warn(`[useGameLogic TurnSync] Historical FIRE event from unexpected pubkey ${content.senderPubkey}. Ignoring.`);
+                                }
+                            }
+                        } catch (e) {
+                            console.error('[useGameLogic TurnSync] Error parsing historical event content:', e, event);
+                        }
+                    });
+
+                    const initialTurnIndex = (validFireEventCount % 2 === 0) ? 0 : 1;
+                    setCurrentPlayerIndex(initialTurnIndex);
+                    console.log(`[useGameLogic] Initial turn synchronization complete. Valid FIRE events: ${validFireEventCount}. Determined currentPlayerIndex: ${initialTurnIndex}`);
+                    setIsInitialTurnSyncd(true);
+
+                } catch (error) {
+                    console.error('[useGameLogic] Error during initial turn synchronization:', error);
+                    // Potentially set a fallback or error state here, or allow game to proceed with default P0 turn
+                    // For now, we'll allow it to proceed and the live subscription might eventually correct it,
+                    // or it might start desynced if this fails critically.
+                    setIsInitialTurnSyncd(true); // Mark as 'done' to allow live subscription to start, even if sync failed.
+                }
+            })();
+        } else if (mode !== 'multiplayer') {
+            // For non-multiplayer modes, consider sync as done immediately.
+            setIsInitialTurnSyncd(true);
+        }
+    }, [mode, ndk, activeGameSeed, localPlayerPubkey, opponentPubkey, isInitialTurnSyncd, setCurrentPlayerIndex]);
+
     // --- Effect for Turn/Round Initialization ---
     useEffect(() => {
         if (mode === 'practice' || mode === 'custom') {
@@ -484,7 +561,13 @@ export function useGameLogic({
         }
         // END OF DETAILED LOGGING AT THE START
 
-        if (mode !== 'multiplayer' || !ndk) return; // Simplified guard
+        if (mode !== 'multiplayer' || !ndk || !isInitialTurnSyncd) { // Added !isInitialTurnSyncd
+            console.log(`[useGameLogic opponentEvents useEffect] Conditions not met for subscription. Mode: ${mode}, NDK: ${!!ndk}, InitialTurnSyncd: ${isInitialTurnSyncd}. Skipping.`);
+            return; 
+        }
+        
+        // Ensure isRelayPoolReady is checked AFTER isInitialTurnSyncd
+        // The original logic for isRelayPoolReady check is inside this block now.
 
         let poolPopulated = false;
         if (ndk.pool && ndk.pool.relays) {
@@ -522,7 +605,7 @@ export function useGameLogic({
         }
 
         // --- RAW NDK SUBSCRIPTION TEST FOR P1 --- 
-        if (mode === 'multiplayer' && ndk && isRelayPoolReady && baseFilterForOpponent) {
+        if (mode === 'multiplayer' && ndk && isRelayPoolReady && baseFilterForOpponent) { // isRelayPoolReady check is now implicitly after isInitialTurnSyncd
             console.log('[Client useGameLogic DEBUG P1] Attempting RAW NDK subscription with filter:', baseFilterForOpponent);
             const sub = ndk.subscribe(baseFilterForOpponent, { closeOnEose: false, groupable: false });
             
@@ -712,7 +795,7 @@ export function useGameLogic({
             // }
         // }); // END REMOVED forEach loop
     },
-    [mode, ndk, isRelayPoolReady, baseFilterForOpponent, physicsHandles, myPlayerIndex, opponentPubkey, activeGameSeed, shotTracerHandlerFunctions, setCurrentPlayerIndex, localPlayerPubkey, ABILITY_COST_HP, settings.MAX_ABILITIES_TOTAL, relayStatusMap]
+    [mode, ndk, isRelayPoolReady, baseFilterForOpponent, physicsHandles, myPlayerIndex, opponentPubkey, activeGameSeed, shotTracerHandlerFunctions, setCurrentPlayerIndex, localPlayerPubkey, ABILITY_COST_HP, settings.MAX_ABILITIES_TOTAL, relayStatusMap, isInitialTurnSyncd] // Added isInitialTurnSyncd to dependency array
 );
 
     // --- Player Action Handlers ---
