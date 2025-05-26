@@ -40,13 +40,19 @@ export function useGameNostrEvents({
 
     // Check relay pool readiness
     useEffect(() => {
-        if (!ndk?.pool?.relays) return;
+        if (!ndk) return; // Ensure NDK object exists first
         
         const checkPoolReady = () => {
-            const poolPopulated = ndk.pool!.relays.size > 0;
-            if (!isRelayPoolReady && poolPopulated) {
-                console.log('[useGameNostrEvents] NDK relay pool is now populated');
+            // Safer check for pool and relays, ensuring ndk.pool and ndk.pool.relays exist
+            const poolIsActuallyPopulated = ndk.pool && ndk.pool.relays && ndk.pool.relays.size > 0;
+            
+            if (!isRelayPoolReady && poolIsActuallyPopulated) {
+                console.log('[useGameNostrEvents] NDK relay pool is now populated and ready.');
                 setIsRelayPoolReady(true);
+            } else if (isRelayPoolReady && !poolIsActuallyPopulated) {
+                // Optional: Handle if pool becomes not populated after being ready (e.g. all relays disconnect)
+                // console.log('[useGameNostrEvents] NDK relay pool was ready, but seems to be not populated anymore.');
+                // setIsRelayPoolReady(false); // Consider if this state toggle is needed
             }
         };
         

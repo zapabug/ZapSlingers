@@ -162,7 +162,8 @@ export const useMatterPhysics = ({
         SHIP_RADIUS,
         SHIP_GRAVITY_CONSTANT,
         SPLITTER_FRAGMENT_RADIUS,
-        DEFAULT_FRICTION_AIR
+        DEFAULT_FRICTION_AIR,
+        PROJECTILE_TIMEOUT_MS
     } = localSettings;
 
     const SHIP_GRAVITY_RANGE_SQ = Math.pow(SHIP_RADIUS * SHIP_GRAVITY_RANGE_FACTOR, 2);
@@ -325,8 +326,8 @@ export const useMatterPhysics = ({
 
         // --- Timeout Check ---
         const projectileAge = Date.now() - (projectileBody.custom?.createdAt ?? Date.now());
-        if (projectileAge > 45000) { // 45 seconds timeout
-          console.log(`[Physics Update] Proj ${projectileBody.id} timed out.`);
+        if (PROJECTILE_TIMEOUT_MS && projectileAge > PROJECTILE_TIMEOUT_MS) { 
+          console.log(`[Physics Update] Proj ${projectileBody.id} timed out after ${PROJECTILE_TIMEOUT_MS}ms.`);
           bodiesToRemove.push(projectileBody);
         }
       }

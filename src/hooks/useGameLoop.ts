@@ -127,6 +127,7 @@ export function useGameLoop({
             turnManager.setTurn(startingPlayerIndex);
             if (gameActionsRef.current) {
                 gameActionsRef.current.setLocalPlayerProjectileActive(false);
+                gameActionsRef.current.resetForNewRound();
             }
         }
     }, [currentRound, score, settings.MAX_ROUNDS, gameRules, playerStateHook, onGameEnd, regenerateLevel, turnManager]);
@@ -137,16 +138,17 @@ export function useGameLoop({
         
         // Apply damage
         const damage = gameRules.calculateDamage(projectileType);
-        playerStateHook.applyDamage(hitPlayerIndex, damage);
+        // Capture the updated player states directly from applyDamage
+        const updatedPlayerStates = playerStateHook.applyDamage(hitPlayerIndex, damage);
         
         // Track if local player hit opponent
         if (firingPlayerIndex === myPlayerIndex && hitPlayerIndex !== myPlayerIndex) {
             lastShotDidHitOpponentRef.current = true;
         }
         
-        // Check for round winner
+        // Check for round winner using the updated states
         const roundWinner = gameRules.checkRoundWinner(
-            playerStateHook.playerStates,
+            updatedPlayerStates, // Use the directly updated states
             hitPlayerIndex,
             firingPlayerIndex,
             projectileType
@@ -202,6 +204,19 @@ export function useGameLoop({
         onPlayerHit: handlePlayerHitRef.current,
         onProjectileResolved: handleProjectileResolvedRef.current,
     });
+
+    // Effect to Reset Physics when Level Data Changes
+    useEffect(() => {
+        console.log('[useGameLoop] Physics Reset Effect Triggered. levelData:', levelData, 'physicsHandles:', !!physicsHandles, 'resetPhysics available:', !!physicsHandles?.resetPhysics);
+        // Ensure both levelData and the resetPhysics function are available
+        if (levelData && physicsHandles?.resetPhysics) {
+            console.log('[useGameLoop] Conditions met! Resetting physics engine with levelData:', levelData);
+            physicsHandles.resetPhysics(levelData);
+        } else {
+            console.log('[useGameLoop] Conditions NOT met for physics reset.');
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [levelData, physicsHandles?.resetPhysics]); // Depend on levelData and the resetPhysics function identity
 
     // Callbacks for useGameNostrEvents - must be defined before nostrEvents hook itself
     const handleOpponentFire = useCallback((event: import('../types/game').FireActionEvent) => {
@@ -275,19 +290,27 @@ export function useGameLoop({
 
     // Initial turn synchronization for multiplayer
     useEffect(() => {
-        if (mode === 'multiplayer' && !turnManager.isInitialTurnSyncd && nostrEventsRef.current?.isRelayPoolReady) {
+        // Original logic did not explicitly wait for isRelayPoolReady before this initial fetch,
+        // only that NDK instance and game parameters were available.
+        if (mode === 'multiplayer' && 
+            !turnManager.isInitialTurnSyncd && 
+            nostrEventsRef.current && // Ensure nostrEvents hook is initialized
+            ndk && activeGameSeed && localPlayerPubkey && opponentPubkey) { // Ensure NDK and game params are present, like original
+            
+            console.log('[useGameLoop] Attempting initial turn synchronization via fetchHistoricalFireEvents.');
             nostrEventsRef.current.fetchHistoricalFireEvents().then(eventCount => {
                 turnManager.determineInitialTurn(eventCount);
+            }).catch(error => {
+                console.error('[useGameLoop] Error during fetchHistoricalFireEvents for initial turn sync:', error);
+                // Fallback or error state? Original allowed game to proceed, potentially desynced.
+                // For now, marking as syncd to allow game to attempt to proceed.
+                turnManager.determineInitialTurn(0); // Or handle error more explicitly
             });
+        } else if (mode !== 'multiplayer' && !turnManager.isInitialTurnSyncd) {
+            // For non-multiplayer, mark sync as done if not already
+            turnManager.determineInitialTurn(0); // Effectively sets turn to P0 and marks syncd
         }
-    }, [mode, turnManager, nostrEventsRef]);
-
-    // Reset physics when level data changes
-    useEffect(() => {
-        if (levelData && physicsHandles?.resetPhysics) {
-            physicsHandles.resetPhysics(levelData);
-        }
-    }, [levelData, physicsHandles]);
+    }, [mode, turnManager, nostrEventsRef, ndk, activeGameSeed, localPlayerPubkey, opponentPubkey]);
 
     // Clear shot tracer on new game
     useEffect(() => {

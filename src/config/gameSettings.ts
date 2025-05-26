@@ -61,6 +61,7 @@ export interface GameSettingsProfile {
     PROJECTILE_SPEED: number;              // Base speed of projectiles
     PROJECTILE_MASS: number;               // Mass of projectiles
     AIM_POWER_RATIO: number; // Multiplier for how much aim power affects projectile speed
+    PROJECTILE_TIMEOUT_MS: number;          // Timeout for projectiles in milliseconds
 }
 
 // --- Base Physics and Core Rules ---
@@ -90,6 +91,7 @@ const basePhysicsAndCore = {
     PROJECTILE_SPEED: 15,                // Default projectile speed
     PROJECTILE_MASS: 5,                    // Default projectile mass
     AIM_POWER_RATIO: 1.5, // Default: each unit of power adds 1.5 to speed
+    PROJECTILE_TIMEOUT_MS: 45000,          // Default projectile timeout in milliseconds
 };
 
 // --- Standard Level Generation Parameters ---

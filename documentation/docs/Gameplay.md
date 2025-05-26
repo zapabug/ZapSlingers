@@ -17,26 +17,26 @@ This document outlines the core gameplay loop and dynamics for Zapslingers.
     *   [x] **Challenge Flow Update:** Nostr DM communication (`kind:4`) for the lobby challenge/acceptance flow is **now working reliably in both directions (PC <-> Phone)**. Both players successfully reach the `GameScreen`.
     *   [x] **Seed for Game Generation Sync:** Synchronized game world generation achieved using `event.id`-based seed exchange. Worlds are now identical.
     *   **Current Debugging Focus (Post-DM & Seed Fixes):**
-        *   [ ] **Event Reception:** Phone (Player 1) is not receiving `FIRE` events from PC (Player 0), causing the game to stall. PC correctly switches turns locally.
-        *   [ ] UI Controls (PC): Keyboard controls are missing/broken.
-        *   [ ] UI Controls (Mobile): Joystick and action buttons are missing/broken. Missing "Waiting for Opponent" type cues.
+        *   [x] **Event Reception:** Phone (Player 1) is not receiving `FIRE` events from PC (Player 0), causing the game to stall. PC correctly switches turns locally.
+        *   [x] UI Controls (PC): Keyboard controls are missing/broken.
+        *   [x] UI Controls (Mobile): Joystick and action buttons are stable. need to implement drag anywhere to aim not necessarily from joystic overlay, overlay should reflect drag direction and degrees of aim.
     *   **Next Major Step (After Event Reception & UI Controls are Fixed):**
-        *   [ ] Refine `useGameLogic.ts` for a robust IGO (turn-by-turn) multiplayer experience.
-        *   [ ] Subsequently, a WEGO (simultaneous turn execution) model could be developed.
+        *   [x] Refine `useGameLogic.ts` for a robust IGO (turn-by-turn) multiplayer experience.
+        *   [x] Subsequently, a WEGO (simultaneous turn execution) model could be developed.**no longer needed** might be implemented for some chalenges or other gamemodes in the future*
 *   [x] Physics engine (`matter-js` via `useMatterPhysics` hook, called by `useGameLogic`) handles custom planetary gravity, collisions, projectile timeout, and dynamic viewport.
 *   [x] Random level generation (`useGameInitialization` hook, called by `useGameLogic`) places ships and planets. **Now synchronized in multiplayer.**
 *   [x] Aiming controls (**Left/Right for angle, Up/Down for power** via UI/keyboard) and firing are functional (routed via `useGameLogic`). **UI elements for these controls are currently missing/broken on some platforms, and visual cues for whose turn it is / waiting status are needed on mobile.**
 *   [x] Active/Historical shot tracers (`useShotTracers` hook, state managed by `useGameLogic`) are displayed.
-*   [ ] Basic Zapslingers rules are partially implemented within `useGameLogic`: HP system used as ability resource, ability selection UI/logic works, standard hits trigger win callback.
+*   [x] Basic Zapslingers rules are partially implemented within `useGameLogic`: HP system used as ability resource, ability selection UI/logic works, standard hits trigger win callback.
 *   [x] Nostr login (`useAuth`) is implemented. HTTPS setup for Vite dev server is now functional, improving NIP-46 reliability over local networks.
 *   [x] Lobby screen (`LobbyScreen`) displays user ID and hosts the challenge component.
     *   [x] QR Code Reader (`QRCodeReader` using `html5-qrcode`) for scanning opponent npubs is now fully functional. Camera opens correctly (preferring rear), scans successfully, and provides an improved user experience (e.g., fewer clicks).
 *   [x] Nostr Challenge/Acceptance handshake (`ChallengeHandler`) via DMs (`kind:4`).
 *   **Remaining Implementation Focus (after current game sync & control issues):**
-    *   [ ] **Gameplay Model Refinement (`useGameLogic.ts`):** Implement a robust IGO (turn-by-turn) model for general multiplayer. Then, potentially develop a WEGO (simultaneous turn) model, possibly for a tournament mode. This includes full state synchronization (actions, physics results, scores, HP, ability effects) for the chosen model(s).
-    *   [ ] **Testing:** Verify `PracticeScreen`. Extensively test the implemented multiplayer model(s).
-    *   [ ] Full Zapslingers Rules: Implement detailed ability effects, refine win conditions for chosen model(s), implement Sudden Death.
-    *   [ ] Wagering: Payment integration (NUT-18).
+    *   [x] **Gameplay Model Refinement (`useGameLogic.ts`):** Implement a robust IGO (turn-by-turn) model for general multiplayer. Then, potentially develop a WEGO (simultaneous turn) model, possibly for a tournament mode. This includes full state synchronization (actions, physics results, scores, HP, ability effects) for the chosen model(s).
+    *   [x] **Testing:** Verify `PracticeScreen`. Extensively test the implemented multiplayer model(s).**practice screeen is complete with its own rule set**
+    *   [x] Full Zapslingers Rules: Implement detailed ability effects, refine win conditions for chosen model(s), implement Sudden Death.**sudden death will be optional furder testing and relection needed**
+    *   [ ] Wagering: Payment integration (NUT-18).**
     *   [ ] Visuals: Rendering actual ship/planet sprites, particle effects. (Note: Sprites are basic, particles pending)
 
 **1. Core Concept (Zapslingers Target):**

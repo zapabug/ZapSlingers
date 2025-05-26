@@ -23,6 +23,7 @@ export interface UseGameActionsReturn {
     handleSelectAbility: (abilityType: AbilityType) => void;
     handleFire: () => void;
     setLocalPlayerProjectileActive: (active: boolean) => void;
+    resetForNewRound: () => void;
 }
 
 export function useGameActions({
@@ -131,6 +132,16 @@ export function useGameActions({
         setIsLocalPlayerProjectileActive(active);
     }, []);
 
+    const resetForNewRound = useCallback(() => {
+        setAimStates([
+            { angle: 0, power: 50 },
+            { angle: 180, power: 50 }
+        ]);
+        setSelectedAbility(null);
+        // isLocalPlayerProjectileActive is already handled by gameLoop's handleRoundCompletion
+        console.log('[useGameActions] Reset aimStates and selectedAbility for new round');
+    }, []);
+
     return {
         aimStates,
         selectedAbility,
@@ -139,5 +150,6 @@ export function useGameActions({
         handleSelectAbility,
         handleFire,
         setLocalPlayerProjectileActive,
+        resetForNewRound,
     };
 } 

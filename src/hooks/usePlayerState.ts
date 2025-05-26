@@ -11,7 +11,7 @@ export interface UsePlayerStateProps {
 export interface UsePlayerStateReturn {
     playerStates: [PlayerState, PlayerState];
     applyAbilityCost: (playerIndex: 0 | 1, ability: AbilityType) => void;
-    applyDamage: (playerIndex: 0 | 1, damage: number) => void;
+    applyDamage: (playerIndex: 0 | 1, damage: number) => [PlayerState, PlayerState];
     resetPlayerStatesForNewRound: () => void;
     setPlayerVulnerability: (playerIndex: 0 | 1, isVulnerable: boolean) => void;
     useAbility: (playerIndex: 0 | 1, ability: AbilityType) => boolean; // Returns true if ability was used
@@ -46,7 +46,8 @@ export function usePlayerState({ settings }: UsePlayerStateProps): UsePlayerStat
         });
     }, [ABILITY_COST_HP, MAX_ABILITIES_TOTAL]);
 
-    const applyDamage = useCallback((playerIndex: 0 | 1, damage: number) => {
+    const applyDamage = useCallback((playerIndex: 0 | 1, damage: number): [PlayerState, PlayerState] => {
+        let newStatesTuple: [PlayerState, PlayerState] | null = null;
         setPlayerStates(prev => {
             const newStates = [...prev] as [PlayerState, PlayerState];
             const playerState = newStates[playerIndex];
@@ -59,9 +60,19 @@ export function usePlayerState({ settings }: UsePlayerStateProps): UsePlayerStat
             };
             
             console.log(`[usePlayerState] Applied ${damage} damage to P${playerIndex}. New HP: ${newHp}`);
+            newStatesTuple = newStates;
             return newStates;
         });
-    }, []);
+        if (!newStatesTuple) {
+            console.warn('[usePlayerState] applyDamage: newStatesTuple was not set. This might indicate an issue.');
+            const currentHp = playerStates[playerIndex].hp;
+            const calculatedNewHp = Math.max(0, currentHp - damage);
+            const defensiveStates = [...playerStates] as [PlayerState, PlayerState];
+            defensiveStates[playerIndex] = {...defensiveStates[playerIndex], hp: calculatedNewHp };
+            return defensiveStates;
+        }
+        return newStatesTuple;
+    }, [playerStates]);
 
     const resetPlayerStatesForNewRound = useCallback(() => {
         setPlayerStates([
