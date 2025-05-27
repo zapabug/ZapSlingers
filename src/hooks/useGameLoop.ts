@@ -171,7 +171,6 @@ export function useGameLoop({
             playerStateHook.resetPlayerStatesForNewRound();
             turnManager.setTurn(startingPlayerIndex);
             if (gameActionsRef.current) {
-                gameActionsRef.current.setLocalPlayerProjectileActive(false);
                 gameActionsRef.current.resetForNewRound();
             }
         }
@@ -208,11 +207,15 @@ export function useGameLoop({
     const handleProjectileResolved = useCallback((path: ProjectilePathData, firedByPlayerIndex: 0 | 1) => {
         console.log(`[useGameLoop] handleProjectileResolved: P${firedByPlayerIndex}'s shot resolved.`);
         
-        // Mark projectile as no longer active
-        if ((mode === 'multiplayer' && firedByPlayerIndex === myPlayerIndex) || 
-            (mode === 'practice' && firedByPlayerIndex === turnManager.currentPlayerIndex)) {
-            if (gameActionsRef.current) {
-                gameActionsRef.current.setLocalPlayerProjectileActive(false);
+        if (gameActionsRef.current) {
+            if (mode === 'multiplayer') {
+                // In multiplayer, only affect the local player's projectile active state
+                if (firedByPlayerIndex === myPlayerIndex) {
+                    gameActionsRef.current.setProjectileActiveState(myPlayerIndex, false);
+                }
+            } else { 
+                // In practice or custom mode, the projectile belongs to the player who fired it
+                gameActionsRef.current.setProjectileActiveState(firedByPlayerIndex, false);
             }
         }
         

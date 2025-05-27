@@ -127,7 +127,7 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
           className="absolute text-black text-xl font-bold pointer-events-none select-none"
           style={{ textShadow: '5px 5px 5px rgba(245, 241, 241, 0.7)' }}
         >
-          {Math.round(currentAngle)}°
+          {Math.round(currentAngle)}
         </div>
       </div>
 

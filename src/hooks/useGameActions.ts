@@ -18,11 +18,11 @@ export interface UseGameActionsProps {
 export interface UseGameActionsReturn {
     aimStates: [{ angle: number; power: number }, { angle: number; power: number }];
     selectedAbility: AbilityType | null;
-    isLocalPlayerProjectileActive: boolean;
+    isProjectileActive: [boolean, boolean];
     handleAimChange: (aim: { angle: number; power: number }) => void;
     handleSelectAbility: (abilityType: AbilityType) => void;
     handleFire: () => void;
-    setLocalPlayerProjectileActive: (active: boolean) => void;
+    setProjectileActiveState: (playerIndex: 0 | 1, active: boolean) => void;
     resetForNewRound: () => void;
 }
 
@@ -42,7 +42,7 @@ export function useGameActions({
         { angle: 180, power: 50 }
     ]);
     const [selectedAbility, setSelectedAbility] = useState<AbilityType | null>(null);
-    const [isLocalPlayerProjectileActive, setIsLocalPlayerProjectileActive] = useState(false);
+    const [isProjectileActive, setIsProjectileActive] = useState<[boolean, boolean]>([false, false]);
 
     const handleAimChange = useCallback((aim: { angle: number; power: number }) => {
         const playerIndex = mode === 'practice' ? currentPlayerIndex : myPlayerIndex;
@@ -91,10 +91,8 @@ export function useGameActions({
 
         const firingPlayerIndex = mode === 'practice' ? currentPlayerIndex : myPlayerIndex;
 
-        // Check if projectile is already active
-        if (isLocalPlayerProjectileActive && 
-            ((mode === 'multiplayer' && firingPlayerIndex === myPlayerIndex) || 
-             (mode === 'practice' && firingPlayerIndex === currentPlayerIndex))) {
+        // Check if projectile is already active for the firing player
+        if (isProjectileActive[firingPlayerIndex]) {
             console.warn(`[useGameActions] Attempted to fire while projectile is already active for P${firingPlayerIndex}`);
             return;
         }
@@ -117,8 +115,12 @@ export function useGameActions({
         // Clear ability selection
         setSelectedAbility(null);
         
-        // Mark projectile as active
-        setIsLocalPlayerProjectileActive(true);
+        // Mark projectile as active for the firing player
+        setIsProjectileActive(prev => {
+            const newStates = [...prev] as [boolean, boolean];
+            newStates[firingPlayerIndex] = true;
+            return newStates;
+        });
         
         // Notify parent component
         if (onFire) {
@@ -126,11 +128,15 @@ export function useGameActions({
         }
         
         console.log(`[useGameActions] Fired for P${firingPlayerIndex} with aim ${JSON.stringify(currentAim)} and ability ${currentAbility || 'none'}`);
-    }, [mode, myPlayerIndex, currentPlayerIndex, isLocalPlayerProjectileActive, aimStates, selectedAbility, playerStates, ABILITY_COST_HP, physicsHandles, onFire]);
+    }, [mode, myPlayerIndex, currentPlayerIndex, isProjectileActive, aimStates, selectedAbility, playerStates, ABILITY_COST_HP, physicsHandles, onFire, setIsProjectileActive]);
 
-    const setLocalPlayerProjectileActive = useCallback((active: boolean) => {
-        setIsLocalPlayerProjectileActive(active);
-    }, []);
+    const setProjectileActiveState = useCallback((playerIndex: 0 | 1, active: boolean) => {
+        setIsProjectileActive(prev => {
+            const newStates = [...prev] as [boolean, boolean];
+            newStates[playerIndex] = active;
+            return newStates;
+        });
+    }, [setIsProjectileActive]);
 
     const resetForNewRound = useCallback(() => {
         setAimStates([
@@ -138,18 +144,18 @@ export function useGameActions({
             { angle: 180, power: 50 }
         ]);
         setSelectedAbility(null);
-        // isLocalPlayerProjectileActive is already handled by gameLoop's handleRoundCompletion
-        console.log('[useGameActions] Reset aimStates and selectedAbility for new round');
-    }, []);
+        setIsProjectileActive([false, false]);
+        console.log('[useGameActions] Reset aimStates, selectedAbility, and isProjectileActive for new round');
+    }, [setIsProjectileActive]);
 
     return {
         aimStates,
         selectedAbility,
-        isLocalPlayerProjectileActive,
+        isProjectileActive,
         handleAimChange,
         handleSelectAbility,
         handleFire,
-        setLocalPlayerProjectileActive,
+        setProjectileActiveState,
         resetForNewRound,
     };
 } 

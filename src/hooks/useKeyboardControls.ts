@@ -55,11 +55,11 @@ export function useKeyboardControls({
                 preventDefault = true;
                 break;
             case 'ArrowDown': // Power DOWN
-                newPower = Math.max(0, power - 5); // Use ref value
+                newPower = Math.max(0, power - 2.5); // Changed from 5 to 2.5
                 preventDefault = true;
                 break;
             case 'ArrowUp': // Power UP
-                newPower = Math.min(100, power + 5); // Use ref value
+                newPower = Math.min(100, power + 2.5); // Changed from 5 to 2.5
                 preventDefault = true;
                 break;
             case ' ': // Spacebar for Fire
