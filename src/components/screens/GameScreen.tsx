@@ -183,6 +183,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 onAimChange={handleAimChange}
                 onAimStart={() => setIsJoystickActive(true)}
                 onAimEnd={() => setIsJoystickActive(false)}
+                isAimingActive={isJoystickActive}
             />
         </div>
       )}

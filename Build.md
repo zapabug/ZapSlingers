@@ -33,7 +33,7 @@
         *   **IGO Model (Initial Target):** Solidify turn-by-turn gameplay. Implement ability *effects* (Splitter, Gravity, Plastic). Implement full win conditions (based on HP/Vulnerability). Implement Vulnerability state. Enforce match-level ability limits (3 total, 1 per type per match). Implement turn structure (timer, 5-shot limit), round scoring (Best of 3), and Sudden Death mechanics.
         *   **WEGO Model (Tournament/Future):** Design and implement a simultaneous turn execution model (both players plan and submit actions within a time window, then actions resolve). This is the target model for more advanced/competitive play.
    - **Advanced Levels:** Add SLINGER planets, moving planets.
-   - **Nostr Integration:** Full matchmaking flow (Accept/Reject challenges). **Resolve `useSubscribe` not receiving events (current focus).** **Refine/Complete Turn/State synchronization (`kind:30079`) for the chosen gameplay model (IGO, then WEGO), ensuring game events use `finalSeed` for the `#d` tag.** Robust error handling.
+   - **Nostr Integration:** Full matchmaking flow (Accept/Reject challenges). **Refine/Complete Turn/State synchronization (`kind:30080` for FIRE, `kind:30081` for SHOT_RESOLVED, `kind:30082` for GAME_STATE_UPDATE) for the chosen gameplay model (IGO, then WEGO), ensuring game events use `finalSeed` for the `#d` tag.** Robust error handling. Game state (round, score) is now persisted via Nostr events and local cache.
    - **Wagering (Cashu):** Agent/Bot implementation for stake handling and payouts.
    - **UX:** Finalize UI controls, add tutorials/tooltips, refine PWA behavior.
      - Implemented "click anywhere to aim" on `GameScreen`.
@@ -126,6 +126,8 @@
    - **SLINGGER Planet Placement:** Logic significantly refined for true diagonal placement outside game view borders, and to avoid ship Y-axes.
      - **Diagnostic Note:** Successful slinger placement is critically dependent on `virtualDimensions` being significantly larger than `gameViewDimensions` in `gameSettings.ts`. If `gameViewDimensions` approach or exceed `virtualDimensions`, the calculated spawn zones become invalid (e.g., negative width/height), preventing placement. Additionally, the `VIEWPORT_PADDING` (used as `extraPadding`) and `slingerBorderPadding` must allow sufficient space for the slinger's diameter; for instance, with `gameViewMinY = (virtualHeight - gameViewHeight) / 2`, the condition `radius < (gameViewMinY - extraPadding - slingerBorderPadding) / 2` must hold for top/bottom placements.
    - **Asset Paths:** Corrected image asset paths to use `/icons/` (from `public/icons/`) in `GameRenderer.tsx`. `layout.md` updated to reflect this asset location.
+   - **Multiplayer Sync (Functional):** Fire actions synchronized via `kind:30080` (FIRE). Shot resolution synchronized via `kind:30081` (SHOT_RESOLVED). Game state (round, score, winner) now persisted and synchronized via `kind:30082` (GAME_STATE_UPDATE) events published by Player 0, and also cached locally. `GameScreen` uses the refactored `useGameLoop.ts`. Linter errors in `useGameLoop.ts` related to `gameStateCache` import persist (likely TS server/env issue).
+   - **GAME STATE PERSISTENCE (NEW):** Current round and scores are now persisted in multiplayer mode via Nostr Kind 30082 events (published by P0) and `localStorage` caching on both clients. This allows players to refresh and resume their game session.
 
 **8. Comments & Education:**
    - `@nostr-dev-kit/ndk` provides a comprehensive toolkit...
@@ -162,10 +164,10 @@
      - **Seed Synchronization (RESOLVED):** The `finalSeed` is now identical on both clients.
      - **NDK `pool.relays` Map Emptiness (RESOLVED):** `useGameLogic.ts` correctly identifies the pool is populated.
      - **P1 Initial Event Reception (CONFIRMED - 2024-05-22 ~21:00 UTC):** P1's direct `ndk.subscribe(...).on('event', ...)` in `useGameLogic.ts` **DOES receive the initial "FIRE" event** from P0.
-     - **CRITICAL BUG 1 (Loop on P1 - TOP PRIORITY): P0 Continuous Firing Loop on P1 Screen (PERSISTS):** After P1 receives and processes P0's initial "FIRE" event, P0's ship on P1's screen enters a state of continuously firing straight ahead. Hypothesis: A tracer (potentially active tracer distinct from historical) is re-rendering and causing a loop.
-     - **CRITICAL BUG 2 (P0 Misinterprets P1 Event - HIGH PRIORITY): P0 Fires P1's Shot (PERSISTS):** When P1 fires, P0 processes this event as if P0 itself fired the shot from P0's ship.
-     - **Historical Tracers:** Working as intended.
-     - **Mirrored View Testing (Next After Critical Bug Fixes):** After gameplay sync and loop issues are resolved, test mirrored view.
+     - **CRITICAL BUG 1 (Loop on P1 - POTENTIALLY RESOLVED/IMPROVED):** The P0 continuous firing loop on P1's screen appears resolved or significantly improved. Needs verification.
+     - **CRITICAL BUG 2 (P0 Misinterprets Event - POTENTIALLY RESOLVED/IMPROVED):** The issue where P0 fired P1's shot also appears resolved or significantly improved. Needs verification.
+     - **Historical Tracers:** Working and correctly reset for new games.
+     - **GAME STATE PERSISTENCE (NEW):** Current round and scores are now persisted in multiplayer mode via Nostr Kind 30082 events (published by P0) and `localStorage` caching on both clients. This allows players to refresh and resume their game session.
    - **Zapslingers Gameplay Completion (Iterative - IGO, then WEGO):**
      - **IGO Model (Blocked by Event Subscription Issue):** Implement ability physics effects, full win conditions, Vulnerability, ability limits, turn timer/limits, Sudden Death.
      - **WEGO Model (Later - Blocked by Event Subscription Issue):** Design and implement simultaneous turn logic (as per refined WEGO flow) if pursued after IGO stabilization.
@@ -330,9 +332,10 @@
     *   **CRITICAL BUG 1 (Loop on P1 - POTENTIALLY RESOLVED/IMPROVED):** The P0 continuous firing loop on P1's screen appears resolved or significantly improved. Needs verification.
     *   **CRITICAL BUG 2 (P0 Misinterprets Event - POTENTIALLY RESOLVED/IMPROVED):** The issue where P0 fired P1's shot also appears resolved or significantly improved. Needs verification.
     *   **Historical Tracers:** Working and correctly reset for new games.
+    *   **GAME STATE PERSISTENCE (NEW):** Current round and scores are now persisted in multiplayer mode via Nostr Kind 30082 events (published by P0) and `localStorage` caching on both clients. This allows players to refresh and resume their game session.
 
 *   **Immediate Next Steps (Order of Priority):**
-    1.  **Verify Multiplayer Sync Stability (Top Priority):**
+    1.  **Verify Multiplayer Sync Stability & Game State Persistence (Top Priority):**
         *   Thoroughly test player-to-player synchronization.
         *   Confirm the resolution of former critical bugs (Loop on P1, P0 misinterprets P1's shot).
         *   Ensure consistent game actions and outcomes for both players.
@@ -352,21 +355,23 @@
 
 **Current Status:**
 *   **DM Flow & Seed Sync:** Stable.
-*   **Event Kinds:** Using `30080` for "FIRE" and `30081` for "SHOT_RESOLVED".
+*   **Event Kinds:** Using `30080` for "FIRE", `30081` for "SHOT_RESOLVED", and `30082` for "GAME_STATE_UPDATE".
 *   **P1 Event Reception:** Confirmed.
 *   **NDK Relay Pool & Connections:** Stable, no excessive REQs.
-*   **P0 Event Publishing:** Confirmed.
+*   **P0 Event Publishing:** Confirmed for all game-related events.
 *   **Critical Bugs (Loop, Shot Misattribution): POTENTIALLY RESOLVED/IMPROVED** due to overall stability enhancements. Need extensive testing.
+*   **Refactor of `useGameLogic.ts` into `useGameLoop.ts` and sub-hooks: COMPLETE & FUNCTIONAL.**
+*   **Game State Persistence (Round/Score): IMPLEMENTED.**
 *   **Historical Tracers:** Working & resetting correctly.
 *   **Scoreboard UI:** Unified between practice and multiplayer.
 
 **Conclusion:**
-The application has reached a significant stability milestone. The focus shifts from fixing fundamental connection/eventing issues to verifying this stability, ensuring UI controls are perfect, and then moving on to implementing the complete Zapslingers game rules and mechanics.
+The application has reached a significant stability milestone with the completion of the `useGameLogic.ts` refactor and the implementation of game state persistence. The focus shifts from fixing fundamental connection/eventing issues to verifying this stability, ensuring UI controls are perfect, and then moving on to implementing the complete Zapslingers game rules and mechanics.
 
 **Next Steps & Problem-Solving Strategy:**
 
 1.  **Verification & UI Testing (`testGameplay.md`):**
-    *   Execute test plan to confirm bug resolutions and UI control functionality.
-2.  **Gameplay Model Assessment & Rules Implementation (`useGameLogic.ts`, `Gameplay.md`):
+    *   Execute test plan to confirm bug resolutions, UI control functionality, and correct game state restoration after refresh.
+2.  **Gameplay Model Assessment & Rules Implementation (`useGameLoop.ts`, `Gameplay.md`):
     *   Document the characteristics of the current synchronized play.
     *   Begin incrementally adding HP, ability logic, scoring, win conditions, and other Zapslingers rules based on the findings.

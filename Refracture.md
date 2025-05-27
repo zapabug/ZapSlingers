@@ -92,9 +92,9 @@ Beyond refactoring individual large components, the following general strategies
     *   **Strategy:** Decompose this very large hook into multiple smaller, focused hooks to handle distinct responsibilities: Nostr event communication, player state, turn management, game rules, and user actions. The original `useGameLogic.ts` will become a core orchestrator (`useGameLoop.ts`).
     *   **Sub-tasks & New Hooks:**
         *   **1. Create `src/hooks/useGameNostrEvents.ts`:**
-            *   **Responsibility:** All Nostr-related communication for game events (sending/receiving FIRE, SHOT_RESOLVED, GAME_OVER, SUDDEN_DEATH_CHOICE).
-            *   **Inputs:** `ndk`, `opponentPubkey`, `activeGameSeed`, `localPlayerPubkey`, `onOpponentEventCallback`, `settings`.
-            *   **Key Functions:** `publishFireEvent`, `publishShotResolvedEvent`, `publishGameOverEvent`, `publishSuddenDeathChoiceEvent`, manages event subscriptions and history fetching.
+            *   **Responsibility:** All Nostr-related communication for game events. This includes sending/receiving FIRE (Kind 30080), SHOT_RESOLVED (Kind 30081), and GAME_STATE_UPDATE (Kind 30082 for round/score/winner persistence). Manages event subscriptions and history fetching for these events.
+            *   **Inputs:** `ndk`, `opponentPubkey`, `activeGameSeed`, `localPlayerPubkey`, callback props for received events (`onOpponentFire`, `onOpponentShotResolved`, `onGameStateUpdateReceived`).
+            *   **Key Functions:** `publishFireEvent`, `publishShotResolvedEvent`, `publishGameStateUpdateEvent`, `fetchLatestGameState`, `fetchHistoricalFireEvents`. (Note: `publishGameOverEvent` might be redundant if covered by `GameStateUpdateEvent`).
         *   **2. Create `src/hooks/usePlayerState.ts`:**
             *   **Responsibility:** Manage HP, used abilities, and vulnerability for both players.
             *   **Inputs:** `initialSettings`.
@@ -116,7 +116,7 @@ Beyond refactoring individual large components, the following general strategies
             *   **Key Functions:** `handleAimChange`, `handleSelectAbility`, `handleFire` (simplified).
         *   **6. Refactor `useGameLogic.ts` into `src/hooks/useGameLoop.ts` (Core Orchestrator):**
             *   **Responsibility:** Initialize and integrate all the new hooks (`usePlayerState`, `useTurnManager`, `useGameNostrEvents`, `useGameActions`, `useGameRules`), plus existing `useShotTracers` and `useMatterPhysics` (via props).
-            *   Manages overall game flow (rounds, score), handles projectile impacts, calls `onGameEnd`.
+            *   Manages overall game flow (rounds, score), including persisting and restoring round/score via `localStorage` and `useGameNostrEvents` (for multiplayer). Handles projectile impacts, calls `onGameEnd`.
             *   Retains states like `levelData`, `score`, `currentRound`.
     *   **Testing:** Each new hook should be testable in isolation.
 *   [ ] `src/hooks/useAuth.ts` (474 lines) - Review if refactoring is beneficial.

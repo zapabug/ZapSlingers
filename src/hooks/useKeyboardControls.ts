@@ -47,11 +47,11 @@ export function useKeyboardControls({
         // Controls
         switch (event.key) {
             case 'ArrowLeft': // Angle LEFT
-                newAngle = (angle - 5 + 360) % 360; // Use ref value
+                newAngle = (angle - 2.5 + 360) % 360; // Changed from 5 to 2.5
                 preventDefault = true;
                 break;
             case 'ArrowRight': // Angle RIGHT
-                newAngle = (angle + 5) % 360; // Use ref value
+                newAngle = (angle + 2.5) % 360; // Changed from 5 to 2.5
                 preventDefault = true;
                 break;
             case 'ArrowDown': // Power DOWN

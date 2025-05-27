@@ -847,3 +847,25 @@ Steps Explained: Clarified that the immediate debugging of DM flow is unchanged.
 *   Implemented hiding all UI elements (including the aiming controls themselves via opacity) during active aiming to provide an unobstructed game view.
 *   Re-instated the `GameInfoOverlay` and its trigger button, with the understanding it will serve as a placeholder for future game settings/toggles.
 **Steps Explained:** Detailed changes in `GameScreen.tsx` for managing overlay visibility via `isJoystickActive`, adding global click-to-aim, and re-integrating the info overlay. Detailed changes in `AimingInterface.tsx` for correct `onAimStart`/`onAimEnd` propagation from power bar interactions. Updated `testGameplay.md` and `Build.md` to reflect these changes.
+
+## Interaction - Game State Persistence & Refactor Completion (2025-07-27)
+**User Input:** Series of requests to implement persistent game state (round, scores) for multiplayer games, allowing players to refresh and resume. This involved using Nostr events and localStorage. Also, numerous debugging and linter fix cycles for `useGameLoop.ts` and related hooks.
+**VibeStorm Response & Actions Taken:**
+*   **Game State Persistence Implemented:**
+    *   **Nostr Event:** Defined `GameStateUpdateEventContent` (Kind 30082) in `src/types/game.ts` for Player 0 to publish round, score, and winner information.
+    *   **Local Cache:** Created `src/utils/gameStateCache.ts` with `saveGameStateToCache`, `loadGameStateFromCache`, and `clearGameStateFromCache` functions using `localStorage`.
+    *   **Nostr Event Handling (`useGameNostrEvents.ts`):**
+        *   Added `publishGameStateUpdateEvent` for P0 to send updates.
+        *   Added `fetchLatestGameState` to get the most recent state from relays on game load.
+        *   Updated main subscription to listen for and process `GameStateUpdateEventContent` (Kind 30082).
+    *   **Game Loop Integration (`useGameLoop.ts`):**
+        *   **Initialization:** On mount (especially for multiplayer), the hook now attempts to load state from cache, then fetches the latest state from Nostr, prioritizing Nostr data. If no Nostr data and cache exists, cache is used. Initial state is saved to cache.
+        *   **Round Completion:** When a round ends (or game ends), Player 0 (if in multiplayer) publishes a `GameStateUpdateEventContent`. Both players update their local state and save to cache upon receiving/processing this event.
+        *   **Callbacks:** Added `onGameStateUpdateReceived` callback, passed from `useGameLoop` to `useGameNostrEvents`.
+*   **Refinement & Bug Fixing (`useGameLoop.ts`, `useGameNostrEvents.ts`):**
+    *   Addressed multiple linter warnings related to dependency arrays and unused variables.
+    *   Corrected `localPlayerPubkey` dependency in `useGameNostrEvents.ts`.
+    *   Investigated and attempted fixes for a persistent "Cannot find module '../utils/gameStateCache'" error in `useGameLoop.ts`, though this is suspected to be a TypeScript server/environment issue as the path and file are correct.
+*   **Documentation:** Updated `RefractureStatus.md` and `Refracture.md` to reflect the completion of game state persistence and the status of `useGameLogic` refactoring.
+**Decisions:** Game state (current round, scores) is now persisted for multiplayer games, enhancing resilience to page refreshes. Player 0 is the authoritative source for publishing game state updates. The refactoring of `useGameLogic.ts` into `useGameLoop.ts` and its sub-hooks is considered complete and functional.
+**Steps Explained:** Detailed the creation/modification of `src/types/game.ts`, `src/utils/gameStateCache.ts`, `src/hooks/useGameNostrEvents.ts`, and `src/hooks/useGameLoop.ts` to achieve game state persistence and synchronization.

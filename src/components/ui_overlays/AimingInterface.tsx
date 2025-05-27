@@ -6,6 +6,7 @@ interface AimingInterfaceProps {
   currentPower: number;
   onAimStart?: () => void;
   onAimEnd?: () => void;
+  isAimingActive?: boolean;
 }
 
 const AimingInterface: React.FC<AimingInterfaceProps> = ({ 
@@ -13,11 +14,13 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
   currentAngle,
   currentPower,
   onAimStart,
-  onAimEnd
+  onAimEnd,
+  isAimingActive
 }) => {
-  const joystickRef = useRef<HTMLDivElement>(null);
-  const knobRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const compassRef = useRef<HTMLDivElement>(null);
+  const [isDraggingInternally, setIsDraggingInternally] = useState(false);
+
+  const isEffectivelyDragging = isAimingActive || isDraggingInternally;
 
   type DragEvent = globalThis.MouseEvent | globalThis.TouchEvent;
 
@@ -31,20 +34,21 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
   };
 
   const handleDragStart = useCallback((event: React.MouseEvent | React.TouchEvent) => {
-    setIsDragging(true);
+    setIsDraggingInternally(true);
     onAimStart?.();
     event.preventDefault();
+    event.stopPropagation();
   }, [onAimStart]);
 
   const handleWindowDragMove = useCallback((event: DragEvent) => {
-    if (!isDragging || !joystickRef.current || !knobRef.current) return;
-    
-    const rect = joystickRef.current.getBoundingClientRect();
+    if (!isEffectivelyDragging || !compassRef.current) return;
+
+    const rect = compassRef.current.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
 
     let clientX, clientY;
-    if (typeof TouchEvent !== 'undefined' && event instanceof TouchEvent) { 
+    if (typeof TouchEvent !== 'undefined' && event instanceof TouchEvent) {
       clientX = event.touches[0].clientX;
       clientY = event.touches[0].clientY;
     } else if (event instanceof MouseEvent) {
@@ -55,24 +59,15 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
     }
 
     const angleDeg = calculateAngle(clientX, clientY, centerX, centerY);
-    const angleRad = angleDeg * (Math.PI / 180);
-    const maxDist = rect.width / 2 - knobRef.current.offsetWidth / 2;
-    const knobX = Math.cos(angleRad) * maxDist;
-    const knobY = Math.sin(angleRad) * maxDist;
-
-    knobRef.current.style.transform = `translate(${knobX}px, ${knobY}px)`;
     onAimChange({ angle: angleDeg, power: currentPower });
 
-  }, [isDragging, onAimChange, currentPower]);
+  }, [isEffectivelyDragging, onAimChange, currentPower]);
 
   const handleWindowDragEnd = useCallback(() => {
-    if (!isDragging) return;
-    setIsDragging(false);
+    if (!isEffectivelyDragging) return;
+    setIsDraggingInternally(false);
     onAimEnd?.();
-    if (knobRef.current) {
-      knobRef.current.style.transform = `translate(0px, 0px)`;
-    }
-  }, [isDragging, onAimEnd]);
+  }, [isEffectivelyDragging, onAimEnd]);
 
   const powerBarRef = useRef<HTMLDivElement>(null);
   const handlePowerInteraction = useCallback((event: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
@@ -80,25 +75,24 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
     const rect = powerBarRef.current.getBoundingClientRect();
     let clientX: number;
 
-    if ('touches' in event) { // Touch event
+    if ('touches' in event) {
         clientX = event.touches[0].clientX;
-    } else { // Mouse event
+    } else {
         clientX = event.clientX;
     }
 
     const relativeX = clientX - rect.left;
-    let power = (relativeX / rect.width) * 100; // Power increases from left to right
-    power = Math.max(0, Math.min(100, Math.round(power))); // Clamp and round
+    let power = (relativeX / rect.width) * 100;
+    power = Math.max(0, Math.min(100, Math.round(power)));
 
-    // console.log(`[AimingInterface] Power bar interaction. X: ${relativeX.toFixed(1)}, Width: ${rect.width.toFixed(1)}, Calculated Power: ${power}`);
     onAimChange({ angle: currentAngle, power: power });
 
   }, [currentAngle, onAimChange]);
 
   useEffect(() => {
-    if (isDragging) {
+    if (isEffectivelyDragging) {
       window.addEventListener('mousemove', handleWindowDragMove);
-      window.addEventListener('touchmove', handleWindowDragMove);
+      window.addEventListener('touchmove', handleWindowDragMove, { passive: false });
       window.addEventListener('mouseup', handleWindowDragEnd);
       window.addEventListener('touchend', handleWindowDragEnd);
     }
@@ -109,31 +103,37 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
       window.removeEventListener('mouseup', handleWindowDragEnd);
       window.removeEventListener('touchend', handleWindowDragEnd);
     };
-  }, [isDragging, handleWindowDragMove, handleWindowDragEnd]);
+  }, [isEffectivelyDragging, handleWindowDragMove, handleWindowDragEnd]);
+
+  const compassRotationStyle = {
+    transform: `rotate(${currentAngle + 90}deg)`
+  };
 
   return (
-    <div className="flex flex-col items-center space-y-5">
+    <div className="flex flex-col items-center space-y-4">
       <div
-        ref={joystickRef}
-        className="w-28 h-28 bg-gray-800/50 rounded-full relative cursor-grab flex items-center justify-center touch-none"
+        ref={compassRef}
+        className="w-32 h-32 bg-transparent rounded-full relative cursor-grab flex items-center justify-center touch-none"
         onMouseDown={handleDragStart}
         onTouchStart={handleDragStart}
       >
+        <img 
+          src="/assets/aiminterface.png" 
+          alt="Aiming Compass"
+          className="w-full h-full"
+          style={compassRotationStyle}
+        />
         <div 
-          ref={knobRef}
-          className={`
-            w-7 h-7 bg-purple-500 rounded-full 
-            shadow-lg shadow-purple-500/50 ring-2 ring-purple-400/30 
-            pointer-events-none transition-transform duration-100 ease-linear
-            ${isDragging ? 'opacity-100' : 'opacity-40'}
-          `}
-          style={{ filter: 'blur(1px)' }}
-        ></div>
+          className="absolute text-black text-xl font-bold pointer-events-none select-none"
+          style={{ textShadow: '5px 5px 5px rgba(245, 241, 241, 0.7)' }}
+        >
+          {Math.round(currentAngle)}°
+        </div>
       </div>
 
       <div 
         ref={powerBarRef} 
-        className="w-full h-5 bg-gray-800/70 rounded-lg cursor-pointer relative overflow-hidden mt-2 mb-0.5"
+        className="w-full h-5 bg-gray-800/70 rounded-lg cursor-pointer relative overflow-hidden mt-1 mb-0"
         onMouseDown={(e) => { 
           onAimStart?.(); 
           handlePowerInteraction(e); 
@@ -145,12 +145,10 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
         onMouseUp={onAimEnd}
         onTouchEnd={onAimEnd}
         onMouseMove={(e) => { 
-          // Only call handlePowerInteraction if mouse button is pressed (dragging)
           if (e.buttons === 1) handlePowerInteraction(e); 
         }}
         onTouchMove={handlePowerInteraction}
       >
-        {/* Power Level Indicator - Horizontal with Stepped Color */}
         <div 
           className={`absolute top-0 left-0 h-full transition-all duration-100 ease-linear ${
             currentPower < 34 ? 'bg-green-500' :
@@ -159,7 +157,6 @@ const AimingInterface: React.FC<AimingInterfaceProps> = ({
           }`}
           style={{ width: `${currentPower}%` }}
         />
-        {/* Power Percentage Text */}
         <div className="absolute inset-0 flex items-center justify-center">
           <span className="text-xs font-bold text-white pointer-events-none select-none">
             {Math.round(currentPower)}%
