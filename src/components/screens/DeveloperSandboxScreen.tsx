@@ -1,8 +1,8 @@
 'use strict';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useRef } from 'react';
 import NDK from '@nostr-dev-kit/ndk';
 import GameRenderer from '../game/GameRenderer';
-import AimingInterface from '../ui_overlays/AimingInterface';
+import AimingInterface, { AimingInterfaceHandle } from '../ui_overlays/AimingInterface';
 import ActionButtons from '../ui_overlays/ActionButtons';
 import { useGameLogic } from '../../hooks/useGameLogic';
 import { sandboxSettings } from '../../config/gameSettings';
@@ -17,8 +17,13 @@ interface DeveloperSandboxScreenProps {
     onBackToMenu: () => void;
 }
 
-const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackToMenu, localPlayerPubkey = "sandbox-player" }) => {
-    const [isJoystickActive, setIsJoystickActive] = useState(false);
+const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackToMenu, localPlayerPubkey = "sandbox-player-0" }) => {
+    const [isDraggingOnGameArea, setIsDraggingOnGameArea] = useState(false);
+    const [isInteractingWithPowerBar, setIsInteractingWithPowerBar] = useState(false);
+    const [dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
+    const aimingInterfaceRef = useRef<AimingInterfaceHandle>(null);
+
+    const isActivelyAiming = isDraggingOnGameArea || isInteractingWithPowerBar;
 
     const handleGameEnd = useCallback((result: GameEndResult) => {
         console.log('[Sandbox] Game Over:', result);
@@ -43,23 +48,27 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
         settings: sandboxSettings,
         mode: 'practice',
         localPlayerPubkey: localPlayerPubkey,
+        opponentPubkey: "sandbox-player-1",
         onGameEnd: handleGameEnd,
     });
 
+    const currentAim = aimStates[currentPlayerIndex];
+    const activePlayerState = playerStates[currentPlayerIndex];
+
     useKeyboardControls({
-        isActive: true,
-        currentAngle: aimStates[0].angle,
-        currentPower: aimStates[0].power,
+        isActive: !isActivelyAiming,
+        currentAngle: currentAim.angle,
+        currentPower: currentAim.power,
         handleAimChange: handleAimChange,
         handleFire: handleFire,
         handleSelectAbility: handleSelectAbility,
     });
 
-    const isPlayer0Turn = currentPlayerIndex === 0;
-
     return (
         <div className="relative w-full h-dvh bg-gray-900 text-white overflow-hidden flex flex-col">
-            <div className={`flex-shrink-0 w-full flex justify-between items-center p-2 bg-gray-800 shadow-md z-20 transition-opacity duration-300 ${isJoystickActive && isPlayer0Turn ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+            <div className={`flex-shrink-0 w-full flex justify-between items-center p-2 bg-gray-800 shadow-md z-20 transition-opacity duration-300 ${
+                isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'
+            }`}>
                 <button
                     onClick={onBackToMenu}
                     className="px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-white font-semibold transition-colors duration-150"
@@ -75,9 +84,44 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
                 </div>
             </div>
 
-            <div className="relative flex-grow w-full h-full">
+            <div className="relative flex-grow w-full h-full"
+                onMouseDown={(e) => {
+                    if (!isActivelyAiming) {
+                        const startPoint = { x: e.clientX, y: e.clientY };
+                        setDragStartPoint(startPoint);
+                        setIsDraggingOnGameArea(true);
+                        aimingInterfaceRef.current?.initiateDragFromEvent(e, startPoint);
+                    }
+                }}
+                onTouchStart={(e) => {
+                    if (!isActivelyAiming && e.touches[0]) {
+                        const startPoint = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                        setDragStartPoint(startPoint);
+                        setIsDraggingOnGameArea(true);
+                        aimingInterfaceRef.current?.initiateDragFromEvent(e, startPoint);
+                    }
+                }}
+                onMouseUp={() => {
+                    if (isDraggingOnGameArea) {
+                        setIsDraggingOnGameArea(false);
+                        setDragStartPoint(null);
+                    }
+                }}
+                onTouchEnd={() => {
+                    if (isDraggingOnGameArea) {
+                        setIsDraggingOnGameArea(false);
+                        setDragStartPoint(null);
+                    }
+                }}
+                onTouchCancel={() => {
+                    if (isDraggingOnGameArea) {
+                        setIsDraggingOnGameArea(false);
+                        setDragStartPoint(null);
+                    }
+                }}
+            >
                 <div className="absolute inset-0 z-0 w-full h-full">
-                    {levelData && physicsHandles && lastShotTraces && aimStates && settings && (
+                    {levelData && physicsHandles && settings && (
                         <GameRenderer
                             physicsHandles={physicsHandles}
                             lastShotTraces={lastShotTraces}
@@ -93,35 +137,40 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
                     )}
                 </div>
 
-                {isPlayer0Turn && (
-                    <div className="absolute bottom-4 left-4 z-10 pointer-events-auto flex flex-col items-start max-w-xs">
-                        <AimingInterface
-                            currentAngle={aimStates[0].angle}
-                            currentPower={aimStates[0].power}
-                            onAimChange={handleAimChange}
-                            onAimStart={() => setIsJoystickActive(true)}
-                            onAimEnd={() => setIsJoystickActive(false)}
-                        />
-                    </div>
-                )}
+                <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start max-w-xs transition-opacity duration-100 ${
+                    isDraggingOnGameArea ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+                }`}>
+                    <AimingInterface
+                        ref={aimingInterfaceRef}
+                        currentAngle={currentAim.angle}
+                        currentPower={currentAim.power}
+                        onAimChange={handleAimChange}
+                        onAngleDragEnd={() => setIsDraggingOnGameArea(false)}
+                        onPowerInteractionStart={() => {
+                            if (!isDraggingOnGameArea) setIsInteractingWithPowerBar(true);
+                        }}
+                        onPowerInteractionEnd={() => setIsInteractingWithPowerBar(false)}
+                        isGameAreaDragging={isDraggingOnGameArea}
+                    />
+                </div>
 
-                {isPlayer0Turn && (
-                     <div className={`absolute bottom-4 right-4 z-10 flex flex-col items-end ${isJoystickActive ? 'hidden' : ''}`}>
-                        <ActionButtons
-                            onFire={handleFire}
-                            onAbilitySelect={handleSelectAbility}
-                            selectedAbility={selectedAbility}
-                            usedAbilities={playerStates[0].usedAbilities}
-                            currentHp={playerStates[0].hp}
-                            abilityCost={settings.ABILITY_COST_HP}
-                            maxAbilityUsesTotal={settings.MAX_ABILITIES_TOTAL}
-                            maxAbilityUsesPerType={settings.MAX_ABILITIES_PER_TYPE}
-                            disabled={false}
-                            availableAbilities={settings.AVAILABLE_ABILITIES}
-                            showTooltips={false}
-                        />
-                    </div>
-                )}
+                <div className={`absolute bottom-4 right-4 z-10 flex flex-col items-end transition-opacity duration-100 ${
+                    isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                }`}>
+                    <ActionButtons
+                        onFire={handleFire}
+                        onAbilitySelect={handleSelectAbility}
+                        selectedAbility={selectedAbility}
+                        usedAbilities={activePlayerState.usedAbilities}
+                        currentHp={activePlayerState.hp}
+                        abilityCost={settings.ABILITY_COST_HP}
+                        maxAbilityUsesTotal={settings.MAX_ABILITIES_TOTAL}
+                        maxAbilityUsesPerType={settings.MAX_ABILITIES_PER_TYPE}
+                        disabled={false}
+                        availableAbilities={settings.AVAILABLE_ABILITIES}
+                        showTooltips={false}
+                    />
+                </div>
             </div>
         </div>
     );

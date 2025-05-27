@@ -5,7 +5,11 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      fontFamily: {
+        'digital-display': ['Digital-Display', 'sans-serif'],
+      },
+    },
   },
   plugins: [],
 }

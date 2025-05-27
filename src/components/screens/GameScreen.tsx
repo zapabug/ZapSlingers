@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import GameRenderer from '../game/GameRenderer';
 import ActionButtons, { AbilityType } from '../ui_overlays/ActionButtons';
 import { PlayerHUD } from '../ui_overlays/PlayerHUD';
-import AimingInterface from '../ui_overlays/AimingInterface';
+import AimingInterface, { AimingInterfaceHandle } from '../ui_overlays/AimingInterface';
 import GameInfoOverlay from '../ui_overlays/GameInfoOverlay';
 import { useGameLogic } from '../../hooks/useGameLogic';
 import { GameSettingsProfile } from '../../config/gameSettings';
@@ -47,8 +47,13 @@ const GameScreen: React.FC<GameScreenProps> = ({
   }
   // --- END NDK INSTANCE CHECK ---
 
-  const [isJoystickActive, setIsJoystickActive] = useState(false);
+  const [isDraggingOnGameArea, setIsDraggingOnGameArea] = useState(false);
+  const [isInteractingWithPowerBar, setIsInteractingWithPowerBar] = useState(false);
   const [isInfoOverlayOpen, setIsInfoOverlayOpen] = useState(false);
+  const aimingInterfaceRef = useRef<AimingInterfaceHandle>(null);
+  const [dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
+
+  const isActivelyAiming = isDraggingOnGameArea || isInteractingWithPowerBar;
 
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -96,19 +101,19 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
   // --- Initialize Keyboard Controls for Aiming and Firing ---
   useKeyboardControls({
-    isActive: isMyTurn, // Only active if it's the local player's turn
+    isActive: isMyTurn && !isActivelyAiming,
     currentAngle: currentAim.angle,
     currentPower: currentAim.power,
     handleAimChange: handleAimChange,
     handleFire: handleFire,
-    handleSelectAbility: handleSelectAbility, // Pass this down even if abilities also handled below
+    handleSelectAbility: handleSelectAbility,
   });
   // --- End Keyboard Controls ---
 
   // Keyboard controls for abilities
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!isMyTurn) return;
+      if (!isMyTurn || isActivelyAiming) return;
       let abilityToSelect: AbilityType | null = null;
       switch (event.key.toLowerCase()) {
         case 'a': abilityToSelect = 'splitter'; break;
@@ -122,7 +127,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isMyTurn, handleSelectAbility, settings.AVAILABLE_ABILITIES]);
+  }, [isMyTurn, handleSelectAbility, settings.AVAILABLE_ABILITIES, isActivelyAiming]);
 
   if (!physicsHandles) {
     return <div className="w-full h-full flex items-center justify-center">Initializing Physics...</div>;
@@ -133,9 +138,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
       {/* Top-Left Info Button */}
       <button
           onClick={() => {
-            if (!isJoystickActive) setIsInfoOverlayOpen(true);
+            if (!isActivelyAiming) setIsInfoOverlayOpen(true);
           }}
-          className={`absolute top-2 left-2 z-20 px-2 py-1 rounded text-lg font-bold text-white bg-black/30 hover:bg-black/50 transition-opacity duration-100 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+          className={`absolute top-2 left-2 z-20 px-2 py-1 rounded text-lg font-bold text-white bg-black/30 hover:bg-black/50 transition-opacity duration-100 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
           aria-label="Game Information"
       >
           i
@@ -144,20 +149,20 @@ const GameScreen: React.FC<GameScreenProps> = ({
       {/* Top-Right Close Button */}
       <button
           onClick={onQuit}
-          className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 transition-opacity duration-100 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+          className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 transition-opacity duration-100 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
           aria-label="Back to Menu"
       >
           X
       </button>
 
       {/* Top-Center Score/Round Display */}
-      <div className={`absolute top-2 left-1/2 transform -translate-x-1/2 z-20 flex items-center space-x-4 px-3 py-1 bg-black/30 rounded transition-opacity duration-100 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+      <div className={`absolute top-2 left-1/2 transform -translate-x-1/2 z-20 flex items-center space-x-4 px-3 py-1 bg-black/30 rounded transition-opacity duration-100 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
           <span className="text-sm font-semibold text-yellow-300">Round: {gameLogic.currentRound} / {settings.MAX_ROUNDS}</span>
           <span className="text-sm font-semibold text-yellow-300">Score: {gameLogic.score[0]} - {gameLogic.score[1]}</span>
       </div>
 
       {/* Player HUDs */}
-      <div className={`absolute top-0 left-8 w-1/3 z-10 p-2 transition-opacity duration-100 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-75'}`}>
+      <div className={`absolute top-0 left-8 w-1/3 z-10 p-2 transition-opacity duration-100 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-75'}`}>
         <PlayerHUD 
             pubkey={player0Pubkey} 
             currentHp={playerStates[0].hp} 
@@ -165,7 +170,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
             isPlayer1={true}
             ndk={ndk} />
       </div>
-      <div className={`absolute top-0 right-8 w-1/3 z-10 p-2 flex justify-end transition-opacity duration-75 ${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-75'}`}>
+      <div className={`absolute top-0 right-8 w-1/3 z-10 p-2 flex justify-end transition-opacity duration-75 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-75'}`}>
         <PlayerHUD 
             pubkey={player1Pubkey} 
             currentHp={playerStates[1].hp} 
@@ -174,26 +179,32 @@ const GameScreen: React.FC<GameScreenProps> = ({
             ndk={ndk} />
       </div>
 
-      {/* Aiming Interface container - becomes transparent but remains interactive when aiming */}
+      {/* Aiming Interface container */}
       {isMyTurn && (
-        <div className={`absolute bottom-4 left-4 z-10 pointer-events-auto flex flex-col items-start w-auto max-w-sm md:max-w-md lg:max-w-lg px-0 transition-opacity duration-100 opacity-100`}>
+        <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start w-auto max-w-sm md:max-w-md lg:max-w-lg px-0 transition-opacity duration-100 ${
+            isDraggingOnGameArea ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+          }`}>
             <AimingInterface
+                ref={aimingInterfaceRef}
                 currentAngle={currentAim.angle}
                 currentPower={currentAim.power}
                 onAimChange={handleAimChange}
-                onAimStart={() => setIsJoystickActive(true)}
-                onAimEnd={() => setIsJoystickActive(false)}
-                isAimingActive={isJoystickActive}
+                onAngleDragEnd={() => setIsDraggingOnGameArea(false)}
+                onPowerInteractionStart={() => {
+                  if (!isDraggingOnGameArea) {
+                    setIsInteractingWithPowerBar(true);
+                  }
+                }}
+                onPowerInteractionEnd={() => setIsInteractingWithPowerBar(false)}
+                isGameAreaDragging={isDraggingOnGameArea}
             />
         </div>
       )}
 
       {/* Action Buttons Area / Waiting Message */}
-      <div className={`absolute bottom-0 right-4 z-10 flex justify-end p-4 transition-opacity duration-100 ${isMyTurn && isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+      <div className={`absolute bottom-0 right-4 z-10 flex justify-end p-4 transition-opacity duration-100 ${isMyTurn && isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
         {isMyTurn ? (
-          // Controls for my turn (ActionButtons)
-          // This inner div ensures ActionButtons are only shown if not actively aiming
-          <div className={`${isJoystickActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}> 
+          <div className={`${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}> 
             {(showPlayer0Controls || showPlayer1Controls) && (
               <ActionButtons
                 onFire={handleFire}
@@ -205,30 +216,64 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 maxAbilityUsesTotal={settings.MAX_ABILITIES_TOTAL}
                 maxAbilityUsesPerType={settings.MAX_ABILITIES_PER_TYPE}
                 availableAbilities={settings.AVAILABLE_ABILITIES}
-                disabled={false} // Already guarded by isMyTurn block
+                disabled={false}
                 showTooltips={false}
               />
             )}
           </div>
         ) : (
-          // Message for opponent's turn
           <div className="text-center text-gray-200 bg-black/75 p-3 rounded-lg shadow-md">
             Waiting for opponent...
           </div>
         )}
       </div>
 
-      {/* Game Renderer - handles click to start aiming */}
+      {/* Game Renderer - handles click/touch to start aiming */}
       <div 
         className="absolute inset-0 z-0 flex"
         onMouseDown={(e) => {
-          // Prevent starting aim if clicking on an already interactive element (like a button if it was visible)
-          if (e.target !== e.currentTarget) return;
-          if (isMyTurn && !isJoystickActive) setIsJoystickActive(true);
+          if (isMyTurn && !isActivelyAiming) {
+            const startPoint = { x: e.clientX, y: e.clientY };
+            setDragStartPoint(startPoint);
+            setIsDraggingOnGameArea(true);
+            aimingInterfaceRef.current?.initiateDragFromEvent(e, startPoint);
+          }
         }}
         onTouchStart={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (isMyTurn && !isJoystickActive) setIsJoystickActive(true);
+          if (isMyTurn && !isActivelyAiming) {
+            if (e.touches[0]) {
+              const startPoint = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+              setDragStartPoint(startPoint);
+              setIsDraggingOnGameArea(true);
+              aimingInterfaceRef.current?.initiateDragFromEvent(e, startPoint);
+            }
+          }
+        }}
+        onMouseUp={() => {
+          if (isDraggingOnGameArea) {
+            setIsDraggingOnGameArea(false);
+            setDragStartPoint(null);
+          }
+        }}
+        onMouseLeave={() => {
+          if (isDraggingOnGameArea) {
+            // User dragged off screen, treat as drag end for game area
+            // AimingInterface window listeners will handle the actual aim update end via onAngleDragEnd
+            // setIsDraggingOnGameArea(false); // This will be handled by onAngleDragEnd
+            // setDragStartPoint(null);
+          }
+        }}
+        onTouchEnd={() => {
+          if (isDraggingOnGameArea) {
+            setIsDraggingOnGameArea(false);
+            setDragStartPoint(null);
+          }
+        }}
+        onTouchCancel={() => {
+          if (isDraggingOnGameArea) {
+            setIsDraggingOnGameArea(false);
+            setDragStartPoint(null);
+          }
         }}
       >
         <GameRenderer 

@@ -3,6 +3,13 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Digital-Display';
+  src: url('/fonts/digital_display.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
 /* Suggest landscape mode on portrait orientation - REMOVED */
 /*
 @media (orientation: portrait) {
@@ -30,7 +37,7 @@
 */
 
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: 'Digital-Display', system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
