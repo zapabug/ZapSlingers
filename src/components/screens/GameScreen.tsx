@@ -51,7 +51,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const [isInteractingWithPowerBar, setIsInteractingWithPowerBar] = useState(false);
   const [isInfoOverlayOpen, setIsInfoOverlayOpen] = useState(false);
   const aimingInterfaceRef = useRef<AimingInterfaceHandle>(null);
-  const [dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
+  const [, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
 
   const isActivelyAiming = isDraggingOnGameArea || isInteractingWithPowerBar;
 
@@ -182,7 +182,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
       {/* Aiming Interface container */}
       {isMyTurn && (
         <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start w-auto max-w-sm md:max-w-md lg:max-w-lg px-0 transition-opacity duration-100 ${
-            isDraggingOnGameArea ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+            isDraggingOnGameArea ? 'opacity-20 pointer-events-none' : 'opacity-100 pointer-events-none'
           }`}>
             <AimingInterface
                 ref={aimingInterfaceRef}
@@ -204,7 +204,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
       {/* Action Buttons Area / Waiting Message */}
       <div className={`absolute bottom-0 right-4 z-10 flex justify-end p-4 transition-opacity duration-100 ${isMyTurn && isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
         {isMyTurn ? (
-          <div className={`${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}> 
+          <div className={`${isActivelyAiming ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}> 
             {(showPlayer0Controls || showPlayer1Controls) && (
               <ActionButtons
                 onFire={handleFire}

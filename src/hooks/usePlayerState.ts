@@ -15,10 +15,11 @@ export interface UsePlayerStateReturn {
     resetPlayerStatesForNewRound: () => void;
     setPlayerVulnerability: (playerIndex: 0 | 1, isVulnerable: boolean) => void;
     useAbility: (playerIndex: 0 | 1, ability: AbilityType) => boolean; // Returns true if ability was used
+    setPlayerProgressState: (playerIndex: 0 | 1, progress: import('../types/game').PlayerGameProgressState) => void;
 }
 
 export function usePlayerState({ settings }: UsePlayerStateProps): UsePlayerStateReturn {
-    const { MAX_HP, ABILITY_COST_HP, MAX_ABILITIES_TOTAL } = settings;
+    const { MAX_HP, ABILITY_COST_HP } = settings;
 
     const [playerStates, setPlayerStates] = useState<[PlayerState, PlayerState]>([
         { hp: MAX_HP, usedAbilities: new Set(), isVulnerable: false },
@@ -33,7 +34,8 @@ export function usePlayerState({ settings }: UsePlayerStateProps): UsePlayerStat
             const newHp = Math.max(0, playerState.hp - ABILITY_COST_HP);
             const newUsedAbilities = new Set(playerState.usedAbilities);
             newUsedAbilities.add(ability);
-            const newVulnerable = newUsedAbilities.size >= MAX_ABILITIES_TOTAL;
+            const VULNERABILITY_THRESHOLD = 2;
+            const newVulnerable = newUsedAbilities.size >= VULNERABILITY_THRESHOLD;
             
             newStates[playerIndex] = {
                 hp: newHp,
@@ -41,10 +43,10 @@ export function usePlayerState({ settings }: UsePlayerStateProps): UsePlayerStat
                 isVulnerable: newVulnerable,
             };
             
-            console.log(`[usePlayerState] Applied ability cost to P${playerIndex}. New HP: ${newHp}, Vulnerable: ${newVulnerable} (Limit: ${MAX_ABILITIES_TOTAL})`);
+            console.log(`[usePlayerState] Applied ability cost to P${playerIndex}. New HP: ${newHp}, Vulnerable: ${newVulnerable} (Threshold: ${VULNERABILITY_THRESHOLD})`);
             return newStates;
         });
-    }, [ABILITY_COST_HP, MAX_ABILITIES_TOTAL]);
+    }, [ABILITY_COST_HP]);
 
     const applyDamage = useCallback((playerIndex: 0 | 1, damage: number): [PlayerState, PlayerState] => {
         let newStatesTuple: [PlayerState, PlayerState] | null = null;
@@ -107,6 +109,19 @@ export function usePlayerState({ settings }: UsePlayerStateProps): UsePlayerStat
         return true;
     }, [playerStates, ABILITY_COST_HP, applyAbilityCost]);
 
+    const setPlayerProgressState = useCallback((playerIndex: 0 | 1, progress: import('../types/game').PlayerGameProgressState) => {
+        setPlayerStates(prev => {
+            const newStates = [...prev] as [PlayerState, PlayerState];
+            newStates[playerIndex] = {
+                hp: progress.hp,
+                usedAbilities: new Set(progress.usedAbilities), // Deserialize array to Set
+                isVulnerable: progress.isVulnerable,
+            };
+            console.log(`[usePlayerState] Set player P${playerIndex} state from progress update: HP ${progress.hp}, Abilities Used ${progress.usedAbilities.length}, Vulnerable ${progress.isVulnerable}`);
+            return newStates;
+        });
+    }, [setPlayerStates]); // setPlayerStates is stable, so empty array or just setPlayerStates is fine.
+
     return {
         playerStates,
         applyAbilityCost,
@@ -114,5 +129,6 @@ export function usePlayerState({ settings }: UsePlayerStateProps): UsePlayerStat
         resetPlayerStatesForNewRound,
         setPlayerVulnerability,
         useAbility,
+        setPlayerProgressState,
     };
 } 

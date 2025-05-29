@@ -7,7 +7,11 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        'digital-display': ['Digital-Display', 'sans-serif'],
+        'segment16c': ['Segment16C', 'sans-serif'], // Added new font utility
+        // 'digital-display': ['Digital-Display', 'sans-serif'], // Commented out or remove old one
+      },
+      colors: {
+        // ... existing code ...
       },
     },
   },

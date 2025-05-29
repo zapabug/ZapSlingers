@@ -140,37 +140,37 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
                 <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start max-w-xs transition-opacity duration-100 ${
                     isDraggingOnGameArea ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
                 }`}>
-                    <AimingInterface
+                        <AimingInterface
                         ref={aimingInterfaceRef}
                         currentAngle={currentAim.angle}
                         currentPower={currentAim.power}
-                        onAimChange={handleAimChange}
+                            onAimChange={handleAimChange}
                         onAngleDragEnd={() => setIsDraggingOnGameArea(false)}
                         onPowerInteractionStart={() => {
                             if (!isDraggingOnGameArea) setIsInteractingWithPowerBar(true);
                         }}
                         onPowerInteractionEnd={() => setIsInteractingWithPowerBar(false)}
                         isGameAreaDragging={isDraggingOnGameArea}
-                    />
-                </div>
+                        />
+                    </div>
 
                 <div className={`absolute bottom-4 right-4 z-10 flex flex-col items-end transition-opacity duration-100 ${
                     isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'
                 }`}>
-                    <ActionButtons
-                        onFire={handleFire}
-                        onAbilitySelect={handleSelectAbility}
-                        selectedAbility={selectedAbility}
+                        <ActionButtons
+                            onFire={handleFire}
+                            onAbilitySelect={handleSelectAbility}
+                            selectedAbility={selectedAbility}
                         usedAbilities={activePlayerState.usedAbilities}
                         currentHp={activePlayerState.hp}
-                        abilityCost={settings.ABILITY_COST_HP}
-                        maxAbilityUsesTotal={settings.MAX_ABILITIES_TOTAL}
-                        maxAbilityUsesPerType={settings.MAX_ABILITIES_PER_TYPE}
-                        disabled={false}
-                        availableAbilities={settings.AVAILABLE_ABILITIES}
-                        showTooltips={false}
-                    />
-                </div>
+                            abilityCost={settings.ABILITY_COST_HP}
+                            maxAbilityUsesTotal={settings.MAX_ABILITIES_TOTAL}
+                            maxAbilityUsesPerType={settings.MAX_ABILITIES_PER_TYPE}
+                            disabled={false}
+                            availableAbilities={settings.AVAILABLE_ABILITIES}
+                            showTooltips={false}
+                        />
+                    </div>
             </div>
         </div>
     );

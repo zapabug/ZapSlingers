@@ -4,9 +4,9 @@
 @tailwind utilities;
 
 @font-face {
-  font-family: 'Digital-Display';
-  src: url('/fonts/digital_display.ttf') format('truetype');
-  font-weight: normal;
+  font-family: 'Segment16C';
+  src: url('/fonts/Segment16C Bold.ttf') format('truetype');
+  font-weight: bold;
   font-style: normal;
 }
 

@@ -27,7 +27,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
     const [showPracticeTooltips, setShowPracticeTooltips] = useState(true);
     const [isDraggingOnGameArea, setIsDraggingOnGameArea] = useState(false);
     const [isInteractingWithPowerBar, setIsInteractingWithPowerBar] = useState(false);
-    const [dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
+    const [, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
     const aimingInterfaceRef = useRef<AimingInterfaceHandle>(null);
 
     const isActivelyAiming = isDraggingOnGameArea || isInteractingWithPowerBar;
@@ -132,7 +132,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
             {/* Game Area Container (takes remaining space) - Now takes full height */}
             <div className="relative flex-grow w-full h-full">
                 {/* Player HUDs - Adjusted slightly */}
-                <div className={`absolute top-2 left-2 z-10 pointer-events-auto transition-opacity duration-300 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+                <div className={`absolute top-2 left-2 z-10 pointer-events-auto transition-opacity duration-300 ${isActivelyAiming ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
                     <PlayerHUD
                         pubkey={currentUser.pubkey} // Player 1 (local user)
                         currentHp={playerStates[0].hp} // Use index 0 state
@@ -141,7 +141,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                         ndk={ndk}
                     />
                 </div>
-                <div className={`absolute top-2 right-2 z-10 pointer-events-auto transition-opacity duration-300 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+                <div className={`absolute top-2 right-2 z-10 pointer-events-auto transition-opacity duration-300 ${isActivelyAiming ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
                     <PlayerHUD
                         pubkey={opponentPubkey} // Player 2 (use derived opponent pubkey)
                         currentHp={playerStates[1].hp} // Use index 1 state
@@ -202,7 +202,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                 {/* Bottom Control Area - Aiming (Always active for current player) */} 
                 {/* Container for AimingInterface, visibility controlled by isDraggingOnGameArea */}
                 <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start max-w-xs transition-opacity duration-100 ${
-                    isDraggingOnGameArea ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+                    isDraggingOnGameArea ? 'opacity-20 pointer-events-none' : 'opacity-100 pointer-events-auto'
                 }`}>
                     <AimingInterface
                         ref={aimingInterfaceRef} // Add ref
@@ -219,7 +219,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                 </div>
 
                 {/* Bottom Control Area - Actions/Fire */} 
-                <div className={`absolute bottom-4 right-4 z-10 flex flex-col items-end transition-opacity duration-100 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+                <div className={`absolute bottom-4 right-4 z-10 flex flex-col items-end transition-opacity duration-100 ${isActivelyAiming ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
                     <ActionButtons
                         selectedAbility={selectedAbility}
                         usedAbilities={activePlayerState.usedAbilities}

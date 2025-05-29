@@ -12,7 +12,7 @@ import { useGameNostrEvents } from './useGameNostrEvents';
 import { useShotTracers } from './useShotTracers';
 import { useMatterPhysics, MatterPhysicsHandles } from './useMatterPhysics';
 import NDK from '@nostr-dev-kit/ndk';
-import { saveGameStateToCache, loadGameStateFromCache, clearGameStateFromCache } from '../utils/gameStateCache';
+import { saveGameStateToCache, loadGameStateFromCache } from '../utils/gameStateCache';
 
 export interface UseGameLoopProps {
     settings: GameSettingsProfile;
@@ -125,18 +125,34 @@ export function useGameLoop({
             } // if gameResult.winnerIndex is null (draw), gameWinnerPubkeyForEvent remains undefined, which is correct for the type.
 
             if (mode === 'multiplayer' && myPlayerIndex === 0 && nostrEventsRef.current && activeGameSeed) {
+                // Construct player progress for publishing
+                const p0State = playerStateHook.playerStates[0];
+                const p1State = playerStateHook.playerStates[1];
+                const player0Progress = {
+                    hp: p0State.hp,
+                    usedAbilities: Array.from(p0State.usedAbilities),
+                    isVulnerable: p0State.isVulnerable,
+                };
+                const player1Progress = {
+                    hp: p1State.hp,
+                    usedAbilities: Array.from(p1State.usedAbilities),
+                    isVulnerable: p1State.isVulnerable,
+                };
+
                 const gameStateContent = {
                     // matchId: activeGameSeed, // Not needed here, publishGameStateUpdateEvent adds it
                     roundEnded: prevRound,
                     nextRound: prevRound, // Or prevRound + 1, indicates game is over past this round.
                     scoreP0: finalScoreToUse[0],
                     scoreP1: finalScoreToUse[1],
+                    player0Progress: player0Progress,
+                    player1Progress: player1Progress,
                     roundWinnerPubkey: roundWinnerPubkey, // Winner of the final round (can be string | undefined | null, ensure compatible)
                     gameWinnerPubkey: gameWinnerPubkeyForEvent, // Correctly string | undefined
                 };
                 nostrEventsRef.current.publishGameStateUpdateEvent(gameStateContent)
                     .catch(err => console.error("[useGameLoop] Error publishing final GameStateUpdate:", err));
-                saveGameStateToCache(activeGameSeed, prevRound, finalScoreToUse[0], finalScoreToUse[1]);
+                saveGameStateToCache(activeGameSeed, prevRound, finalScoreToUse[0], finalScoreToUse[1], player0Progress, player1Progress);
                 // Consider clearGameStateFromCache(activeGameSeed) here if desired after game over.
             }
             
@@ -153,18 +169,34 @@ export function useGameLoop({
             setCurrentRound(nextRound);
             // Score already set
             if (mode === 'multiplayer' && myPlayerIndex === 0 && nostrEventsRef.current && activeGameSeed) {
+                // Construct player progress for publishing (current state before reset for new round)
+                const p0State = playerStateHook.playerStates[0];
+                const p1State = playerStateHook.playerStates[1];
+                const player0Progress = {
+                    hp: p0State.hp,
+                    usedAbilities: Array.from(p0State.usedAbilities),
+                    isVulnerable: p0State.isVulnerable,
+                };
+                const player1Progress = {
+                    hp: p1State.hp,
+                    usedAbilities: Array.from(p1State.usedAbilities),
+                    isVulnerable: p1State.isVulnerable,
+                };
+                
                 const gameStateContent = {
                     // matchId: activeGameSeed, // Not needed here
                     roundEnded: prevRound,
                     nextRound: nextRound,
                     scoreP0: updatedScore[0],
                     scoreP1: updatedScore[1],
+                    player0Progress: player0Progress,
+                    player1Progress: player1Progress,
                     roundWinnerPubkey: roundWinnerPubkey, // ensure compatible (string | undefined | null)
                     gameWinnerPubkey: undefined, // Game not over yet, so explicitly undefined
                 };
                 nostrEventsRef.current.publishGameStateUpdateEvent(gameStateContent)
                     .catch(err => console.error("[useGameLoop] Error publishing GameStateUpdate for next round:", err));
-                saveGameStateToCache(activeGameSeed, nextRound, updatedScore[0], updatedScore[1]);
+                saveGameStateToCache(activeGameSeed, nextRound, updatedScore[0], updatedScore[1], player0Progress, player1Progress);
             }
 
             regenerateLevel();
@@ -207,7 +239,7 @@ export function useGameLoop({
     const handleProjectileResolved = useCallback((path: ProjectilePathData, firedByPlayerIndex: 0 | 1) => {
         console.log(`[useGameLoop] handleProjectileResolved: P${firedByPlayerIndex}'s shot resolved.`);
         
-        if (gameActionsRef.current) {
+            if (gameActionsRef.current) {
             if (mode === 'multiplayer') {
                 // In multiplayer, only affect the local player's projectile active state
                 if (firedByPlayerIndex === myPlayerIndex) {
@@ -275,6 +307,15 @@ export function useGameLoop({
         console.log('[useGameLoop] Received GameStateUpdate from P0:', gameState);
         setCurrentRound(gameState.nextRound);
         setScore([gameState.scoreP0, gameState.scoreP1]);
+
+        // Update player states if progress info is available
+        if (gameState.player0Progress) {
+            playerStateHook.setPlayerProgressState(0, gameState.player0Progress);
+        }
+        if (gameState.player1Progress) {
+            playerStateHook.setPlayerProgressState(1, gameState.player1Progress);
+        }
+
         saveGameStateToCache(activeGameSeed, gameState.nextRound, gameState.scoreP0, gameState.scoreP1);
 
         // Check for game over condition from the event
@@ -295,7 +336,7 @@ export function useGameLoop({
                 reason: 'score' 
             });
         }
-    }, [activeGameSeed, myPlayerIndex, opponentPubkey, localPlayerPubkey, onGameEnd, setCurrentRound, setScore]);
+    }, [activeGameSeed, myPlayerIndex, opponentPubkey, localPlayerPubkey, onGameEnd, setCurrentRound, setScore, playerStateHook]);
 
     // Callbacks for useGameNostrEvents - must be defined before nostrEvents hook itself
     const handleOpponentFire = useCallback((event: import('../types/game').FireActionEvent) => {
@@ -393,6 +434,14 @@ export function useGameLoop({
                 initialScoreP1 = cachedState.scoreP1;
                 setCurrentRound(initialRound);
                 setScore([initialScoreP0, initialScoreP1]);
+
+                // Restore player progress from cache if available
+                if (cachedState.player0Progress) {
+                    playerStateHook.setPlayerProgressState(0, cachedState.player0Progress);
+                }
+                if (cachedState.player1Progress) {
+                    playerStateHook.setPlayerProgressState(1, cachedState.player1Progress);
+                }
             }
 
             // 2. Fetch latest game state from Nostr (source of truth)
@@ -411,7 +460,16 @@ export function useGameLoop({
                 initialScoreP1 = latestNostrGameState.scoreP1;
                 setCurrentRound(initialRound);
                 setScore([initialScoreP0, initialScoreP1]);
-                saveGameStateToCache(activeGameSeed, initialRound, initialScoreP0, initialScoreP1);
+
+                // Restore player progress from fetched state
+                if (latestNostrGameState.player0Progress) {
+                    playerStateHook.setPlayerProgressState(0, latestNostrGameState.player0Progress);
+                }
+                if (latestNostrGameState.player1Progress) {
+                    playerStateHook.setPlayerProgressState(1, latestNostrGameState.player1Progress);
+                }
+                
+                saveGameStateToCache(activeGameSeed, initialRound, initialScoreP0, initialScoreP1, latestNostrGameState.player0Progress, latestNostrGameState.player1Progress);
 
                 if (latestNostrGameState.gameWinnerPubkey !== undefined) {
                     console.log('[useGameLoop] Game already ended per Nostr state.');
@@ -436,7 +494,9 @@ export function useGameLoop({
             } else if (!cachedState) {
                 // No Nostr state and no cache - brand new game, save defaults
                 console.log('[useGameLoop] New game: No cache, no Nostr state. Saving defaults.');
-                saveGameStateToCache(activeGameSeed, initialRound, initialScoreP0, initialScoreP1);
+                const defaultP0Progress: import('../types/game').PlayerGameProgressState = { hp: settings.MAX_HP, usedAbilities: [], isVulnerable: false };
+                const defaultP1Progress: import('../types/game').PlayerGameProgressState = { hp: settings.MAX_HP, usedAbilities: [], isVulnerable: false };
+                saveGameStateToCache(activeGameSeed, initialRound, initialScoreP0, initialScoreP1, defaultP0Progress, defaultP1Progress);
             }
 
             if (gameAlreadyEnded) {
@@ -483,7 +543,7 @@ export function useGameLoop({
         }
     // Dependencies need to be carefully managed for this effect
     // eslint-disable-next-line react-hooks/exhaustive-deps 
-    }, [mode, ndk, activeGameSeed, localPlayerPubkey, opponentPubkey, nostrEventsRef.current, turnManager, myPlayerIndex, onGameEnd, setCurrentRound, setScore]);
+    }, [mode, ndk, activeGameSeed, localPlayerPubkey, opponentPubkey, nostrEventsRef.current, turnManager, myPlayerIndex, onGameEnd, setCurrentRound, setScore, playerStateHook]); // Added playerStateHook to dependency array of this useEffect for initializeMultiplayerGame
 
     // Clear shot tracer on new game
     useEffect(() => {

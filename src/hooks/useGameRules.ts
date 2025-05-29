@@ -115,8 +115,9 @@ export function useGameRules({ settings }: UseGameRulesProps): UseGameRulesRetur
     }, [MAX_HP]);
 
     const shouldPlayerBeVulnerable = useCallback((usedAbilitiesCount: number): boolean => {
-        return usedAbilitiesCount >= MAX_ABILITIES_TOTAL;
-    }, [MAX_ABILITIES_TOTAL]);
+        const VULNERABILITY_THRESHOLD = 2; // Player becomes vulnerable after using 2 or more abilities
+        return usedAbilitiesCount >= VULNERABILITY_THRESHOLD;
+    }, []);
 
     return {
         checkRoundWinner,

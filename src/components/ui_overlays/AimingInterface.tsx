@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, forwardRef, useImperativeHandle } from 'react';
+import OdometerDigit from './OdometerDigit';
 
 interface AimingInterfaceProps {
   onAimChange: (aim: { angle: number; power: number }) => void;
@@ -33,23 +34,6 @@ const AimingInterface = forwardRef<AimingInterfaceHandle, AimingInterfaceProps>(
   const isPowerBarDragging = useRef(false);
 
   type DragEvent = globalThis.MouseEvent | globalThis.TouchEvent;
-
-  const handleAngleDragStart = useCallback((event: React.MouseEvent | React.TouchEvent) => {
-    if (isGameAreaDragging) return; // Don't start if already dragging from game area
-
-    // Prevent default for touch to avoid scrolling, etc., and to ensure consistent event handling
-    // Check if defaultPrevented is not already true to avoid errors if parent already called it.
-    if (event.cancelable && !event.defaultPrevented) {
-        event.preventDefault();
-    }
-
-    setIsDraggingAngleInternally(true);
-    if (compassRef.current) {
-        const rect = compassRef.current.getBoundingClientRect();
-        angleCenterPointRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    }
-    // onPowerInteractionStart?.(); // Maybe a new prop like onAngleInteractionStart?
-  }, [isGameAreaDragging]);
 
   useImperativeHandle(ref, () => ({
     initiateDragFromEvent: (_event: React.MouseEvent | React.TouchEvent, initialDragCoords?: { x: number; y: number }) => {
@@ -161,15 +145,20 @@ const AimingInterface = forwardRef<AimingInterfaceHandle, AimingInterfaceProps>(
     transform: `rotate(${currentAngle + 90}deg)`
   };
 
+  // RE-ADDING Helper to format angle for 3-digit display
+  const formatAngleForDisplay = (angle: number): string[] => {
+    const roundedAngle = Math.round(angle);
+    const angleString = String(roundedAngle).padStart(3, '0');
+    return [angleString[0], angleString[1], angleString[2]];
+  };
+
+  const displayedAngleDigits = formatAngleForDisplay(currentAngle);
+
   return (
-    <div className={`flex flex-col items-center space-y-4`}>
+    <div className={`flex flex-col items-center space-y-4 pointer-events-none`}>
       <div
         ref={compassRef}
-        className={`w-32 h-32 bg-transparent rounded-full relative flex items-center justify-center touch-none ${
-          isGameAreaDragging ? 'opacity-0 pointer-events-none' : 'cursor-grab opacity-100'
-        }`}
-        onMouseDown={handleAngleDragStart}
-        onTouchStart={handleAngleDragStart}
+        className={`w-32 h-32 bg-transparent rounded-full relative flex items-center justify-center touch-none pointer-events-none ${isGameAreaDragging ? 'opacity-100' : 'opacity-100'}`}
       >
         <img 
           src="/assets/aiminterface.png" 
@@ -177,28 +166,39 @@ const AimingInterface = forwardRef<AimingInterfaceHandle, AimingInterfaceProps>(
           className="w-full h-full"
           style={compassRotationStyle}
         />
-        {/* Angle display with steampunk plaque */}
+        {/* Angle display - Digits directly on compass area, each with its own background */}
         <div 
-          className="absolute flex items-center justify-center"
-          // Centering the plaque; adjust as needed if plaque size varies
+          className="absolute flex items-center justify-center select-none"
         >
-          <div 
-            className="bg-yellow-700 border-0 border-yellow-900 rounded-md px-1 py-1 shadow-md pointer-events-none select-none"
-            style={{ backgroundColor: '#b87333', borderColor: '#804A1C' }} // Copper/DarkBronze
-          >
-            <span 
-              className="font-digital-display text-yellow-50 text-lg font-bold" // Light text on dark plaque, ADDED font-digital-display
-              style={{ textShadow: '1px 1px 1px rgba(0,0,0,0.7)'}}
-            >
-              {Math.round(currentAngle)}°
-            </span>
+          {/* This inner div is for grouping and applying flex to digits - reduced py */}
+          <div className="flex items-center justify-center px-1 py-0"> 
+            {displayedAngleDigits.map((digitChar, index) => {
+              const digitBlockStyle: React.CSSProperties = {
+                backgroundColor: '#b87333',
+                borderColor: '#804A1C',
+                borderWidth: '1px',
+                borderStyle: 'solid',
+                margin: '0 2px',
+                borderRadius: '2px',
+                textShadow: '1px 1px 1px rgba(0,0,0,0.5)',
+              };
+
+              return (
+                <OdometerDigit
+                  key={index}
+                  targetDigit={parseInt(digitChar, 10)}
+                  className="font-segment16c text-yellow-50 text-lg font-bold w-4 text-center py-0"
+                  blockStyle={digitBlockStyle}
+                />
+              );
+            })}
           </div>
         </div>
       </div>
 
       <div 
         ref={powerBarRef} 
-        className="w-full h-5 bg-gray-800/70 rounded-lg cursor-pointer relative overflow-hidden mt-1 mb-0"
+        className="w-full h-5 bg-gray-800/70 rounded-lg cursor-pointer relative overflow-hidden mt-1 mb-0 pointer-events-auto"
         onMouseDown={(e) => { 
           isPowerBarDragging.current = true;
           onPowerInteractionStart?.(); 
@@ -242,8 +242,8 @@ const AimingInterface = forwardRef<AimingInterfaceHandle, AimingInterfaceProps>(
         />
         <div className="absolute inset-0 flex items-center justify-center">
           <span 
-            className="font-digital-display text-xs font-bold text-amber-700 pointer-events-none select-none"
-            style={{ textShadow: '1px 1px 2px #000000A0' }}
+            className="font-segment16c text-xs font-bold text-yellow-50 select-none rounded-md px-1 shadow-sm"
+            style={{ backgroundColor: '#b87333', textShadow: '1px 1px 2px #000000A0' }}
           >
             {Math.round(currentPower)}%
           </span>

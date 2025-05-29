@@ -42,6 +42,13 @@ export interface ShotResolvedEvent {
 // Union type for Nostr game events (Kind 30079)
 export type GameNostrEventContent = FireActionEvent | ShotResolvedEvent;
 
+// New interface for persisting detailed player progress in GameStateUpdateEvent
+export interface PlayerGameProgressState {
+    hp: number;
+    usedAbilities: AbilityType[]; // Serialized from Set for JSON transport
+    isVulnerable: boolean;
+}
+
 // New event type for game state updates (round, score)
 export interface GameStateUpdateEventContent {
     type: 'gameStateUpdate'; // To distinguish from other potential content if kind 30082 is ever reused
@@ -51,6 +58,8 @@ export interface GameStateUpdateEventContent {
     nextRound: number;       // The round number that is about to start (or a marker for game over, e.g., MAX_ROUNDS + 1)
     scoreP0: number;         // Score of player 0
     scoreP1: number;         // Score of player 1
+    player0Progress?: PlayerGameProgressState; // Detailed state for player 0
+    player1Progress?: PlayerGameProgressState; // Detailed state for player 1
     roundWinnerPubkey?: string; // Pubkey of the player who won the round (optional)
     gameWinnerPubkey?: string;  // Pubkey of the player who won the game (optional)
 }
