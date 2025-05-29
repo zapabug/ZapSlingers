@@ -39,9 +39,9 @@
      - Implemented "click anywhere to aim" on `GameScreen`.
      - Implemented hiding all UI overlays (including aiming controls) when aiming is active (`isJoystickActive` state in `GameScreen`).
      - Re-added `GameInfoOverlay.tsx` and "i" button on `GameScreen` for future settings/info display, also hidden during active aiming.
-     - Replaced joystick with a visual rotating compass (using image asset) in `AimingInterface.tsx`, displaying the current angle numerically. Compass rotation snaps instantly.
+     - Replaced joystick with a visual rotating compass (using image asset) in `AimingInterface.tsx`, displaying the current angle numerically. Compass rotation snaps instantly. **Compass size now `w-[8.5rem] h-[8.5rem]`. Angle display uses `OdometerDigit` components (tuned to `DIGIT_HEIGHT_EM = 1.3`).**
      - Adjusted keyboard aiming increment from 5° to 2.5° per key press in `useKeyboardControls.ts`.
-   - **Testing:** Thorough testing, especially mobile login flows and multiplayer synchronization.
+   - **Testing:** Thorough testing, especially mobile login flows and multiplayer synchronization. **Current state: Generally working, needs further bug testing.**
 
 **3. Tech Stack:**
    - **Frontend Framework:** React (v18.3.1) with TypeScript (v5.6.2)
@@ -321,7 +321,7 @@
 
 ## V. Current Status & Next Steps
 
-**Last Updated:** May 23rd, 2024, 02:05 AM
+**Last Updated:** May 29, 2025, 02:00 AM
 
 *   **Current State:**
     *   Core single-player gameplay mechanics functional locally.
@@ -336,6 +336,12 @@
     *   **CRITICAL BUG 2 (P0 Misinterprets Event - POTENTIALLY RESOLVED/IMPROVED):** The issue where P0 fired P1's shot also appears resolved or significantly improved. Needs verification.
     *   **Historical Tracers:** Working and correctly reset for new games.
     *   **GAME STATE PERSISTENCE (NEW):** Current round and scores are now persisted in multiplayer mode via Nostr Kind 30082 events (published by P0) and `localStorage` caching on both clients. This allows players to refresh and resume their game session.
+    *   **Critical Bugs (Loop, Shot Misattribution): POTENTIALLY RESOLVED/IMPROVED** due to overall stability enhancements. Need extensive testing.
+    *   **Refactor of `useGameLogic.ts` into `useGameLoop.ts` and sub-hooks: COMPLETE & FUNCTIONAL.**
+    *   **Game State Persistence (Round/Score): IMPLEMENTED.**
+    *   **Historical Tracers:** Working & resetting correctly.
+    *   **Scoreboard UI:** Unified between practice and multiplayer.
+    *   **Aiming Interface:** Compass visual with odometer digits for angle, and larger compass size implemented. Generally working, further testing needed.
 
 *   **Immediate Next Steps (Order of Priority):**
     1.  **Verify Multiplayer Sync Stability & Game State Persistence (Top Priority):**
@@ -350,9 +356,9 @@
         *   Analyze the current gameplay feel (fast IGO vs. elements of WEGO).
         *   Based on this, plan and begin implementing the full Zapslingers ruleset: HP system, ability costs/effects, detailed win conditions, Vulnerability, turn structure (timers/shot limits), Sudden Death.
 
-## Current Build Focus & Debugging (As of May 23rd, 2024, 02:05 AM)
+## Current Build Focus & Debugging (As of May 29, 2025, 02:00 AM)
 
-**Primary Goal:** Verify the stability of the multiplayer experience and the resolution of previous critical bugs. Test UI controls thoroughly.
+**Primary Goal:** Verify the stability of the multiplayer experience and the resolution of previous critical bugs. Test UI controls thoroughly, including recent Aiming Interface changes.
 
 **Secondary Goal:** Assess the current gameplay model (IGO/WEGO feel) to inform the strategy for implementing the full Zapslingers ruleset.
 
@@ -367,14 +373,15 @@
 *   **Game State Persistence (Round/Score): IMPLEMENTED.**
 *   **Historical Tracers:** Working & resetting correctly.
 *   **Scoreboard UI:** Unified between practice and multiplayer.
+*   **Aiming Interface:** Updated with OdometerDigits and new compass size. Working as intended, needs further testing.
 
 **Conclusion:**
-The application has reached a significant stability milestone with the completion of the `useGameLogic.ts` refactor and the implementation of game state persistence. The focus shifts from fixing fundamental connection/eventing issues to verifying this stability, ensuring UI controls are perfect, and then moving on to implementing the complete Zapslingers game rules and mechanics.
+The application has reached a significant stability milestone with the completion of the `useGameLogic.ts` refactor and the implementation of game state persistence. The focus shifts from fixing fundamental connection/eventing issues to verifying this stability, ensuring UI controls (including recent Aiming Interface updates) are perfect, and then moving on to implementing the complete Zapslingers game rules and mechanics.
 
 **Next Steps & Problem-Solving Strategy:**
 
 1.  **Verification & UI Testing (`testGameplay.md`):**
-    *   Execute test plan to confirm bug resolutions, UI control functionality, and correct game state restoration after refresh.
+    *   Execute test plan to confirm bug resolutions, UI control functionality (including new Aiming Interface), and correct game state restoration after refresh.
 2.  **Gameplay Model Assessment & Rules Implementation (`useGameLoop.ts`, `Gameplay.md`):
     *   Document the characteristics of the current synchronized play.
     *   Begin incrementally adding HP, ability logic, scoring, win conditions, and other Zapslingers rules based on the findings.
@@ -478,63 +485,3 @@ The application has reached a significant stability milestone with the completio
     *   Replaced the default Vite icon with a new application icon (`icon.png`).
     *   Updated `index.html` to reference `/assets/icon.png`.
     *   Updated `
-
-## V. Current Status & Next Steps
-
-**Last Updated:** May 23rd, 2024, 02:05 AM
-
-*   **Current State:**
-    *   Core single-player gameplay mechanics functional locally.
-    *   Nostr NIP-07/NIP-46 login integrated (`useAuth`).
-    *   Lobby (`LobbyScreen.tsx`) and DM Challenge flow (`ChallengeHandler.tsx`) stable. Seed sync (`finalSeed`) for game world generation is working.
-    *   NDK singleton (`ndk.ts`, `useNDKInit.ts`) connects to relays; `pool.relays` map is correctly accessed.
-    *   Game event processing in `useGameLogic.ts` uses direct `ndk.subscribe(...).on('event', ...)`, removing `allGameEventsRaw` state.
-    *   **SCOREBOARD UI 통일:** Multiplayer scoreboard (`GameScreen.tsx`) now mirrors the practice mode's top-center display.
-    *   **MAJOR STABILITY IMPROVEMENT:** Fixes in `App.tsx` (stabilizing `onGameEnd` prop, resilient `GameScreen` mounting) and `useGameLogic.ts` (event handling, tracer resets) have significantly reduced component re-initializations and "too many concurrent REQs" errors. Multiplayer is much more stable.
-    *   **P1 Initial Event Reception CONFIRMED:** P1 client *does* receive "FIRE" events from P0.
-    *   **CRITICAL BUG 1 (Loop on P1 - POTENTIALLY RESOLVED/IMPROVED):** The P0 continuous firing loop on P1's screen appears resolved or significantly improved. Needs verification.
-    *   **CRITICAL BUG 2 (P0 Misinterprets Event - POTENTIALLY RESOLVED/IMPROVED):** The issue where P0 fired P1's shot also appears resolved or significantly improved. Needs verification.
-    *   **Historical Tracers:** Working and correctly reset for new games.
-    *   **GAME STATE PERSISTENCE (NEW):** Current round and scores are now persisted in multiplayer mode via Nostr Kind 30082 events (published by P0) and `localStorage` caching on both clients. This allows players to refresh and resume their game session.
-
-*   **Immediate Next Steps (Order of Priority):**
-    1.  **Verify Multiplayer Sync Stability & Game State Persistence (Top Priority):**
-        *   Thoroughly test player-to-player synchronization.
-        *   Confirm the resolution of former critical bugs (Loop on P1, P0 misinterprets P1's shot).
-        *   Ensure consistent game actions and outcomes for both players.
-    2.  **Verify UI Controls (High Priority):**
-        *   PC: Confirm keyboard controls for aiming, power, and abilities are functional.
-        *   Mobile: Confirm Joystick for aiming/power and Action Buttons for abilities are functional.
-        *   Ensure turn indicators and opponent waiting cues are clear.
-    3.  **Assess Current Gameplay Model & Plan Full Rules Implementation:**
-        *   Analyze the current gameplay feel (fast IGO vs. elements of WEGO).
-        *   Based on this, plan and begin implementing the full Zapslingers ruleset: HP system, ability costs/effects, detailed win conditions, Vulnerability, turn structure (timers/shot limits), Sudden Death.
-
-## Current Build Focus & Debugging (As of May 23rd, 2024, 02:05 AM)
-
-**Primary Goal:** Verify the stability of the multiplayer experience and the resolution of previous critical bugs. Test UI controls thoroughly.
-
-**Secondary Goal:** Assess the current gameplay model (IGO/WEGO feel) to inform the strategy for implementing the full Zapslingers ruleset.
-
-**Current Status:**
-*   **DM Flow & Seed Sync:** Stable.
-*   **Event Kinds:** Using `30080` for "FIRE", `30081` for "SHOT_RESOLVED", and `30082` for "GAME_STATE_UPDATE".
-*   **P1 Event Reception:** Confirmed.
-*   **NDK Relay Pool & Connections:** Stable, no excessive REQs.
-*   **P0 Event Publishing:** Confirmed for all game-related events.
-*   **Critical Bugs (Loop, Shot Misattribution): POTENTIALLY RESOLVED/IMPROVED** due to overall stability enhancements. Need extensive testing.
-*   **Refactor of `useGameLogic.ts` into `useGameLoop.ts` and sub-hooks: COMPLETE & FUNCTIONAL.**
-*   **Game State Persistence (Round/Score): IMPLEMENTED.**
-*   **Historical Tracers:** Working & resetting correctly.
-*   **Scoreboard UI:** Unified between practice and multiplayer.
-
-**Conclusion:**
-The application has reached a significant stability milestone with the completion of the `useGameLogic.ts` refactor and the implementation of game state persistence. The focus shifts from fixing fundamental connection/eventing issues to verifying this stability, ensuring UI controls are perfect, and then moving on to implementing the complete Zapslingers game rules and mechanics.
-
-**Next Steps & Problem-Solving Strategy:**
-
-1.  **Verification & UI Testing (`testGameplay.md`):**
-    *   Execute test plan to confirm bug resolutions, UI control functionality, and correct game state restoration after refresh.
-2.  **Gameplay Model Assessment & Rules Implementation (`useGameLoop.ts`, `Gameplay.md`):
-    *   Document the characteristics of the current synchronized play.
-    *   Begin incrementally adding HP, ability logic, scoring, win conditions, and other Zapslingers rules based on the findings.

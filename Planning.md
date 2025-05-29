@@ -708,3 +708,11 @@ Steps Explained: Clarified that the immediate debugging of DM flow is unchanged.
     *   Modified the angle adjustment for `ArrowLeft` and `ArrowRight` from `5` degrees to `2.5` degrees per key press for finer control.
 **Decisions:** The aiming interface now uses a rotating compass image with a numerical angle display. "Click anywhere to aim" is functional with this new interface. Keyboard aiming precision has been increased. The compass rotation snaps instantly to avoid undesirable CSS transition behavior.
 **Steps Explained:** Detailed modifications to `AimingInterface.tsx` for the new compass visual and interaction logic, including rotation and text display. Explained changes in `GameScreen.tsx` to pass the aiming state. Showed modifications in `useKeyboardControls.ts` for the new aiming increment.
+
+## Interaction - OdometerDigits & Compass Sizing (May 29, 2025, 02:00 AM)
+**User Input:** Fine-tuning of `OdometerDigit.tsx` display (settled on `DIGIT_HEIGHT_EM = 1.3` for now). Adjusted compass size in `AimingInterface.tsx` to `w-[8.5rem] h-[8.5rem]`. User reports these are working as intended but require further testing.
+**VibeStorm Response & Actions Taken:**
+*   **`OdometerDigit.tsx`:** The `DIGIT_HEIGHT_EM` was adjusted by the user to `1.3` and this value is currently in use. The component structure was previously modified to separate border styles from the viewport to correctly calculate height. The aim is to have digits settle cleanly.
+*   **`AimingInterface.tsx`:** The main compass `div` was resized from `w-32 h-32` to `w-[8.5rem] h-[8.5rem]` using Tailwind's arbitrary value syntax.
+**Decisions:** Current odometer digit styling (`DIGIT_HEIGHT_EM = 1.3`) and compass size (`w-[8.5rem] h-[8.5rem]`) are considered functionally acceptable for now.
+**Steps Explained:** Documented the user's adjustment to `DIGIT_HEIGHT_EM` in `OdometerDigit.tsx` and the resize of the compass in `AimingInterface.tsx`. Noted that further bug testing is the next step for these components.

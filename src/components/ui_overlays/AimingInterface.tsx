@@ -158,7 +158,7 @@ const AimingInterface = forwardRef<AimingInterfaceHandle, AimingInterfaceProps>(
     <div className={`flex flex-col items-center space-y-4 pointer-events-none`}>
       <div
         ref={compassRef}
-        className={`w-32 h-32 bg-transparent rounded-full relative flex items-center justify-center touch-none pointer-events-none ${isGameAreaDragging ? 'opacity-100' : 'opacity-100'}`}
+        className={`w-[8.5rem] h-[8.5rem] bg-transparent rounded-full relative flex items-center justify-center touch-none pointer-events-none ${isGameAreaDragging ? 'opacity-100' : 'opacity-100'}`}
       >
         <img 
           src="/assets/aiminterface.png" 
@@ -198,7 +198,7 @@ const AimingInterface = forwardRef<AimingInterfaceHandle, AimingInterfaceProps>(
 
       <div 
         ref={powerBarRef} 
-        className="w-full h-5 bg-gray-800/70 rounded-lg cursor-pointer relative overflow-hidden mt-1 mb-0 pointer-events-auto"
+        className="w-full h-5 bg-gray-800 rounded-lg cursor-pointer relative overflow-hidden mt-1 mb-0 pointer-events-auto"
         onMouseDown={(e) => { 
           isPowerBarDragging.current = true;
           onPowerInteractionStart?.(); 
@@ -234,16 +234,16 @@ const AimingInterface = forwardRef<AimingInterfaceHandle, AimingInterfaceProps>(
       >
         <div 
           className={`absolute top-0 left-0 h-full transition-all duration-100 ease-linear ${
-            currentPower < 34 ? 'bg-green-500' :
-            currentPower < 67 ? 'bg-yellow-500' :
+            currentPower < 34 ? 'bg-green-600' :
+            currentPower < 67 ? 'bg-orange-500' :
             'bg-red-600'
           }`}
           style={{ width: `${currentPower}%` }}
         />
         <div className="absolute inset-0 flex items-center justify-center">
           <span 
-            className="font-segment16c text-xs font-bold text-yellow-50 select-none rounded-md px-1 shadow-sm"
-            style={{ backgroundColor: '#b87333', textShadow: '1px 1px 2px #000000A0' }}
+            className="font-segment16c text-xs font-bold text-white select-none rounded-md px-1 shadow-sm"
+            style={{ textShadow: '1px 1px 2px #000000A0' }}
           >
             {Math.round(currentPower)}%
           </span>

@@ -202,7 +202,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                 {/* Bottom Control Area - Aiming (Always active for current player) */} 
                 {/* Container for AimingInterface, visibility controlled by isDraggingOnGameArea */}
                 <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start max-w-xs transition-opacity duration-100 ${
-                    isDraggingOnGameArea ? 'opacity-20 pointer-events-none' : 'opacity-100 pointer-events-auto'
+                    isDraggingOnGameArea ? 'opacity-40 pointer-events-none' : 'opacity-100 pointer-events-auto'
                 }`}>
                     <AimingInterface
                         ref={aimingInterfaceRef} // Add ref

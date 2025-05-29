@@ -124,10 +124,10 @@ This document outlines the core gameplay loop and dynamics for Zapslingers.
      - **Gravity (Magnetic):** Attracted towards opponent ship.
      - **Plastic:** Less affected by planet gravity, higher air friction.
    - **Win Conditions (To be adapted for chosen model, e.g., IGO or WEGO):**
-      - Standard Projectile Hit: Contributes to round win (e.g. reduces HP, or if it's the only hit, wins round).
-      - Ability Projectile Hit: Contributes to round win, potentially with bonus effect if opponent is Vulnerable.
-      - Self-Hit: Penalty (e.g. lose HP, or if both self-hit in WEGO, could be a draw or based on timing if determinable).
-      *Critical for WEGO: How to determine winner if both players hit each other or self-hit simultaneously.*
+      - Standard Projectile Hit: Contributes to round win (100 HP, wins round).
+      - Ability Projectile Hit: Contributes to round win, does half damage 50 HP.
+      - Self-Hit: Penalty (Round loss).
+    
       at end of round 5 player can choose draw or suddden death*
       draw splits wager equaly minus the devcomission
 
