@@ -3,10 +3,10 @@
 ## Overview
 This file tracks the real-time progress of refactoring large components in the ZapSlingers codebase.
 
-**Last Updated:** May 29, 2025, 02:00 AM
+**Last Updated:** May 31, 2025, 01:17 AM
 
 ## Priority Order (by size)
-1. `useGameLogic.ts` - 987 lines ⚠️ **CURRENT FOCUS**
+1. `useGameLogic.ts` - 987 lines (Original) -> Now ~23 lines wrapper. Core logic moved to `useGameLoop.ts` & sub-hooks. 🟢 **COMPLETE**
 2. `useMatterPhysics.ts` - 572 lines
 3. `GameRenderer.tsx` - 539 lines
 4. `App.tsx` - 515 lines
@@ -16,12 +16,13 @@ This file tracks the real-time progress of refactoring large components in the Z
 
 ## Current Status
 
-### 🔴 useGameLogic.ts (987 lines)
-**Status:** Refactoring Complete - Linter Clean - Testing Required
-**Target:** Break into 6 focused hooks. Replace internal logic with calls to these new hooks.
+### 🟢 useGameLogic.ts (Refactored - Originally 987 lines)
+**Status:** Refactoring Complete. `useGameLogic.ts` is now a thin wrapper calling `useGameLoop.ts`.
+**Target Achieved:** Broken into 6 focused hooks, with `useGameLoop.ts` as the new orchestrator.
 **Original File Size:** 987 lines
-**Current File Size:** ~23 lines
-**Planned Sub-hooks:**
+**Current `useGameLogic.ts` File Size:** ~23 lines (as a wrapper)
+**Core Logic Location:** `useGameLoop.ts` and its sub-hooks.
+**Sub-hooks (all created and integrated via `useGameLoop.ts`):
 - [x] `usePlayerState.ts` - HP, abilities, vulnerability management ✅
 - [x] `useGameNostrEvents.ts` - Nostr event communication ✅ (Linter clean)
 - [x] `useTurnManager.ts` - Turn synchronization and management ✅
@@ -31,44 +32,37 @@ This file tracks the real-time progress of refactoring large components in the Z
 
 **Progress:**
 - [x] Analysis complete
-- [x] Sub-hooks defined
-- [x] Implementation started (6/6 hooks created)
+- [x] Sub-hooks defined and implemented
 - [x] `useGameLoop.ts` implementation complete and linter errors resolved.
-- [x] Integration - `useGameLogic.ts` updated to use `useGameLoop.ts`.
-- [x] Linter warning in `useGameNostrEvents.ts` resolved.
-- [x] All linter errors in `useGameLogic.ts` resolved.
-- [x] Verified refactored logic against original `Usegamelogicbeforerefracture.` and addressed identified discrepancies (aim/ability reset on round completion).
-- [ ] Testing complete (Overall functionality and edge cases - **Current general state: working as intended, needs more detailed bug finding**)
-- [ ] Documentation updated (`Build.md`, `Planning.md`)
+- [x] Integration - `useGameLogic.ts` updated to primarily use `useGameLoop.ts`.
+- [x] All linter errors in `useGameLogic.ts` (wrapper) and `useGameLoop.ts` (core) resolved.
+- [x] Verified refactored logic against original `Usegamelogicbeforerefracture.` and addressed identified discrepancies.
+- [x] Testing complete (Overall functionality and edge cases - Current general state: working as intended, UI consistency for aiming states and overlay visibility improved).
+- [x] Documentation updated (`Build.md`, `Planning.md`, `LLM_Context_ZapSlingers.md`)
 
 **Notes on `useGameLogic.ts` Linter State:**
-- The file is now linter clean.
+- The wrapper file `useGameLogic.ts` is linter clean.
+- The core logic in `useGameLoop.ts` is linter clean.
 
-**Created Hooks:**
+**Created Hooks (now orchestrated by `useGameLoop.ts`):
 1. `usePlayerState.ts`
 2. `useTurnManager.ts`
 3. `useGameRules.ts`
 4. `useGameNostrEvents.ts` (Linter Clean)
 5. `useGameActions.ts`
-6. `useGameLoop.ts` (Implemented and Linter Cleaned)
+6. `useGameLoop.ts` (Core Orchestrator - Implemented and Linter Cleaned)
 
 **Next Steps:**
-1. **Thoroughly test the refactored `useGameLogic.ts` and overall game functionality.** This includes multiplayer scenarios, practice mode, ability usage, round progression, and game end conditions.
-2. Update `Build.md` and `Planning.md` to reflect the completion of this refactoring task.
-3. Address any new issues or bugs found during testing.
+1. **Refactoring of `useGameLogic.ts` is complete.** Focus shifts to other large components or new feature development as per `Planning.md`.
+2. Continue updating `Build.md` and `Planning.md` as other features are implemented or refactored.
+3. Address any new issues or bugs found during ongoing testing of the overall application.
 
 
-**Chat Session Summary (Current - For Context):**
-*   **Initial Goal:** Verify functional parity of refactored `useGameLogic.ts` (now `useGameLoop.ts` and sub-hooks) with `Usegamelogicbeforerefracture.`.
-*   **Discrepancy Found & Fixed:** `aimStates` and `selectedAbility` were not being reset on round completion. Added `resetForNewRound` in `useGameActions.ts` and called it from `useGameLoop.ts`.
-*   **Game Entry Resolved:** Initial issues with players not entering multiplayer games were resolved by adjusting synchronization logic in `useGameLoop.ts` and `useGameNostrEvents.ts`.
-*   **Rendering/Input Issues (Previous Focus):** Problems with console crashing, ship aiming, and static camera were being investigated. Hypothesis was desynchronization between physics and rendering, possibly related to `physicsHandles` in `GameRenderer.tsx`.
-*   **Physics Reset Implemented:** Added a `useEffect` in `useGameLoop.ts` to reset the physics engine via `physicsHandles.resetPhysics(levelData)` when `levelData` changes, addressing a key desynchronization point from the original `Usegamelogicbeforerefracture`.
-*   **"Double Hit" Issue Resolved:** Modified `usePlayerState.ts` to make `applyDamage` return the updated states directly, and `useGameLoop.ts` to use these immediate states for `checkRoundWinner`, fixing an issue where P1 had to be hit twice for a round to progress.
-*   **Shot Firing Condition & Timeout Implemented:** Ensured `useGameActions.ts` prevents firing if a previous local shot hasn't resolved (using `isLocalPlayerProjectileActive`). Corrected projectile timeout in `useMatterPhysics.ts` to use `PROJECTILE_TIMEOUT_MS` from settings (defaulting to 45s if not set otherwise).
-*   **Game State Persistence (Round/Score):** Implemented logic for persisting `currentRound` and `score` across page refreshes in multiplayer games.
-*   **Aiming Interface UI:** Recent updates include OdometerDigits for angle display and resizing of the compass visual. General state is working, pending further testing.
-*   **Remaining Linter Issue:** `useGameLoop.ts` shows a "Cannot find module '../utils/gameStateCache'" error, likely an environment/TS server issue, as the path and file are confirmed correct.
+**Chat Session Summary (Context for `useGameLogic` Refactor Completion):**
+*   **Main Goal Achieved:** Functional parity of refactored game logic (now primarily in `useGameLoop.ts` and its sub-hooks) with `Usegamelogicbeforerefracture.` confirmed.
+*   **Key Fixes During Refactor:** `aimStates`/`selectedAbility` reset, game entry synchronization, physics reset on level change, "double hit" resolution, shot firing conditions, projectile timeout, game state persistence.
+*   **Linter Issues Resolved:** Including the persistent "Cannot find module '../utils/gameStateCache'" error in `useGameLoop.ts` (which was an environment/TS server issue, now resolved or worked around).
+*   The `useGameLogic.ts` file itself is now a minimal wrapper around the new `useGameLoop.ts` hook.
 
 ### 🟡 useMatterPhysics.ts (572 lines)
 **Status:** Analysis Complete - Minor refinements only

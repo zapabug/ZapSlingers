@@ -1,5 +1,4 @@
 # Vibe Coding Build Log
-# Vibe Coding Build Log
 
 ## LLD 1: Zapslingers (Current State)
 
@@ -123,19 +122,19 @@
    - Viewport & Positioning: Implemented wider virtual viewport, random placement, adaptive camera zoom. - **Behavior refined to center on main game view, dynamically zoom out with padding (200 units) for projectiles. `MAX_ZOOM_FACTOR` removed.**
    - Gravity Tuning: Implemented effectiveRadius calculation. - *Done*.
    - HP/Ability Logic: Basic resource management and selection UI implemented. - *Done*
-   - Practice Mode Logic: Implemented best-of-3 rounds, scoring, HP tie-breaker, alternating start via `useGameLogic`. - ***Status: Refactored, needs testing.***.
-   - **Multiplayer Sync (Basic):** Fire actions synchronized via `kind:30079` using manual NDK calls within `useGameLogic`. `GameScreen` uses this hook. - *Refactored*. Build successful.
+   - Practice Mode Logic: Implemented best-of-3 rounds, scoring, HP tie-breaker, alternating start via `useGameLoop.ts` (formerly `useGameLogic.ts`). - ***Status: Refactored, functional.***
+   - **Multiplayer Sync (Basic):** Fire actions synchronized via `kind:30079` using manual NDK calls within `useGameLoop.ts` (formerly `useGameLogic.ts`). `GameScreen` uses this hook. - *Refactored*. Build successful.
    - **SLINGGER Planet Placement:** Logic significantly refined for true diagonal placement outside game view borders, and to avoid ship Y-axes.
      - **Diagnostic Note:** Successful slinger placement is critically dependent on `virtualDimensions` being significantly larger than `gameViewDimensions` in `gameSettings.ts`. If `gameViewDimensions` approach or exceed `virtualDimensions`, the calculated spawn zones become invalid (e.g., negative width/height), preventing placement. Additionally, the `VIEWPORT_PADDING` (used as `extraPadding`) and `slingerBorderPadding` must allow sufficient space for the slinger's diameter; for instance, with `gameViewMinY = (virtualHeight - gameViewHeight) / 2`, the condition `radius < (gameViewMinY - extraPadding - slingerBorderPadding) / 2` must hold for top/bottom placements.
-   - **Asset Paths:** Corrected image asset paths to use `/icons/` (from `public/icons/`) in `GameRenderer.tsx`. `layout.md` updated to reflect this asset location.
-   - **Multiplayer Sync (Functional):** Fire actions synchronized via `kind:30080` (FIRE). Shot resolution synchronized via `kind:30081` (SHOT_RESOLVED). Game state (round, score, winner) now persisted and synchronized via `kind:30082` (GAME_STATE_UPDATE) events published by Player 0, and also cached locally. `GameScreen` uses the refactored `useGameLoop.ts`. Linter errors in `useGameLoop.ts` related to `gameStateCache` import persist (likely TS server/env issue).
+   - **Asset Paths:** Corrected image asset paths to use `/assets/` (from `public/assets/`) in `GameRenderer.tsx`. `layout.md` updated to reflect this asset location.
+   - **Multiplayer Sync (Functional):** Fire actions synchronized via `kind:30080` (FIRE). Shot resolution synchronized via `kind:30081` (SHOT_RESOLVED). Game state (round, score, winner) now persisted and synchronized via `kind:30082` (GAME_STATE_UPDATE) events published by Player 0, and also cached locally. `GameScreen` uses the refactored `useGameLoop.ts`. Linter errors in `useGameLoop.ts` related to `gameStateCache` import were environment-related and are resolved.
    - **GAME STATE PERSISTENCE (NEW):** Current round and scores are now persisted in multiplayer mode via Nostr Kind 30082 events (published by P0) and `localStorage` caching on both clients. This allows players to refresh and resume their game session.
 
 **8. Comments & Education:**
    - `@nostr-dev-kit/ndk` provides a comprehensive toolkit...
    - The application uses a **singleton pattern** for NDK, initialized within the `useAuth` hook via `useNDKInit`.
    - **NDK Instance Propagation:** Components needing NDK receive it via props from parent components tracing back to `useAuth` (which gets it from `useNDKInit`).
-   - **Manual NDK Usage:** Due to context/initialization complexities, the application favors direct NDK calls (`ndk.fetchProfile`, `ndk.subscribe`, `new NDKEvent().publish()`) over the `ndk-hooks` library for fetching/subscribing. For instance, game event subscriptions in `useGameLogic.ts` use `ndk.subscribe(...).on('event', ...)`.
+   - **Manual NDK Usage:** Due to context/initialization complexities, the application favors direct NDK calls (`ndk.fetchProfile`, `ndk.subscribe`, `new NDKEvent().publish()`) over the `ndk-hooks` library for fetching/subscribing. For instance, game event subscriptions in `useGameNostrEvents.ts` (part of the `useGameLoop.ts` ecosystem) use `ndk.subscribe(...).on('event', ...)`.
    - `kind:4` (`NDKKind.EncryptedDirectMessage`) is used for challenges...
    - `kind:30080` (for "FIRE") and `kind:30081` (for "SHOT_RESOLVED") are used for game moves... (Currently blocked by P1 not receiving these events).
    - `Matter.js` allows simulating 2D physics...
@@ -144,7 +143,7 @@
    - **Cashu Wagering** requires an agent/bot (npub) to receive stakes and handle payouts via Cashu tokens. Users need Cashu wallets.
    - **Authentication (Auth Hook):** The `useAuth` hook centralizes login logic. It handles NIP-07 via `NDKNip07Signer` and NIP-46 using a custom wrapper (`NostrConnectSignerWrapper`) around integrated Applesauce code to address issues with the built-in `NDKNip46Signer`. Supports bunker, QR, and mobile deeplink NIP-46 flows.
    - **Matchmaking** relies on out-of-band pubkey exchange followed by DMs (`kind:4`)...
-   - **UI Components:** `AimingInterface.tsx` handles left controls (now a rotating compass). `ActionButtons.tsx` handles right controls. `GameScreen.tsx` positions these components and renders `GameRenderer`, receiving state and handlers from `useGameLogic` (now `useGameLoop`).
+   - **UI Components:** `AimingInterface.tsx` handles left controls (now a rotating compass). `ActionButtons.tsx` handles right controls. `GameScreen.tsx` positions these components and renders `GameRenderer`, receiving state and handlers from `useGameLoop.ts` (which replaced `useGameLogic.ts`).
    - **Last Shot Trace:** Implement rendering of the previous shot's path.
    - **Level Loading:** Basic random level generation (place planets).
      - ~~Implement random generation of ship starting positions (within side zones, min separation enforced).~~ - *Done*.
@@ -164,230 +163,54 @@
 **9. Next Steps:**
    - **Integration & Testing (Current Focus):**
      - **Seed Synchronization (RESOLVED):** The `finalSeed` is now identical on both clients.
-     - **NDK `pool.relays` Map Emptiness (RESOLVED):** `useGameLogic.ts` correctly identifies the pool is populated.
-     - **P1 Initial Event Reception (CONFIRMED - 2024-05-22 ~21:00 UTC):** P1's direct `ndk.subscribe(...).on('event', ...)` in `useGameLogic.ts` **DOES receive the initial "FIRE" event** from P0.
-     - **CRITICAL BUG 1 (Loop on P1 - POTENTIALLY RESOLVED/IMPROVED):** The P0 continuous firing loop on P1's screen appears resolved or significantly improved. Needs verification.
-     - **CRITICAL BUG 2 (P0 Misinterprets Event - POTENTIALLY RESOLVED/IMPROVED):** The issue where P0 fired P1's shot also appears resolved or significantly improved. Needs verification.
+     - **NDK `pool.relays` Map Emptiness (RESOLVED):** `useGameNostrEvents.ts` (part of `useGameLoop.ts`) correctly identifies the pool is populated.
+     - **P1 Initial Event Reception (CONFIRMED - 2024-05-22 ~21:00 UTC):** P1's direct `ndk.subscribe(...).on('event', ...)` in `useGameNostrEvents.ts` **DOES receive the initial "FIRE" event** from P0.
+     - **CRITICAL BUG 1 (Loop on P1 - RESOLVED):** The P0 continuous firing loop on P1's screen is resolved.
+     - **CRITICAL BUG 2 (P0 Misinterprets Event - RESOLVED):** The issue where P0 fired P1's shot is resolved.
      - **Historical Tracers:** Working and correctly reset for new games.
      - **GAME STATE PERSISTENCE (NEW):** Current round and scores are now persisted in multiplayer mode via Nostr Kind 30082 events (published by P0) and `localStorage` caching on both clients. This allows players to refresh and resume their game session.
    - **Zapslingers Gameplay Completion (Iterative - IGO, then WEGO):**
-     - **IGO Model (Blocked by Event Subscription Issue):** Implement ability physics effects, full win conditions, Vulnerability, ability limits, turn timer/limits, Sudden Death.
-     - **WEGO Model (Later - Blocked by Event Subscription Issue):** Design and implement simultaneous turn logic (as per refined WEGO flow) if pursued after IGO stabilization.
+     - **IGO Model (implemented and working currectly):** Implement ability physics effects, full win conditions, Vulnerability, ability limits, turn timer/limits, Sudden Death.
+     - **WEGO Model (Later - diferent gamemodes/tournaments):** Design and implement simultaneous turn logic (as per refined WEGO flow) if pursued after IGO stabilization, wich is now complete.
    - **Polish:**
-     - Add SLINGER planets, moving planets.
-     - Visual polish (animations, effects), Sound, Error Handling, Tutorials.
+     - Add SLINGER planets, moving planets possible per gamemode or custom chanlenges.
+     - Visual polish (animations, effects), Sound, Error Handling, Tutorial tooltips partialy implemented.
    - **Future Enhancements (Spectator Mode & Interaction):**
-     - Consider publishing the `matchId` (currently persisted in `localStorage` via `ACTIVE_MATCH_ID_KEY`) as a public Nostr event. This would allow discovery of ongoing games by third parties.
+     - Consider publishing the `matchId` (currently persisted in `localStorage` via `ACTIVE_MATCH_ID_KEY`) as a public Nostr event. This would allow discovery of ongoing games by third parties this needs curent  gitpage and match id, html link.
      - Spectators could then potentially interact with the game in specific modes, for example, by zapping sats to:
        - Influence planets (e.g., temporarily change gravity, add a new small obstacle).
        - Grant a player an already used ability for one-time re-use.
        - Slightly modify player HP (in specific, clearly defined scenarios).
      - This would require careful design to maintain game balance while adding a layer of "chaotic fun" for viewers.
 
---- 
-
-## LLD 1: 2024-05-14 00:24
-
-**Project:** Zapslingers
-
-**Goal:** A 2-player, turn-based steampunk space artillery game rendered on an HTML Canvas, featuring physics-based projectiles influenced by planets and unique SLINGER planets. Built mobile-first with Nostr integration for challenges and core gameplay actions, focusing on a physics-grounded steampunk aesthetic.
-
-**Theme:** Steampunk Contraptions vs. Space Physics.
-
-**Core Gameplay Loop (Based on Gameplay.md & refinements - Target: IGO initially, WEGO for Tournament/Later):**
-1.  **Setup:** Players connect via Nostr (`useAuth`, `ChallengeHandler`). `LobbyScreen` transitions to `GameScreen` (Currently debugging challenger transition).
-2.  **Round Start:** `useGameInitialization` randomly places steampunk ships and celestial bodies. `useGameLogic` manages round state, turn order, scores, HP.
-3.  **Aiming Phase (Active Player in IGO; Simultaneous Local Input in WEGO target):** Active player uses controls to set trajectory/power. Selects abilities.
-4.  **Firing (Active Player in IGO; Both Submit then Resolve in WEGO target):** Player fires. `useGameLogic` handles action, sends Nostr event, calls `useMatterPhysics`.
-5.  **Resolution Phase (Per shot in IGO; Combined resolution in WEGO target):**
-    *   `useMatterPhysics` simulates projectile path, applying forces (Standard Planets, SLINGER planets, Boundaries).
-    *   Collision Detection (`useMatterPhysics` events handled by `useGameLogic`).
-    *   `useShotTracers` records/displays paths.
-6.  **End of Round/Turn Transition:** `useGameLogic` updates scores/state. In IGO, turn passes. UI displays round score. Check for match win.
-7.  **Next Round / End Match:** Proceed accordingly.
-8.  **Sudden Death (Target):** Shared mechanic for unresolved rounds.
-
-**Key Features:**
-*   2-Player PvP via Nostr challenges (`kind:4`) and action sync (`kind:30079`). **Gameplay model to evolve: Robust IGO first, then potentially WEGO.**
-*   Physics-based artillery combat on HTML Canvas (`matter-js`).
-*   Unique slinger mechanics: Single Slinger bodies with modified general attraction and a strong, conditional repulsive force that activates within an extended, configurable AoE (e.g., `1.3x` physical radius, tunable via `SLINGGER_REPULSION_AOE_FACTOR`).
-*   Standard planets with attractive gravity.
-*   HP system as resource for 3 distinct abilities: `ZapSplits`, `Magnetar`, `Gyro`.
-*   Best of 3 rounds format.
-*   Random level generation (`useGameInitialization`).
-*   Dynamic camera (`useDynamicViewport`) with conditional lerp, increased padding, and faster updates.
-*   Destructive boundaries (default) with bounce toggle setting.
-*   End-of-round score display.
-*   Mobile-first controls (~~Joystick~~ Compass/Slider) + Keyboard support (aim increment 2.5°).
-*   Practice Mode (`PracticeScreen`) using `useGameLogic` (now `useGameLoop`).
-*   Developer Sandbox (`DeveloperSandboxScreen`) using `useGameLogic` (now `useGameLoop`).
-
-**Tech Stack:**
-*   **Framework:** Vite + React (v18.3.1+)
-*   **Language:** TypeScript (v5.6.2+)
-*   **Styling:** Tailwind CSS (v3.4.13+)
-*   **Physics:** `matter-js` (likely via `useMatterPhysics` hook)
-*   **Nostr:** `nostr-tools` (v2.7.2+) or NDK, `useAuth`, `ChallengeHandler`, `useNDKInit`, NIP-07/NIP-46 (`applesauce-nip46` lib)
-*   **State Management:** React Hooks (`useGameLogic`, `useAuth`, etc.)
-*   **Rendering:** HTML Canvas (`GameRenderer`)
-
-**File Structure (Key Files - based on `layout.md` with adjustments):**
-*   `src/`: Root
-    *   `App.tsx`: Main router, context providers (`useAuth`).
-    *   `main.tsx`: Entry point, NDK init.
-    *   `config/gameSettings.ts`: Game profiles (`main`, `practice`, `custom`), boundary bounce toggle.
-    *   `components/`: UI Components
-        *   `screens/GameScreen.tsx`: Main PvP container.
-        *   `screens/PracticeScreen.tsx`: Practice mode container.
-        *   `screens/DeveloperSandboxScreen.tsx`: Dev testing container.
-        *   `screens/LobbyScreen.tsx`: Lobby view.
-        *   `game/GameRenderer.tsx`: Canvas rendering logic. (Ensures `drawInnerBorder` aligns with logical game view).
-        *   `ui_overlays/`: ActionButtons, AimingInterface, PlayerHUD, **EndOfRoundScoreDisplay.tsx** (New).
-        *   `ChallengeHandler.tsx`: Nostr challenge logic.
-    *   `hooks/`: Custom Hooks
-        *   `useGameLogic.ts`: Core state machine, integrates other hooks.
-        *   `useMatterPhysics.ts`: Physics engine, collision logic, **slinger force logic (modified attraction + conditional repulsion in extended AoE), boundary destruction/bounce logic.**
-        *   `useGameInitialization.ts`: Level generation, **SLINGER planet placement (single bodies, edges at gameView corners, dynamically chosen based on Blue Ship Y-pos), tiered regular planet placement.**
-        *   `useShotTracers.ts`: Projectile path history.
-        *   `useDynamicViewport.ts`: Camera control (conditional lerp, `VIEWPORT_PADDING: 400`, `updateTargetViewport` interval: `50ms`, `MAX_VIEW_FACTOR` tested at `3.0`).
-        *   `useAuth.ts`: Authentication and NDK management.
-        *   `useNDKInit.ts`: NDK singleton helper.
-        *   `useGameAssets.ts`: Asset loading.
-    *   `types/game.ts`: Game-specific types.
-    *   `lib/applesauce-nip46/`: NIP-46 implementation.
-    *   `index.css`: Tailwind setup.
-
-**Setup Commands:**
-*   `npm create vite@latest Zapslingers --template react-ts`
-*   `cd Zapslingers`
-*   `npm install` (Installs React, TS, etc.)
-*   `npm install tailwindcss@^3.4.13 postcss autoprefixer`
-*   `npx tailwindcss init -p` (Configure `tailwind.config.js`, `index.css`)
-*   `npm install nostr-tools@^2.7.2` (or preferred Nostr library like `@nostr-dev-kit/ndk`)
-*   `npm install matter-js @types/matter-js`
-
-**Normie-Friendly UX:**
-*   **End-of-Round Score Display:** Show score clearly (e.g., "1 - 0") after each round.
-*   (No intro pop-up, No tooltips as per decision).
-*   Intuitive mobile controls (~~Joystick~~ Compass/Slider).
-
-**Build Decisions & Implementation Notes:**
-*   SLINGER planets are implemented as **single Matter.js bodies**. They are placed with their **edges at gameView corners (dynamically chosen based on Blue Ship Y-pos)**. Their unique force profile consists of a modified general attraction (`SLINGGER_ATTRACTION_FACTOR`) and a strong repulsive force (`SLINGGER_REPULSION_CONSTANT`) that activates if a projectile enters an extended field defined by `SlingerPhysicalRadius * SLINGGER_REPULSION_AOE_FACTOR` (configurable in `gameSettings.ts`).
-*   Aiming interface uses a rotating compass image which snaps to angle, numeric angle display. Keyboard aim step is 2.5°.
-*   Boundaries are destructive by default; add toggle in `gameSettings.ts` and logic in `useMatterPhysics`.
-*   Abilities named: `ZapSplits`, `Magnetar`, `Gyro`.
-*   Core game state managed centrally by `useGameLogic`.
-*   Basic Nostr sync (`kind:30079` for fire) via `useGameLogic` - needs refinement for robust multiplayer.
-*   Visuals: Focus on Steampunk ship sprites and appropriate planet/gas giant/projectile visuals later (`useGameAssets`, `GameRenderer`).
-*   Future: Refine Nostr sync, implement Sudden Death, add NUT-18 wagering, add moons/other hazards (potentially via Sandbox first).
-
-**Next Steps (Post-LLD):**
-1.  Review and refine the implementation plan based on this LLD.
-2.  Verify `useMatterPhysics` correctly implements the single-body Slinger force logic (modified attraction, conditional repulsion in extended AoE with `SLINGGER_REPULSION_AOE_FACTOR`) and the boundary toggle logic. Test with significantly higher `SLINGGER_REPULSION_CONSTANT` values (e.g., 300-1000+) to achieve noticeable repulsion.
-3.  Verify `useGameInitialization` correctly places single SLINGER planets (dynamically based on Blue Ship Y-pos) and handles tiered regular planet placement. Monitor console for placement success/failure logs.
-4.  Implement the `EndOfRoundScoreDisplay.tsx` component and integrate it with `useGameLogic` state.
-5.  Update ability names in `ActionButtons` and related logic if not already done.
-6.  Begin testing core mechanics in `PracticeScreen` and `DeveloperSandboxScreen`.
-7.  Refine Nostr synchronization (`useGameLogic`) for multiplayer stability.
-
-## Recent Updates (2024-07-15)
-
-### Core Gameplay & Rendering:
-*   **TypeScript Fix:** Resolved a `currentPlayerIndex` prop error in `GameRenderer` by correctly passing `myPlayerIndex` from `GameScreen.tsx`.
-*   **Planet & Slinger Visuals:**
-    *   Integrated new `.png` images for 4 types of regular planets and 1 type of slinger object, loaded from `/public/assets/`.
-    *   Planets are now assigned one of four images sequentially during level generation (`planet1.png` - `planet4.png`).
-    *   Slingers consistently use `slinger.png`.
-    *   Updated `GameRenderer.tsx` to display these images, replacing previous gradient-based rendering (with gradient as fallback).
-    *   Modified `useGameInitialization.ts` to assign an `imageIndex` to planet bodies for texture selection and ensure correct labels (`planet-X` for normal, `slingger-planet` for slingers).
-*   **Planet Gravity Fix:**
-    *   Adjusted `useMatterPhysics.ts` to correctly apply gravity to normal planets after their labels were updated (from `'planet'` to `planet-X`). The physics engine now recognizes these new labels for gravitational calculations.
-
-### Camera & Viewport (`useDynamicViewport.ts`):
-*   **Responsiveness & "Hunting" Issue:**
-    *   Iteratively adjusted camera dynamics to address projectiles going out of focus and abrupt camera refocusing.
-    *   The primary fix involved removing the "snap-back" logic in the camera's LERP (smooth interpolation) update. The camera now always transitions smoothly, even when zooming back to the default game view.
-    *   Viewport parameters have been tuned (reflecting latest user adjustments and previous changes):
-        *   `MAX_VIEW_FACTOR = 2.75`
-        *   `VIEWPORT_PADDING = 50`
-        *   `ZOOM_LERP_FACTOR = 0.8`
-        *   `updateTargetViewport` interval: `30ms`
-
-### Application & Assets:
-*   **Icon Update:**
-    *   Replaced the default Vite icon with a new application icon (`icon.png`).
-    *   Updated `index.html` to reference `/assets/icon.png`.
-    *   Updated `
-
-## V. Current Status & Next Steps
-
-**Last Updated:** May 29, 2025, 02:00 AM
-
-*   **Current State:**
-    *   Core single-player gameplay mechanics functional locally.
-    *   Nostr NIP-07/NIP-46 login integrated (`useAuth`).
-    *   Lobby (`LobbyScreen.tsx`) and DM Challenge flow (`ChallengeHandler.tsx`) stable. Seed sync (`finalSeed`) for game world generation is working.
-    *   NDK singleton (`ndk.ts`, `useNDKInit.ts`) connects to relays; `pool.relays` map is correctly accessed.
-    *   Game event processing in `useGameLogic.ts` uses direct `ndk.subscribe(...).on('event', ...)`, removing `allGameEventsRaw` state.
-    *   **SCOREBOARD UI 통일:** Multiplayer scoreboard (`GameScreen.tsx`) now mirrors the practice mode's top-center display.
-    *   **MAJOR STABILITY IMPROVEMENT:** Fixes in `App.tsx` (stabilizing `onGameEnd` prop, resilient `GameScreen` mounting) and `useGameLogic.ts` (event handling, tracer resets) have significantly reduced component re-initializations and "too many concurrent REQs" errors. Multiplayer is much more stable.
-    *   **P1 Initial Event Reception CONFIRMED:** P1 client *does* receive "FIRE" events from P0.
-    *   **CRITICAL BUG 1 (Loop on P1 - POTENTIALLY RESOLVED/IMPROVED):** The P0 continuous firing loop on P1's screen appears resolved or significantly improved. Needs verification.
-    *   **CRITICAL BUG 2 (P0 Misinterprets Event - POTENTIALLY RESOLVED/IMPROVED):** The issue where P0 fired P1's shot also appears resolved or significantly improved. Needs verification.
-    *   **Historical Tracers:** Working and correctly reset for new games.
-    *   **GAME STATE PERSISTENCE (NEW):** Current round and scores are now persisted in multiplayer mode via Nostr Kind 30082 events (published by P0) and `localStorage` caching on both clients. This allows players to refresh and resume their game session.
-    *   **Critical Bugs (Loop, Shot Misattribution): POTENTIALLY RESOLVED/IMPROVED** due to overall stability enhancements. Need extensive testing.
-    *   **Refactor of `useGameLogic.ts` into `useGameLoop.ts` and sub-hooks: COMPLETE & FUNCTIONAL.**
-    *   **Game State Persistence (Round/Score): IMPLEMENTED.**
-    *   **Historical Tracers:** Working & resetting correctly.
-    *   **Scoreboard UI:** Unified between practice and multiplayer.
-    *   **Aiming Interface:** Compass visual with odometer digits for angle, and larger compass size implemented. Generally working, further testing needed.
-
-*   **Immediate Next Steps (Order of Priority):**
-    1.  **Verify Multiplayer Sync Stability & Game State Persistence (Top Priority):**
-        *   Thoroughly test player-to-player synchronization.
-        *   Confirm the resolution of former critical bugs (Loop on P1, P0 misinterprets P1's shot).
-        *   Ensure consistent game actions and outcomes for both players.
-    2.  **Verify UI Controls (High Priority):**
-        *   PC: Confirm keyboard controls for aiming, power, and abilities are functional.
-        *   Mobile: Confirm Joystick for aiming/power and Action Buttons for abilities are functional.
-        *   Ensure turn indicators and opponent waiting cues are clear.
-    3.  **Assess Current Gameplay Model & Plan Full Rules Implementation:**
-        *   Analyze the current gameplay feel (fast IGO vs. elements of WEGO).
-        *   Based on this, plan and begin implementing the full Zapslingers ruleset: HP system, ability costs/effects, detailed win conditions, Vulnerability, turn structure (timers/shot limits), Sudden Death.
-
-## Current Build Focus & Debugging (As of May 29, 2025, 02:00 AM)
-
-**Primary Goal:** Verify the stability of the multiplayer experience and the resolution of previous critical bugs. Test UI controls thoroughly, including recent Aiming Interface changes.
-
-**Secondary Goal:** Assess the current gameplay model (IGO/WEGO feel) to inform the strategy for implementing the full Zapslingers ruleset.
-
-**Current Status:**
-*   **DM Flow & Seed Sync:** Stable.
-*   **Event Kinds:** Using `30080` for "FIRE", `30081` for "SHOT_RESOLVED", and `30082` for "GAME_STATE_UPDATE".
-*   **P1 Event Reception:** Confirmed.
-*   **NDK Relay Pool & Connections:** Stable, no excessive REQs.
-*   **P0 Event Publishing:** Confirmed for all game-related events.
-*   **Critical Bugs (Loop, Shot Misattribution): POTENTIALLY RESOLVED/IMPROVED** due to overall stability enhancements. Need extensive testing.
-*   **Refactor of `useGameLogic.ts` into `useGameLoop.ts` and sub-hooks: COMPLETE & FUNCTIONAL.**
-*   **Game State Persistence (Round/Score): IMPLEMENTED.**
-*   **Historical Tracers:** Working & resetting correctly.
-*   **Scoreboard UI:** Unified between practice and multiplayer.
-*   **Aiming Interface:** Updated with OdometerDigits and new compass size. Working as intended, needs further testing.
-
 **Conclusion:**
-The application has reached a significant stability milestone with the completion of the `useGameLogic.ts` refactor and the implementation of game state persistence. The focus shifts from fixing fundamental connection/eventing issues to verifying this stability, ensuring UI controls (including recent Aiming Interface updates) are perfect, and then moving on to implementing the complete Zapslingers game rules and mechanics.
+The application has reached a significant stability milestone with the completion of the `useGameLogic.ts` refactor into `useGameLoop.ts` and its sub-hooks, and the implementation of game state persistence. The focus shifts from fixing fundamental connection/eventing issues to verifying this stability, ensuring UI controls (including recent Aiming Interface updates) are perfect, and then moving on to implementing the complete Zapslingers game rules and mechanics.
 
 **Next Steps & Problem-Solving Strategy:**
 
 1.  **Verification & UI Testing (`testGameplay.md`):**
-    *   Execute test plan to confirm bug resolutions, UI control functionality (including new Aiming Interface), and correct game state restoration after refresh.
-2.  **Gameplay Model Assessment & Rules Implementation (`useGameLoop.ts`, `Gameplay.md`):
+    *   Execute test plan to confirm bug resolutions, UI control functionality (including new Aiming Interface), and correct game state restoration after refresh.*pass*
+2.  **Gameplay Model Assessment & Rules Implementation (`useGameLoop.ts`, `Gameplay.md`):** *pass*
     *   Document the characteristics of the current synchronized play.
     *   Begin incrementally adding HP, ability logic, scoring, win conditions, and other Zapslingers rules based on the findings.
+3.  **UI/UX Enhancements & Animations (New Focus Area):**
+    *   **Animations:**
+        *   Implement Slinger (ship/contraption) animation for the login page.
+        *   Design and implement Slinger animation for the main game menu/lobby screen.
+        *   Develop pre-round start animations.
+        *   Create round end animations (displaying winner/loser, score changes).
+    *   **UI Element Functionality & Consistency:**
+        *   Ensure the "X" (close/quit) and "i" (info/settings) UI elements are rendered consistently and correctly across all relevant screens (`GameScreen`, `PracticeScreen`, `DeveloperSandboxScreen`).
+        *   Implement the full functionality of the "i" (info/settings) overlay (e.g., sound toggle, fullscreen toggle, practice tooltips toggle).
+4.  **Nostr Integration & User Experience (UX) Refinements:**
+    *   **Persistent Game Keys/Signer Session:** Investigate methods to keep the game's Nostr "session" or connection with the signer open/reusable across multiple game actions or even between games, to reduce redundant permission requests from the signer (e.g., NIP-46 bunker).
+    *   **Minimize Signer Permissions:** Review all Nostr event publishing and subscription actions. Aim to request the minimum necessary permissions. Explore reusing event kinds or structuring events to reduce the need for broad/excessive permissions (e.g., for DMs).
+    *   **User-Friendliness Enhancements:** Brainstorm and implement general UX improvements (clearer feedback, intuitive navigation, error handling, simplifying complex concepts).*vibestrom*
+5.  **Gameplay Event Publishing:**
+    *   Players publish their game results (win/loss/score) using game-specific keys or a defined Nostr event structure at the end of a match. this should be done by game event players shoudl be able to send game ending result to game npub will then buplish the result.
 
 **Build Log Updates:**
-- **[Date of Fix]** Practice Mode: Resolved issue where practice mode would wait for an "opponent" to fire. Implemented `isProjectileActive: [boolean, boolean]` in `useGameActions.ts` to track each player ship's projectile status independently. Updated `useGameLoop.ts` to correctly use this new state, allowing sequential control of both ships in practice mode. Turns switch correctly after each shot.
+- **May 31, 2025, 01:17 AM** Practice Mode: Resolved issue where practice mode would wait for an "opponent" to fire. Implemented `isProjectileActive: [boolean, boolean]` in `useGameActions.ts` to track each player ship's projectile status independently. Updated `useGameLoop.ts` to correctly use this new state, allowing sequential control of both ships in practice mode. Turns switch correctly after each shot.
 
 **Tech Stack:**
 *   **Framework:** Vite + React (v18.3.1+)
@@ -395,7 +218,7 @@ The application has reached a significant stability milestone with the completio
 *   **Styling:** Tailwind CSS (v3.4.13+)
 *   **Physics:** `matter-js` (likely via `useMatterPhysics` hook)
 *   **Nostr:** `nostr-tools` (v2.7.2+) or NDK, `useAuth`, `ChallengeHandler`, `useNDKInit`, NIP-07/NIP-46 (`applesauce-nip46` lib)
-*   **State Management:** React Hooks (`useGameLogic`, `useAuth`, etc.)
+*   **State Management:** React Hooks (`useGameLoop.ts`, `useAuth`, etc.)
 *   **Rendering:** HTML Canvas (`GameRenderer`)
 
 **File Structure (Key Files - based on `layout.md` with adjustments):**
@@ -408,56 +231,66 @@ The application has reached a significant stability milestone with the completio
         *   `screens/PracticeScreen.tsx`: Practice mode container.
         *   `screens/DeveloperSandboxScreen.tsx`: Dev testing container.
         *   `screens/LobbyScreen.tsx`: Lobby view.
+        *   `screens/MainMenuScreen.tsx`: Main menu screen.
         *   `game/GameRenderer.tsx`: Canvas rendering logic. (Ensures `drawInnerBorder` aligns with logical game view).
+        *   `game/LauncherModel.tsx`, `game/PlanetModel.tsx`, `game/ProjectileModel.tsx`, `game/Scene3D.tsx`: 3D model components.
         *   `ui_overlays/`: ActionButtons, AimingInterface, PlayerHUD, **EndOfRoundScoreDisplay.tsx** (New).
         *   `ChallengeHandler.tsx`: Nostr challenge logic.
+        *   `QRCodeReader.tsx`: QR code reader component.
     *   `hooks/`: Custom Hooks
-        *   `useGameLogic.ts`: Core state machine, integrates other hooks.
-        *   `useMatterPhysics.ts`: Physics engine, collision logic, **slinger force logic (modified attraction + conditional repulsion in extended AoE), boundary destruction/bounce logic.**
-        *   `useGameInitialization.ts`: Level generation, **SLINGER planet placement (single bodies, edges at gameView corners, dynamically chosen based on Blue Ship Y-pos), tiered regular planet placement.**
+        *   `useGameLoop.ts`: Core game logic orchestrator (supersedes `useGameLogic.ts`).
+        *   `usePlayerState.ts`, `useGameNostrEvents.ts`, `useTurnManager.ts`, `useGameRules.ts`, `useGameActions.ts`: Sub-hooks for `useGameLoop.ts`.
+        *   `useGameLogic.ts`: Thin wrapper around `useGameLoop.ts`.
+        *   `useMatterPhysics.ts`: Physics engine.
+        *   `useGameInitialization.ts`: Level generation.
         *   `useShotTracers.ts`: Projectile path history.
-        *   `useDynamicViewport.ts`: Camera control (conditional lerp, `VIEWPORT_PADDING: 400`, `updateTargetViewport` interval: `50ms`, `MAX_VIEW_FACTOR` tested at `3.0`).
+        *   `useDynamicViewport.ts`: Camera control.
         *   `useAuth.ts`: Authentication and NDK management.
         *   `useNDKInit.ts`: NDK singleton helper.
         *   `useGameAssets.ts`: Asset loading.
+        *   `useKeyboardControls.ts`: Keyboard input handling.
+        *   `useUIState.ts`: UI state management for overlays.
+        *   `useGameSettings.ts`: Game settings provider.
     *   `types/game.ts`: Game-specific types.
     *   `lib/applesauce-nip46/`: NIP-46 implementation.
     *   `index.css`: Tailwind setup.
+    *   `assets/`: Static image assets for UI (e.g., `aiminterface.png`).
+    *   `services/physicsService.ts`: (Potentially legacy) physics service.
+    *   `utils/`: Utility functions (`assetPath.ts`, `gameStateCache.ts`, `mobileDetection.ts`).
 
 **Setup Commands:**
-*   `npm create vite@latest Zapslingers --template react-ts`
+*   `pnpm create vite@latest Zapslingers --template react-ts`
 *   `cd Zapslingers`
-*   `npm install` (Installs React, TS, etc.)
-*   `npm install tailwindcss@^3.4.13 postcss autoprefixer`
-*   `npx tailwindcss init -p` (Configure `tailwind.config.js`, `index.css`)
-*   `npm install nostr-tools@^2.7.2` (or preferred Nostr library like `@nostr-dev-kit/ndk`)
-*   `npm install matter-js @types/matter-js`
+*   `pnpm install` (Installs React, TS, etc.)
+*   `pnpm install tailwindcss@^3.4.13 postcss autoprefixer`
+*   `pnpm exec tailwindcss init -p` (Configure `tailwind.config.js`, `index.css`)
+*   `pnpm install @nostr-dev-kit/ndk matter-js @types/matter-js qrcode.react @types/qrcode.react buffer nanoid debug @types/debug`
+*   `pnpm install -D vite-plugin-pwa`
 
 **Normie-Friendly UX:**
-*   **End-of-Round Score Display:** Show score clearly (e.g., "1 - 0") after each round.
-*   (No intro pop-up, No tooltips as per decision).
-*   Intuitive mobile controls (~~Joystick~~ Compass/Slider).
+*   **End-of-Round Score Display:** to be discussed further now that basic game play is done!
+*   Intuitive mobile controls (Compass/Slider).
 
 **Build Decisions & Implementation Notes:**
 *   SLINGER planets are implemented as **single Matter.js bodies**. They are placed with their **edges at gameView corners (dynamically chosen based on Blue Ship Y-pos)**. Their unique force profile consists of a modified general attraction (`SLINGGER_ATTRACTION_FACTOR`) and a strong repulsive force (`SLINGGER_REPULSION_CONSTANT`) that activates if a projectile enters an extended field defined by `SlingerPhysicalRadius * SLINGGER_REPULSION_AOE_FACTOR` (configurable in `gameSettings.ts`).
 *   Aiming interface uses a rotating compass image which snaps to angle, numeric angle display. Keyboard aim step is 2.5°.
 *   Boundaries are destructive by default; add toggle in `gameSettings.ts` and logic in `useMatterPhysics`.
-*   Abilities named: `ZapSplits`, `Magnetar`, `Gyro`.
-*   Core game state managed centrally by `useGameLogic`.
-*   Basic Nostr sync (`kind:30079` for fire) via `useGameLogic` - needs refinement for robust multiplayer.
-*   Visuals: Focus on Steampunk ship sprites and appropriate planet/gas giant/projectile visuals later (`useGameAssets`, `GameRenderer`).
-*   Future: Refine Nostr sync, implement Sudden Death, add NUT-18 wagering, add moons/other hazards (potentially via Sandbox first).
+*   Abilities named: `ZapSplits`, `Seeker` (was Magnetar), `Gyro`.
+*   Core game state managed centrally by `useGameLoop.ts` (formerly `useGameLogic.ts`).
+*   Basic Nostr sync (`kind:30080` for fire, `kind:30081` for shot resolved, `kind:30082` for game state) via `useGameNostrEvents.ts` (part of `useGameLoop.ts`) - needs refinement for robust multiplayer.
+*   Visuals: Focus on Steampunk ship sprites and appropriate planet/gas giant/projectile visuals later (`useGameAssets`, `GameRenderer`). Game assets are in `public/assets/`.
+*   Future: Refine Nostr sync, implement Sudden Death, add Cashu wagering, add moons/other hazards (potentially via Sandbox first).
 
 **Next Steps (Post-LLD):**
 1.  Review and refine the implementation plan based on this LLD.
 2.  Verify `useMatterPhysics` correctly implements the single-body Slinger force logic (modified attraction, conditional repulsion in extended AoE with `SLINGGER_REPULSION_AOE_FACTOR`) and the boundary toggle logic. Test with significantly higher `SLINGGER_REPULSION_CONSTANT` values (e.g., 300-1000+) to achieve noticeable repulsion.
 3.  Verify `useGameInitialization` correctly places single SLINGER planets (dynamically based on Blue Ship Y-pos) and handles tiered regular planet placement. Monitor console for placement success/failure logs.
-4.  Implement the `EndOfRoundScoreDisplay.tsx` component and integrate it with `useGameLogic` state.
-5.  Update ability names in `ActionButtons` and related logic if not already done.
+4.  Implement the `EndOfRoundScoreDisplay.tsx` component and integrate it with `useGameLoop.ts` (formerly `useGameLogic.ts`) state.
+5.  Update ability names in `ActionButtons` and related logic if not already done (Seeker instead of Magnetar).
 6.  Begin testing core mechanics in `PracticeScreen` and `DeveloperSandboxScreen`.
-7.  Refine Nostr synchronization (`useGameLogic`) for multiplayer stability.
+7.  Refine Nostr synchronization (`useGameNostrEvents.ts`) for multiplayer stability.
 
-## Recent Updates (2024-07-15)
+## Recent Updates (May 31, 2025, 01:17 AM)
 
 ### Core Gameplay & Rendering:
 *   **TypeScript Fix:** Resolved a `currentPlayerIndex` prop error in `GameRenderer` by correctly passing `myPlayerIndex` from `GameScreen.tsx`.

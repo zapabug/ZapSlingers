@@ -9,6 +9,7 @@ import { sandboxSettings } from '../../config/gameSettings';
 import { GameEndResult } from '../../types/game';
 import { useKeyboardControls } from '../../hooks/useKeyboardControls';
 import { NDKUser } from '@nostr-dev-kit/ndk';
+import { useUIState } from '../../hooks/useUIState';
 
 interface DeveloperSandboxScreenProps {
     ndk?: NDK;
@@ -20,10 +21,13 @@ interface DeveloperSandboxScreenProps {
 const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackToMenu, localPlayerPubkey = "sandbox-player-0" }) => {
     const [isDraggingOnGameArea, setIsDraggingOnGameArea] = useState(false);
     const [isInteractingWithPowerBar, setIsInteractingWithPowerBar] = useState(false);
-    const [dragStartPoint, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
     const aimingInterfaceRef = useRef<AimingInterfaceHandle>(null);
 
-    const isActivelyAiming = isDraggingOnGameArea || isInteractingWithPowerBar;
+    const uiState = useUIState({
+        isDraggingOnGameArea,
+        isInteractingWithPowerBar,
+        isMyTurn: true,
+    });
 
     const handleGameEnd = useCallback((result: GameEndResult) => {
         console.log('[Sandbox] Game Over:', result);
@@ -56,7 +60,7 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
     const activePlayerState = playerStates[currentPlayerIndex];
 
     useKeyboardControls({
-        isActive: !isActivelyAiming,
+        isActive: !uiState.isActivelyAiming,
         currentAngle: currentAim.angle,
         currentPower: currentAim.power,
         handleAimChange: handleAimChange,
@@ -66,9 +70,7 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
 
     return (
         <div className="relative w-full h-dvh bg-gray-900 text-white overflow-hidden flex flex-col">
-            <div className={`flex-shrink-0 w-full flex justify-between items-center p-2 bg-gray-800 shadow-md z-20 transition-opacity duration-300 ${
-                isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'
-            }`}>
+            <div className={`flex-shrink-0 w-full flex justify-between items-center p-2 bg-gray-800 shadow-md z-20 transition-opacity duration-300 ${uiState.genericFadingControlsClasses}`}>
                 <button
                     onClick={onBackToMenu}
                     className="px-3 py-1 bg-red-600 hover:bg-red-700 rounded text-white font-semibold transition-colors duration-150"
@@ -86,17 +88,15 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
 
             <div className="relative flex-grow w-full h-full"
                 onMouseDown={(e) => {
-                    if (!isActivelyAiming) {
+                    if (!uiState.isActivelyAiming) {
                         const startPoint = { x: e.clientX, y: e.clientY };
-                        setDragStartPoint(startPoint);
                         setIsDraggingOnGameArea(true);
                         aimingInterfaceRef.current?.initiateDragFromEvent(e, startPoint);
                     }
                 }}
                 onTouchStart={(e) => {
-                    if (!isActivelyAiming && e.touches[0]) {
+                    if (!uiState.isActivelyAiming && e.touches[0]) {
                         const startPoint = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-                        setDragStartPoint(startPoint);
                         setIsDraggingOnGameArea(true);
                         aimingInterfaceRef.current?.initiateDragFromEvent(e, startPoint);
                     }
@@ -104,19 +104,16 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
                 onMouseUp={() => {
                     if (isDraggingOnGameArea) {
                         setIsDraggingOnGameArea(false);
-                        setDragStartPoint(null);
                     }
                 }}
                 onTouchEnd={() => {
                     if (isDraggingOnGameArea) {
                         setIsDraggingOnGameArea(false);
-                        setDragStartPoint(null);
                     }
                 }}
                 onTouchCancel={() => {
                     if (isDraggingOnGameArea) {
                         setIsDraggingOnGameArea(false);
-                        setDragStartPoint(null);
                     }
                 }}
             >
@@ -137,9 +134,7 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
                     )}
                 </div>
 
-                <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start max-w-xs transition-opacity duration-100 ${
-                    isDraggingOnGameArea ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
-                }`}>
+                <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start max-w-xs transition-opacity duration-100 opacity-100 pointer-events-none`}>
                         <AimingInterface
                         ref={aimingInterfaceRef}
                         currentAngle={currentAim.angle}
@@ -154,9 +149,7 @@ const DeveloperSandboxScreen: React.FC<DeveloperSandboxScreenProps> = ({ onBackT
                         />
                     </div>
 
-                <div className={`absolute bottom-4 right-4 z-10 flex flex-col items-end transition-opacity duration-100 ${
-                    isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                }`}>
+                <div className={`absolute bottom-4 right-4 z-10 flex flex-col items-end transition-opacity duration-100 ${uiState.actionButtonsAreaClasses}`}>
                         <ActionButtons
                             onFire={handleFire}
                             onAbilitySelect={handleSelectAbility}

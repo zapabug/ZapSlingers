@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect, forwardRef, useImperativeHandle } from 'react';
 import OdometerDigit from './OdometerDigit';
+import compassImageUrl from '../../assets/aiminterface.png';
 
 interface AimingInterfaceProps {
   onAimChange: (aim: { angle: number; power: number }) => void;
@@ -158,10 +159,10 @@ const AimingInterface = forwardRef<AimingInterfaceHandle, AimingInterfaceProps>(
     <div className={`flex flex-col items-center space-y-4 pointer-events-none`}>
       <div
         ref={compassRef}
-        className={`w-[8.5rem] h-[8.5rem] bg-transparent rounded-full relative flex items-center justify-center touch-none pointer-events-none ${isGameAreaDragging ? 'opacity-100' : 'opacity-100'}`}
+        className={`w-[8.5rem] h-[8.5rem] bg-transparent rounded-full relative flex items-center justify-center touch-none ${isGameAreaDragging ? 'opacity-45' : 'opacity-100'} pointer-events-none`}
       >
         <img 
-          src="/assets/aiminterface.png" 
+          src={compassImageUrl}
           alt="Aiming Compass"
           className="w-full h-full"
           style={compassRotationStyle}

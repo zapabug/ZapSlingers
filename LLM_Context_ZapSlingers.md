@@ -5,7 +5,7 @@ description: Overview and context for LLM and developer onboarding.
 
 # LLM Context Dump: Zapslingers Project
 
-**Date:** 2025-05-24 14:11:11 WEST
+**Date:** 2025-05-31 01:17:00 AM WEST
 
 **Objective:** Provide a comprehensive context package for the Zapslingers project, suitable for onboarding an LLM or developer.
 
@@ -29,14 +29,14 @@ Zapslingers is a 2-player, turn-based steampunk space artillery game. It feature
     *   **SLINGGER planets:** The visible body is destructive upon projectile impact. An internal repulsive force (`SLINGGER_REPULSION_CONSTANT`) acts on projectiles within its radius. External gravity is modified by `SLINGGER_ATTRACTION_FACTOR`. `SLINGGER_CORE_RADIUS_FACTOR` has been removed. A visual ring indicates a theoretical force equilibrium point. **Placement logic refined for true diagonal positioning outside game view, avoiding ship Y-axes.**
     *   **PROJECTILE_MASS Setting:** Now correctly used to calculate projectile density, ensuring the setting accurately affects physics.
     *   **Boundaries:** Destructive by default, with a configurable setting (`gameSettings.ts`) to enable bouncing for sandbox/future modes.
-    *   **Abilities:** Final names chosen: `ZapSplits` (Splitter), `Magnetar` (Gravity/Magnetic), `Gyro` (Plastic). HP (25) cost and usage limits (3 total/1 per type per match) remain.
-    *   **UX:** No intro pop-up, no tooltips. Added explicit end-of-round score display (e.g., "1 - 0").
+    *   **Abilities:** Final names chosen: `ZapSplits` (Splitter), `Seeker` (Gravity/Magnetic), `Gyro` (Plastic). HP (25) cost and usage limits (3 total/1 per type per match) remain.
+    *   **UX:** under development!
     *   **Camera/Viewport:** Centered on the main game area (inner border), dynamically zooms out with padding (currently 200 units) to keep projectiles visible.
-    *   **Asset Paths:** Confirmed visual assets (icons, backgrounds) are served from `public/icons/`.
+    *   **Asset Paths:** Confirmed visual assets (icons, backgrounds) are served from `public/assets/`.
     *   **Gameplay Model Evolution:** 
-        *   The current `useGameLogic.ts` implements a fast-paced sequential turn system with overlapping projectile times (turns switch on fire, player can't fire again until own shot resolves).
+        *   The core game logic, previously in `useGameLogic.ts`, has been refactored into `useGameLoop.ts` and associated hooks. It implements a fast-paced sequential turn system with overlapping projectile times (turns switch on fire, player can't fire again until own shot resolves).
         *   This distinct model will be the target for further refinement.
-    *   **Current Blocker & Focus:** Ensuring "Wait for Own Shot Resolution" is fully robust in `useGameLogic.ts`.
+    *   **Current Blocker & Focus:** Ensuring "Wait for Own Shot Resolution" is fully robust in the refactored game logic (`useGameLoop.ts` and related hooks).
 
 **3. Final Low-Level Design (LLD):**
 
@@ -50,7 +50,7 @@ To provide full context, ensure the system processes the following links along w
 *   @<documentation/docs/Planning.md> : Complete history of the brainstorming and decision-making process.
 *   @<documentation/docs/Gameplay.md> : Describes the core game mechanics and rules. (Note: This will need updates to detail the current refined gameplay model).
 *   @<documentation/docs/Gamemodes.md> : Outlines the different game modes/screens.
-*   @<documentation/docs/layout.md> : **Crucial** for understanding the existing project structure, key components, and custom hooks (also clarifies asset locations in `public/icons/`).
+*   @<documentation/docs/layout.md> : **Crucial** for understanding the existing project structure, key components, and custom hooks (also clarifies asset locations in `public/assets/`).
 
 **(Optional but potentially helpful):**
 
@@ -62,10 +62,10 @@ To provide full context, ensure the system processes the following links along w
 1.  Start with this `LLM_Context_ZapSlingers.md` overview.
 2.  Refer to @<documentation/docs/Build.md> for the detailed **target LLD**.
 3.  Consult @<documentation/docs/Planning.md> to understand the rationale behind decisions.
-4.  Use @<documentation/docs/layout.md> to understand the existing code structure, component responsibilities, and confirmed asset locations in `public/icons/`.
+4.  Use @<documentation/docs/layout.md> to understand the existing code structure, component responsibilities, and confirmed asset locations in `public/assets/`.
 5.  Use @<documentation/docs/Gameplay.md> and @<documentation/docs/Gamemodes.md> for foundational rules and mode descriptions.
 6.  **Current Status & Focus:** 
-    *   "Wait for Own Shot Resolution" mechanic implemented and verified in `useGameLogic.ts`.
+    *   "Wait for Own Shot Resolution" mechanic implemented and verified in the refactored game logic (`useGameLoop.ts` and related hooks).
     *   Multiplayer synchronization further refined and core Zapslingers ruleset (HP, abilities, win conditions, Sudden Death) implemented.
     *   Major stability improvements achieved. Multiplayer experience is stable.
     *   UI Controls (PC and Mobile) verified.
@@ -82,5 +82,20 @@ To provide full context, ensure the system processes the following links along w
         *   Implement "Target Zaps": interactive bounties placed by spectators at specific game coordinates, rewarding players who hit those targets.
     *   **Plan & Test Mirrored Gameplay.**
     *   Implement other features according to the LLD, placing code within the structure outlined in @<documentation/docs/layout.md>. Modify hooks like `useMatterPhysics` and `useGameInitialization` as specified in the LLD.
+
+**10. Future Enhancements & UX Improvements (User Requested - 2025-05-31 01:17:00 AM):**
+*   **Visual Polish & Animations:**
+    *   Slinger (ship/contraption) animation for the login page.
+    *   Slinger animation for the main game menu/lobby screen.
+    *   Pre-round start and round end animations (winner/loser, score changes).
+*   **UI Element Functionality & Consistency:**
+    *   Consistent rendering and functionality of "X" (close/quit) and "i" (info/settings) UI elements across all screens.
+    *   Full implementation of the "i" (info/settings) overlay (sound, fullscreen, tooltips, help).
+*   **Nostr Integration & User Experience (UX):**
+    *   **Persistent Game Keys/Signer Session:** Explore ways to maintain signer sessions to reduce permission requests (e.g., for NIP-46 bunkers).
+    *   **Minimize Signer Permissions:** Optimize Nostr event kinds and usage to request minimal permissions (especially concerning DMs).
+    *   **General User-Friendliness:** Improve visual feedback, navigation, error handling, and simplify complex concepts.
+*   **Gameplay Event Publishing:**
+    *   Implement a system for players to publish their game results (win/loss/score) via Nostr events.
 
 --- 

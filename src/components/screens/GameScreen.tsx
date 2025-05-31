@@ -9,6 +9,7 @@ import { GameSettingsProfile } from '../../config/gameSettings';
 import NDK from '@nostr-dev-kit/ndk';
 import { GameEndResult } from '../../types/game';
 import { useKeyboardControls } from '../../hooks/useKeyboardControls';
+import { useUIState } from '../../hooks/useUIState';
 
 export interface GameScreenProps {
   settings: GameSettingsProfile;
@@ -53,20 +54,6 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const aimingInterfaceRef = useRef<AimingInterfaceHandle>(null);
   const [, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
 
-  const isActivelyAiming = isDraggingOnGameArea || isInteractingWithPowerBar;
-
-  const handleToggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(err => {
-        alert(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
-      });
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      }
-    }
-  };
-
   const gameLogic = useGameLogic({
     settings,
     mode: 'multiplayer',
@@ -90,10 +77,15 @@ const GameScreen: React.FC<GameScreenProps> = ({
     lastShotTraces,
   } = gameLogic;
 
-  const showPlayer0Controls = myPlayerIndex === 0 && currentPlayerIndex === 0;
-  const showPlayer1Controls = myPlayerIndex === 1 && currentPlayerIndex === 1;
   const isMyTurn = myPlayerIndex === currentPlayerIndex;
   const currentAim = aimStates[myPlayerIndex];
+
+  // Use the new UI state hook - CORRECT POSITION
+  const uiState = useUIState({
+    isDraggingOnGameArea,
+    isInteractingWithPowerBar,
+    isMyTurn,
+  });
 
   // Derive player pubkeys based on my index
   const player0Pubkey = myPlayerIndex === 0 ? localPlayerPubkey : opponentPubkey;
@@ -101,7 +93,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
   // --- Initialize Keyboard Controls for Aiming and Firing ---
   useKeyboardControls({
-    isActive: isMyTurn && !isActivelyAiming,
+    isActive: isMyTurn && !uiState.isActivelyAiming,
     currentAngle: currentAim.angle,
     currentPower: currentAim.power,
     handleAimChange: handleAimChange,
@@ -113,7 +105,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   // Keyboard controls for abilities
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!isMyTurn || isActivelyAiming) return;
+      if (!isMyTurn || uiState.isActivelyAiming) return;
       let abilityToSelect: AbilityType | null = null;
       switch (event.key.toLowerCase()) {
         case 'a': abilityToSelect = 'splitter'; break;
@@ -127,7 +119,22 @@ const GameScreen: React.FC<GameScreenProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isMyTurn, handleSelectAbility, settings.AVAILABLE_ABILITIES, isActivelyAiming]);
+  }, [isMyTurn, handleSelectAbility, settings.AVAILABLE_ABILITIES, uiState.isActivelyAiming]);
+
+  const showPlayer0Controls = myPlayerIndex === 0 && currentPlayerIndex === 0;
+  const showPlayer1Controls = myPlayerIndex === 1 && currentPlayerIndex === 1;
+
+  const handleToggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(err => {
+        alert(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+      });
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    }
+  };
 
   if (!physicsHandles) {
     return <div className="w-full h-full flex items-center justify-center">Initializing Physics...</div>;
@@ -138,9 +145,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
       {/* Top-Left Info Button */}
       <button
           onClick={() => {
-            if (!isActivelyAiming) setIsInfoOverlayOpen(true);
+            if (!uiState.isActivelyAiming) setIsInfoOverlayOpen(true);
           }}
-          className={`absolute top-2 left-2 z-20 px-2 py-1 rounded text-lg font-bold text-white bg-black/30 hover:bg-black/50 transition-opacity duration-100 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+          className={`absolute top-2 left-2 z-20 px-2 py-1 rounded text-lg font-bold text-white bg-black/30 hover:bg-black/50 transition-opacity duration-100 ${uiState.genericFadingControlsClasses}`}
           aria-label="Game Information"
       >
           i
@@ -149,20 +156,20 @@ const GameScreen: React.FC<GameScreenProps> = ({
       {/* Top-Right Close Button */}
       <button
           onClick={onQuit}
-          className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 transition-opacity duration-100 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+          className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 transition-opacity duration-100 ${uiState.genericFadingControlsClasses}`}
           aria-label="Back to Menu"
       >
           X
       </button>
 
       {/* Top-Center Score/Round Display */}
-      <div className={`absolute top-2 left-1/2 transform -translate-x-1/2 z-20 flex items-center space-x-4 px-3 py-1 bg-black/30 rounded transition-opacity duration-100 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+      <div className={`absolute top-2 left-1/2 transform -translate-x-1/2 z-20 flex items-center space-x-4 px-3 py-1 bg-black/30 rounded transition-opacity duration-100 ${uiState.genericFadingControlsClasses}`}>
           <span className="text-sm font-semibold text-yellow-300">Round: {gameLogic.currentRound} / {settings.MAX_ROUNDS}</span>
           <span className="text-sm font-semibold text-yellow-300">Score: {gameLogic.score[0]} - {gameLogic.score[1]}</span>
       </div>
 
       {/* Player HUDs */}
-      <div className={`absolute top-0 left-8 w-1/3 z-10 p-2 transition-opacity duration-100 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-75'}`}>
+      <div className={`absolute top-0 left-8 w-1/3 z-10 p-2 transition-opacity duration-100 ${uiState.playerHUDsClasses}`}>
         <PlayerHUD 
             pubkey={player0Pubkey} 
             currentHp={playerStates[0].hp} 
@@ -170,7 +177,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
             isPlayer1={true}
             ndk={ndk} />
       </div>
-      <div className={`absolute top-0 right-8 w-1/3 z-10 p-2 flex justify-end transition-opacity duration-75 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-75'}`}>
+      <div className={`absolute top-0 right-8 w-1/3 z-10 p-2 flex justify-end transition-opacity duration-75 ${uiState.playerHUDsClasses}`}>
         <PlayerHUD 
             pubkey={player1Pubkey} 
             currentHp={playerStates[1].hp} 
@@ -181,9 +188,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
       {/* Aiming Interface container */}
       {isMyTurn && (
-        <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start w-auto max-w-sm md:max-w-md lg:max-w-lg px-0 transition-opacity duration-100 ${
-            isDraggingOnGameArea ? 'opacity-20 pointer-events-none' : 'opacity-100 pointer-events-none'
-          }`}>
+        <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start w-auto max-w-sm md:max-w-md lg:max-w-lg px-0 transition-opacity duration-100 opacity-100 pointer-events-none`}>
             <AimingInterface
                 ref={aimingInterfaceRef}
                 currentAngle={currentAim.angle}
@@ -202,9 +207,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
       )}
 
       {/* Action Buttons Area / Waiting Message */}
-      <div className={`absolute bottom-0 right-4 z-10 flex justify-end p-4 transition-opacity duration-100 ${isMyTurn && isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+      <div className={`absolute bottom-0 right-4 z-10 flex justify-end p-4 transition-opacity duration-100 ${uiState.actionButtonsAreaClasses}`}>
         {isMyTurn ? (
-          <div className={`${isActivelyAiming ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}> 
+          <div className={`${uiState.actionButtonsInnerClasses}`}> 
             {(showPlayer0Controls || showPlayer1Controls) && (
               <ActionButtons
                 onFire={handleFire}
@@ -232,7 +237,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
       <div 
         className="absolute inset-0 z-0 flex"
         onMouseDown={(e) => {
-          if (isMyTurn && !isActivelyAiming) {
+          if (isMyTurn && !uiState.isActivelyAiming) {
             const startPoint = { x: e.clientX, y: e.clientY };
             setDragStartPoint(startPoint);
             setIsDraggingOnGameArea(true);
@@ -240,7 +245,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
           }
         }}
         onTouchStart={(e) => {
-          if (isMyTurn && !isActivelyAiming) {
+          if (isMyTurn && !uiState.isActivelyAiming) {
             if (e.touches[0]) {
               const startPoint = { x: e.touches[0].clientX, y: e.touches[0].clientY };
               setDragStartPoint(startPoint);

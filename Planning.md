@@ -525,28 +525,28 @@ With the GitHub Pages deployment pipeline established, the following areas are k
 
 ## Interaction - Gameplay Model Clarification & Lobby Bug (YYYY-MM-DD - Fill in current date)
 User Input: Clarification that the intended gameplay is simultaneous turn-based (WEGO model: both players plan, then both actions resolve simultaneously). Also reiterated that the immediate blocker is the challenger not transitioning to `GameScreen` after the opponent accepts a challenge in the lobby. Stated focus on NIP-07 for now to simplify debugging.
-VibeStorm Questions: (Implicit) How does this affect `useGameLogic.ts` and the current debugging strategy?
-VibeStorm Response: Acknowledged the significant impact of the WEGO model clarification, as `useGameLogic.ts` is currently structured for IGO (I Go, You Go). Confirmed that the Lobby-to-Game transition bug for the Challenger is the top priority and is independent of the in-game turn model.
+VibeStorm Questions: (Implicit) How does this affect `useGameLoop.ts` (formerly `useGameLogic.ts`) and the current debugging strategy?
+VibeStorm Response: Acknowledged the significant impact of the WEGO model clarification, as `useGameLoop.ts` (formerly `useGameLogic.ts`) is currently structured for IGO (I Go, You Go). Confirmed that the Lobby-to-Game transition bug for the Challenger is the top priority and is independent of the in-game turn model.
 Decisions:
 1.  **Prioritize Lobby-to-Game Transition Fix:** Focus all efforts on debugging why the Challenger (User 1) does not proceed to `GameScreen` when User 2 accepts the challenge. Primary suspect is a breakdown in User 1 receiving or processing User 2's acceptance DM.
 2.  **Update `testGameplay.md`:** Reflect the WEGO intention for future gameplay, clearly state the current Lobby transition bug as the primary test focus, and note the temporary NIP-07 only debugging approach. (Completed).
-3.  **Defer `useGameLogic.ts` Refactor:** The major refactor of `useGameLogic.ts` to support simultaneous turns (WEGO) will be addressed *after* the lobby transition bug is resolved.
+3.  **Defer `useGameLoop.ts` (formerly `useGameLogic.ts`) Refactor:** The major refactor of `useGameLoop.ts` to support simultaneous turns (WEGO) will be addressed *after* the lobby transition bug is resolved.
 4.  **NIP-07 Focus:** Continue debugging with NIP-07 extensions to rule out NIP-46 complexities until the core DM flow is stable.
-Steps Explained: Outlined the implications of a WEGO model on game state phases (Planning, Commit, Resolution, Outcome) and the Nostr event flow required (e.g., `submitAction` events from both players before resolution). Emphasized that the current `useGameLogic.ts` structure is incompatible with WEGO. Updated `testGameplay.md` accordingly. The immediate next actions are intensive debugging of the challenger's DM reception and processing flow in `ChallengeHandler.tsx` and `App.tsx`.
+Steps Explained: Outlined the implications of a WEGO model on game state phases (Planning, Commit, Resolution, Outcome) and the Nostr event flow required (e.g., `submitAction` events from both players before resolution). Emphasized that the current `useGameLoop.ts` (formerly `useGameLogic.ts`) structure is incompatible with WEGO. Updated `testGameplay.md` accordingly. The immediate next actions are intensive debugging of the challenger's DM reception and processing flow in `ChallengeHandler.tsx` and `App.tsx`.
 
 ## Interaction - Gameplay Model Evolution: IGO First, WEGO for Tournament/Later (YYYY-MM-DD - Fill in current date)
 User Input: Suggestion that an IGO (I Go, You Go) implementation might be a more practical first step for multiplayer, with WEGO (simultaneous turns) being a goal for a potential "Tournament Mode" or a later enhancement.
-VibeStorm Questions: (Implicit) How does this modify the roadmap for `useGameLogic.ts` development post-DM fix?
-VibeStorm Response: Acknowledged this as a pragmatic approach. This means that after fixing the lobby DM flow, the next step for `useGameLogic.ts` could be to first create a robust and well-synchronized IGO (turn-by-turn) model for general multiplayer. The more complex WEGO implementation could then follow.
+VibeStorm Questions: (Implicit) How does this modify the roadmap for `useGameLoop.ts` (formerly `useGameLogic.ts`) development post-DM fix?
+VibeStorm Response: Acknowledged this as a pragmatic approach. This means that after fixing the lobby DM flow, the next step for `useGameLoop.ts` (formerly `useGameLogic.ts`) could be to first create a robust and well-synchronized IGO (turn-by-turn) model for general multiplayer. The more complex WEGO implementation could then follow.
 Decisions:
 1.  **Lobby DM Fix Remains Top Priority:** No change to the immediate focus on resolving the challenger transition bug using NIP-07.
-2.  **Gameplay Model Phasing:** The development of multiplayer in `useGameLogic.ts` may be phased:
+2.  **Gameplay Model Phasing:** The development of multiplayer in `useGameLoop.ts` (formerly `useGameLogic.ts`) may be phased:
     *   **Phase 1 (Post-DM Fix):** Implement or solidify a robust IGO (turn-by-turn) model. This would involve ensuring clear turn transitions, reliable state synchronization for each player's actions, and consistent game state updates (scores, HP) based on those actions.
     *   **Phase 2 (Later):** Develop the WEGO (simultaneous turn) model. This could be targeted for a specific "Tournament Mode" or as a general enhancement, and would involve the more complex logic of both players submitting actions before a combined resolution phase.
 3.  **Documentation Update:** All relevant documents (`LLM_Context_ZapSlingers.md`, `Gameplay.md`, `Build.md`, `Planning.md`) will be updated to reflect this nuanced, phased approach to gameplay model implementation.
-Steps Explained: Clarified that the immediate debugging of DM flow is unchanged. Outlined how `useGameLogic.ts` might first be evolved to perfect an IGO model before a full WEGO refactor. This allows for incremental progress on multiplayer functionality. Updated all key documentation files to capture this refined strategy.
+Steps Explained: Clarified that the immediate debugging of DM flow is unchanged. Outlined how `useGameLoop.ts` (formerly `useGameLogic.ts`) might first be evolved to perfect an IGO model before a full WEGO refactor. This allows for incremental progress on multiplayer functionality. Updated all key documentation files to capture this refined strategy.
 
-## Interaction - Future: Spectator Mode and Interaction ({{CURRENT_DATE_TIME}})
+## Interaction - Future: Spectator Mode and Interaction (2025-05-31 01:17 AM)
 **User Input:** The `ACTIVE_MATCH_ID_KEY` (representing the `matchId`) should eventually be published as a Nostr event. This is to support future spectator interaction, where viewers could zap sats to influence gameplay (e.g., affect planets, grant used abilities, add new obstacles/planets) in specific game modes.
 **VibeStorm Considerations:** This introduces exciting possibilities for dynamic, viewer-influenced gameplay, aligning with the "chaotic fun" aspect sometimes discussed for Zapslingers. It would require a new Nostr event kind for announcing match IDs and a system for receiving and processing zaps tied to these matches and specific game elements.
 **Decisions:**
@@ -562,22 +562,22 @@ Steps Explained: Clarified that the immediate debugging of DM flow is unchanged.
 ## Interaction Log (YYYY-MM-DD)
 
 ## Interaction - NDK Subscription Failure & Loop Investigation (2024-05-22)
-**User Input:** Reports of "P0 continuously firing straight ahead" loop on P1's screen. Also, P1 not receiving "SHOT_RESOLVED" events, leading to investigation of NIP-46 signing. Introduction of `baseFilterForOpponent` for NDK subscriptions in `useGameLogic.ts`. User correction: Loop is NOT resolved.
+**User Input:** Reports of "P0 continuously firing straight ahead" loop on P1's screen. Also, P1 not receiving "SHOT_RESOLVED" events, leading to investigation of NIP-46 signing. Introduction of `baseFilterForOpponent` for NDK subscriptions in `useGameLoop.ts` (formerly `useGameLogic.ts`). User correction: Loop is NOT resolved.
 **VibeStorm Analysis & Debugging Steps:**
 *   **P1 Event Reception (Top Priority):**
-    *   Shifted from `useSubscribe` hook to a direct `ndk.subscribe(...).on('event', ...)` call within `useGameLogic.ts` for opponent events, processing events directly in the callback to eliminate the `allGameEventsRaw` state and its associated re-render issues.
-    *   Added a `useMemo` definition for `baseFilterForOpponent` in `useGameLogic.ts` to create a stable filter for the NDK subscription to opponent events. Added this filter to the dependency array of the NDK subscription `useEffect`.
+    *   Shifted from `useSubscribe` hook to a direct `ndk.subscribe(...).on('event', ...)` call within `useGameLoop.ts` (formerly `useGameLogic.ts`) for opponent events, processing events directly in the callback to eliminate the `allGameEventsRaw` state and its associated re-render issues.
+    *   Added a `useMemo` definition for `baseFilterForOpponent` in `useGameLoop.ts` (formerly `useGameLogic.ts`) to create a stable filter for the NDK subscription to opponent events. Added this filter to the dependency array of the NDK subscription `useEffect`.
     *   The `Uncaught ReferenceError: baseFilterForOpponent is not defined` was fixed by correctly defining it and adding it to the NDK subscription `useEffect`'s dependency array.
     *   Temporarily disabled signing and publishing of "SHOT_RESOLVED" events to reduce console noise from NIP-46 timeouts and isolate the "FIRE" event reception issue.
 *   **Continuous Firing Loop (P0 on P1's screen - Secondary Priority, Still Present):**
-    *   **Hypothesis:** The loop where P0 appeared to continuously fire was traced to the NDK subscription `useEffect` in `useGameLogic.ts` re-subscribing and re-processing P0's initial "FIRE" event. This was *thought* to be due to `currentPlayerIndex` being a dependency of `handleProjectileResolved`, which was a dependency for `useMatterPhysics` (providing `physicsHandles`), and `physicsHandles` being a dependency of the NDK subscription `useEffect`.
-    *   **Previous Attempts (Did not fully resolve loop):** Removed `currentPlayerIndex` from `handleProjectileResolved`'s dependencies. Wrapped `onPlayerHit` and `onProjectileResolved` callbacks (passed to `useMatterPhysics`) in `useRef` within `useGameLogic.ts` to ensure stable references for `physicsHandles`.
+    *   **Hypothesis:** The loop where P0 appeared to continuously fire was traced to the NDK subscription `useEffect` in `useGameLoop.ts` (formerly `useGameLogic.ts`) re-subscribing and re-processing P0's initial "FIRE" event. This was *thought* to be due to `currentPlayerIndex` being a dependency of `handleProjectileResolved`, which was a dependency for `useMatterPhysics` (providing `physicsHandles`), and `physicsHandles` being a dependency of the NDK subscription `useEffect`.
+    *   **Previous Attempts (Did not fully resolve loop):** Removed `currentPlayerIndex` from `handleProjectileResolved`'s dependencies. Wrapped `onPlayerHit` and `onProjectileResolved` callbacks (passed to `useMatterPhysics`) in `useRef` within `useGameLoop.ts` (formerly `useGameLogic.ts`) to ensure stable references for `physicsHandles`.
 **Decisions & Current Status (End of Day May 22, ~8:30 PM UTC):**
 *   The direct NDK subscription with `on('event')` processing is in place for P1.
-*   **CRITICAL BLOCKER (Top Priority):** P1 is still **NOT receiving game events** (Kind 30080 "FIRE" or Kind 30081 "SHOT_RESOLVED") from P0 in `useGameLogic.ts`'s `on('event')` callback, despite these events being visible on relays and P1 having active relay connections. The `baseFilterForOpponent` is correctly defined and used.
+*   **CRITICAL BLOCKER (Top Priority):** P1 is still **NOT receiving game events** (Kind 30080 "FIRE" or Kind 30081 "SHOT_RESOLVED") from P0 in `useGameLoop.ts` (formerly `useGameLogic.ts`)'s `on('event')` callback, despite these events being visible on relays and P1 having active relay connections. The `baseFilterForOpponent` is correctly defined and used.
 *   **PERSISTENT BUG (Secondary Priority):** The "P0 continuously firing straight ahead" loop on P1's screen **remains unresolved**. This will be tackled *after* P1 can reliably receive events.
 **Next Steps:**
-1.  **Resolve P1 Event Reception:** Deep dive into why P1's direct NDK subscription in `useGameLogic.ts` isn't receiving events from P0. Verify event content and tags on P0's publish against P1's filter. Investigate NDK core behavior on P1 if necessary.
+1.  **Resolve P1 Event Reception:** Deep dive into why P1's direct NDK subscription in `useGameLoop.ts` (formerly `useGameLogic.ts`) isn't receiving events from P0. Verify event content and tags on P0's publish against P1's filter. Investigate NDK core behavior on P1 if necessary.
 2.  **Resolve Continuous Firing Loop:** Once P1 receives events, re-investigate and fix the continuous firing loop on P1's screen.
 
 ## Interaction - NDK Subscription & Loop Debugging (2024-05-22)
@@ -585,22 +585,22 @@ Steps Explained: Clarified that the immediate debugging of DM flow is unchanged.
 **User Input (Correction ~21:00 UTC):** P1 *does* receive the initial "FIRE" event from P0. The primary problem is a loop occurring on P1 *after* this, where P0's ship on P1's screen continuously fires. A tracer (possibly active, distinct from historical) is suspected to be involved in a re-render loop. Additionally, when P1 shoots, P0 misinterprets it as P0's own shot. Historical tracers are working correctly.
 
 **VibeStorm Analysis & Debugging Steps (Evolving based on user feedback):**
-*   **Initial Event Reception on P1 Confirmed:** The direct NDK subscription (`ndk.subscribe(...).on('event', ...)`) in `useGameLogic.ts` is successfully delivering the *first* "FIRE" event from P0 to P1.
+*   **Initial Event Reception on P1 Confirmed:** The direct NDK subscription (`ndk.subscribe(...).on('event', ...)`) in `useGameLoop.ts` (formerly `useGameLogic.ts`) is successfully delivering the *first* "FIRE" event from P0 to P1.
 *   **`baseFilterForOpponent`:** Fixed `Uncaught ReferenceError` by defining it with `useMemo` and adding to `useEffect` dependency array.
 *   **"SHOT_RESOLVED" Event Signing:** Temporarily disabled to reduce noise.
 
 *   **CRITICAL BUG 1 (Loop on P1 - Top Priority): P0's ship on P1's screen continuously fires after P1 processes P0's initial "FIRE" event.**
-    *   **Hypothesis:** A re-rendering tracer (possibly active projectile tracer) is involved in a loop within `useGameLogic.ts` or `GameRenderer.tsx` after event processing.
+    *   **Hypothesis:** A re-rendering tracer (possibly active projectile tracer) is involved in a loop within `useGameLoop.ts` (formerly `useGameLogic.ts`) or `GameRenderer.tsx` after event processing.
     *   **Previous Attempts (Did not fully resolve this specific loop):** Stabilizing `onPlayerHit`/`onProjectileResolved` callbacks with `useRef`; removing `currentPlayerIndex` from `handleProjectileResolved` dependencies.
     *   **Next Steps for Debugging Loop:**
-        1.  Inspect `useEffect` for NDK subscription in `useGameLogic.ts`: Could re-renders/re-subscriptions (even after initial event) re-process the event or interact badly with unstable rendering-related dependencies (e.g., tracer update functions)?
-        2.  Examine `useShotTracers.ts`: How are its state/handlers (especially for active tracers) used/updated by `useGameLogic.ts` and `GameRenderer.tsx`? Look for unstable callbacks or state updates triggering re-renders leading to the loop.
+        1.  Inspect `useEffect` for NDK subscription in `useGameLoop.ts` (formerly `useGameLogic.ts`): Could re-renders/re-subscriptions (even after initial event) re-process the event or interact badly with unstable rendering-related dependencies (e.g., tracer update functions)?
+        2.  Examine `useShotTracers.ts`: How are its state/handlers (especially for active tracers) used/updated by `useGameLoop.ts` (formerly `useGameLogic.ts`) and `GameRenderer.tsx`? Look for unstable callbacks or state updates triggering re-renders leading to the loop.
         3.  Trace P1's processing of P0's "FIRE" event: projectile creation, tracer initiation, and subsequent state changes that might feed back into a loop.
 
 *   **CRITICAL BUG 2 (P0 Misinterprets P1 Event - Secondary Priority): When P1 fires, P0 processes this event as if P0 itself fired the shot from P0's ship.**
     *   **Hypothesis:** Incorrect use of `senderPubkey` or player identifiers on P0 when processing incoming events.
     *   **Next Steps for Debugging Misinterpretation:**
-        1.  On P0, log raw event data from P1 and how it's processed in `useGameLogic.ts`. Check usage of `senderPubkey`.
+        1.  On P0, log raw event data from P1 and how it's processed in `useGameLoop.ts` (formerly `useGameLogic.ts`). Check usage of `senderPubkey`.
         2.  Verify player index/pubkey mapping on P0 when processing P1's events.
 
 **Decisions & Current Status (End of Day May 22, ~9:00 PM UTC):**
@@ -610,18 +610,18 @@ Steps Explained: Clarified that the immediate debugging of DM flow is unchanged.
 *   Previous theories about P1 not receiving events at all are now incorrect.
 
 **Next Steps (Order of Priority):**
-1.  **Resolve P0 Continuous Firing Loop on P1:** Deep dive into the interaction between event processing in `useGameLogic.ts` (P1 side), `useShotTracers.ts` (active tracer), and `GameRenderer.tsx` to find the cause of the re-render loop.
-2.  **Resolve P0 Misinterpreting P1's Shot:** Investigate event handling logic on P0's side in `useGameLogic.ts` to ensure correct attribution of shots.
+1.  **Resolve P0 Continuous Firing Loop on P1:** Deep dive into the interaction between event processing in `useGameLoop.ts` (formerly `useGameLogic.ts`) (P1 side), `useShotTracers.ts` (active tracer), and `GameRenderer.tsx` to find the cause of the re-render loop.
+2.  **Resolve P0 Misinterpreting P1's Shot:** Investigate event handling logic on P0's side in `useGameLoop.ts` (formerly `useGameLogic.ts`) to ensure correct attribution of shots.
 
-## Interaction - Major Stability Fixes & Multiplayer Viability ({{CURRENT_DATE_TIME}})
-**User Input:** Reports that previous critical bugs (P0 continuous firing loop on P1, P0 misinterpreting P1 shots) appear resolved after a series of changes aimed at stabilizing `App.tsx` and its interaction with `GameScreen.tsx` and `useGameLogic.ts`. The game now feels very responsive, "like a great WEGO already." Relays are no longer dropping connections due to excessive requests.
+## Interaction - Major Stability Fixes & Multiplayer Viability (2025-05-31 01:17 AM)
+**User Input:** Reports that previous critical bugs (P0 continuous firing loop on P1, P0 misinterpreting P1 shots) appear resolved after a series of changes aimed at stabilizing `App.tsx` and its interaction with `GameScreen.tsx` and `useGameLoop.ts` (formerly `useGameLogic.ts`). The game now feels very responsive, "like a great WEGO already." Relays are no longer dropping connections due to excessive requests.
 **VibeStorm Analysis & Actions Taken Over Several Iterations:**
-*   **Prop Stability (`App.tsx` -> `GameScreen.tsx`):** Identified that the `onGameEnd` prop passed to `GameScreen` was not memoized. Wrapped `onGameEndedLogic` in `useCallback` within `App.tsx` and ensured `GameScreen` used this stable version. This was a key step in preventing `useGameLogic` from re-initializing due to unstable prop identities.
+*   **Prop Stability (`App.tsx` -> `GameScreen.tsx`):** Identified that the `onGameEnd` prop passed to `GameScreen` was not memoized. Wrapped `onGameEndedLogic` in `useCallback` within `App.tsx` and ensured `GameScreen` used this stable version. This was a key step in preventing `useGameLoop` (formerly `useGameLogic`) from re-initializing due to unstable prop identities.
 *   **Resilient `GameScreen` Mounting (`App.tsx`):** Refactored the `renderContent` function in `App.tsx`. When `currentView` is `'game'`, the logic now prioritizes keeping `GameScreen` mounted if `currentUser` or `ndk` instance briefly become unavailable (showing a "Re-establishing connection..." message instead of unmounting). `GameScreen` is only unmounted and navigated away from if essential game setup data (`opponentPubkey`, `activeGameSeed`) is missing.
-*   **Tracer Reset (`useGameLogic.ts`):** Ensured `shotTracerHandlerFunctions.resetTraces()` is called when `activeGameSeed` or `mode` changes, cleaning up historical traces for new game instances.
-*   **Opponent Event ID Tracking (`useGameLogic.ts`):** Implemented tracking for processed opponent event IDs (`processedOpponentEventIdsRef`) to prevent duplicate processing of events if received multiple times (e.g., due to re-subscriptions during previous instability).
-*   **Aim Correction for Opponent Shots (`useGameLogic.ts`):** When P1 processes P0's "FIRE" event, P1 now explicitly calls `physicsHandles.setShipAim(opponentIndex, content.aim.angle)` before firing the projectile in its local simulation, ensuring correct trajectory.
-*   **Debounce `shotResolved` Event (`useGameLogic.ts`):** Added `shotResolvedSentForCurrentLocalShotRef` to prevent `handleProjectileResolved` from sending multiple `shotResolved` events for the same local shot if the physics engine emitted duplicate resolution signals.
+*   **Tracer Reset (`useGameLoop.ts` (formerly `useGameLogic.ts`)):** Ensured `shotTracerHandlerFunctions.resetTraces()` is called when `activeGameSeed` or `mode` changes, cleaning up historical traces for new game instances.
+*   **Opponent Event ID Tracking (`useGameLoop.ts` (formerly `useGameLogic.ts`)):** Implemented tracking for processed opponent event IDs (`processedOpponentEventIdsRef`) to prevent duplicate processing of events if received multiple times (e.g., due to re-subscriptions during previous instability).
+*   **Aim Correction for Opponent Shots (`useGameLoop.ts` (formerly `useGameLogic.ts`)):** When P1 processes P0's "FIRE" event, P1 now explicitly calls `physicsHandles.setShipAim(opponentIndex, content.aim.angle)` before firing the projectile in its local simulation, ensuring correct trajectory.
+*   **Debounce `shotResolved` Event (`useGameLoop.ts` (formerly `useGameLogic.ts`)):** Added `shotResolvedSentForCurrentLocalShotRef` to prevent `handleProjectileResolved` from sending multiple `shotResolved` events for the same local shot if the physics engine emitted duplicate resolution signals.
 
 **Decisions & Current Status:**
 *   The series of fixes, particularly stabilizing `GameScreen` mounting and `onGameEnd` prop identity, has drastically improved multiplayer stability.
@@ -638,7 +638,7 @@ Steps Explained: Clarified that the immediate debugging of DM flow is unchanged.
 **User Input:** Request to update documentation following the successful unification of the scoreboard UI in multiplayer (`GameScreen.tsx`) to match the practice mode's top-center display, and to note overall stability improvements.
 **VibeStorm Analysis & Actions Taken:**
 *   **Scoreboard UI:** Confirmed that `GameScreen.tsx` now incorporates the top-center score/round display, removing this information from individual player HUDs, consistent with `PracticeScreen.tsx`.
-*   **Stability:** Acknowledged the significant improvements in multiplayer stability due to cumulative fixes in `App.tsx` (prop memoization, resilient `GameScreen` mounting) and `useGameLogic.ts` (event handling, tracer resets, opponent event ID tracking, aim correction for opponent shots, debouncing `shotResolved`). These changes have mitigated previous issues like excessive NDK requests and component re-initializations.
+*   **Stability:** Acknowledged the significant improvements in multiplayer stability due to cumulative fixes in `App.tsx` (prop memoization, resilient `GameScreen` mounting) and `useGameLoop.ts` (formerly `useGameLogic.ts`) (event handling, tracer resets, opponent event ID tracking, aim correction for opponent shots, debouncing `shotResolved`). These changes have mitigated previous issues like excessive NDK requests and component re-initializations.
 *   **Critical Bug Status:** Noted that previously critical bugs (P0 continuous firing loop on P1, P0 misinterpreting P1 shots) are now considered potentially resolved or significantly improved due to the enhanced stability. Rigorous testing is required for full confirmation.
 
 **Decisions & Current Status:**
@@ -716,3 +716,39 @@ Steps Explained: Clarified that the immediate debugging of DM flow is unchanged.
 *   **`AimingInterface.tsx`:** The main compass `div` was resized from `w-32 h-32` to `w-[8.5rem] h-[8.5rem]` using Tailwind's arbitrary value syntax.
 **Decisions:** Current odometer digit styling (`DIGIT_HEIGHT_EM = 1.3`) and compass size (`w-[8.5rem] h-[8.5rem]`) are considered functionally acceptable for now.
 **Steps Explained:** Documented the user's adjustment to `DIGIT_HEIGHT_EM` in `OdometerDigit.tsx` and the resize of the compass in `AimingInterface.tsx`. Noted that further bug testing is the next step for these components.
+
+## Interaction - UI State Management Refactor (2025-05-31 01:17 AM)
+**User Input:** Request to refactor UI state management (opacity/visibility of overlays based on aiming state) across `GameScreen.tsx`, `DeveloperSandboxScreen.tsx`, and `PracticeScreen.tsx` for consistency and cleaner code. This followed the resolution of aiming interface opacity and interaction issues.
+**VibeStorm Response & Actions Taken:**
+*   **`useUIState.ts` Hook Creation:** Created a new hook `src/hooks/useUIState.ts`. This hook takes `isDraggingOnGameArea`, `isInteractingWithPowerBar`, and `isMyTurn` as inputs.
+*   **Hook Outputs:** The `useUIState` hook returns an object containing `isActivelyAiming` (a boolean derived from input states) and several Tailwind CSS class strings (`genericFadingControlsClasses`, `playerHUDsClasses`, `actionButtonsAreaClasses`, `actionButtonsInnerClasses`) for consistent styling of UI elements based on the aiming state.
+*   **Integration into Screens:**
+    *   **`GameScreen.tsx`:** Imported and integrated `useUIState`. Replaced inline conditional styling for various UI elements (top buttons, HUDs, action button area) with the class strings provided by the hook. Resolved linter errors related to hook placement and variable declaration order.
+    *   **`DeveloperSandboxScreen.tsx`:** Refactored to use `useUIState` (passing `isMyTurn: true`). Standardized the container for `<AimingInterface />` to `opacity-100 pointer-events-none` to allow `AimingInterface` to manage its own opacity. Updated top bar and action button container classes to use values from `uiState`.
+    *   **`PracticeScreen.tsx`:** Refactored similarly to `DeveloperSandboxScreen.tsx`. Aligned Player HUD opacity behavior with `GameScreen` by using `uiState.playerHUDsClasses`. Standardized `AimingInterface` container and Action Buttons container styling.
+**Decisions:** UI state logic for overlay visibility and opacity during aiming is now centralized in `useUIState.ts`. `GameScreen`, `DeveloperSandboxScreen`, and `PracticeScreen` have been refactored to use this hook, promoting consistency and reducing redundant logic. The `AimingInterface` opacity is correctly managed internally (35% when dragging, 100% otherwise) due to the standardized non-interfering container.
+**Steps Explained:** Detailed the creation of `useUIState.ts`, and the subsequent refactoring of `GameScreen.tsx`, `DeveloperSandboxScreen.tsx`, and `PracticeScreen.tsx` to import and utilize the new hook for managing UI element classes based on game interaction states.
+
+## To-Do & Next Focus Areas (Post-UI Refactor - 2025-05-31 01:17 AM)
+
+1.  **Visual Polish & Animations:**
+    *   Implement Slinger (ship/contraption) animation for the login page.
+    *   Design and implement Slinger animation for the main game menu/lobby screen.
+    *   Develop pre-round start animations.
+    *   Create round end animations (displaying winner/loser, score changes).
+
+2.  **UI Element Functionality & Consistency:**
+    *   Ensure the "X" (close/quit) and "i" (info/settings) UI elements are rendered consistently and correctly across all relevant screens (`GameScreen`, `PracticeScreen`, `DeveloperSandboxScreen`, `LobbyScreen`).
+    *   Implement the full functionality of the "i" (info/settings) overlay (e.g., sound toggle, fullscreen toggle, practice tooltips toggle, link to game rules/help).
+
+3.  **Nostr Integration & User Experience (UX):**
+    *   **Persistent Game Keys/Signer Session:** Investigate methods to keep the game's Nostr "session" or connection with the signer open/reusable across multiple game actions or even between games, rather than potentially re-establishing or re-requesting permissions for each action. The goal is to reduce redundant permission requests from the signer (e.g., NIP-46 bunker).
+    *   **Minimize Signer Permissions:** Review all Nostr event publishing and subscription actions. Aim to request the minimum necessary permissions from the user's signer. For example, if read-only access to DMs is sufficient for a feature, do not request write access. Explore reusing event kinds or structuring events to reduce the need for broad/excessive permissions.
+    *   **User-Friendliness Enhancements:** Brainstorm and implement general UX improvements. This could include clearer visual feedback, more intuitive navigation, better error handling and messaging, and simplifying complex concepts for new users.
+
+4.  **Gameplay Event Publishing:**
+    *   Players publish their game results (win/loss/score) using game-specific keys or a defined Nostr event structure at the end of a match.
+
+5.  **Documentation & Testing:**
+    *   Continue to update `Build.md`, `Planning.md`, `RefractureStatus.md`, and `LLM_Context_ZapSlingers.md` as features are developed and decisions are made.
+    *   Thoroughly test all new animations, UI functionalities, and Nostr interaction changes across different devices and scenarios.

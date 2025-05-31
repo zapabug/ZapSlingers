@@ -9,6 +9,7 @@ import { useGameLogic } from '../../hooks/useGameLogic'; // Import hook only
 import { practiceSettings } from '../../config/gameSettings'; // Import practice settings
 import { useKeyboardControls } from '../../hooks/useKeyboardControls'; // Import the new hook
 import { GameEndResult } from '../../types/game'; // <-- Import GameEndResult
+import { useUIState } from '../../hooks/useUIState'; // Import useUIState
 
 // Define opponent Npub
 const OPPONENT_NPUB = "npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6"; // Example Npub
@@ -30,7 +31,11 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
     const [, setDragStartPoint] = useState<{ x: number; y: number } | null>(null);
     const aimingInterfaceRef = useRef<AimingInterfaceHandle>(null);
 
-    const isActivelyAiming = isDraggingOnGameArea || isInteractingWithPowerBar;
+    const uiState = useUIState({ // Use the hook
+        isDraggingOnGameArea,
+        isInteractingWithPowerBar,
+        isMyTurn: true, // Practice effectively means it's always the current player's "turn" for UI purposes
+    });
 
     // Get opponent pubkey from npub using NDKUser
     let opponentPubkey: string;
@@ -93,7 +98,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
 
     // --- Use Keyboard Controls Hook --- 
     useKeyboardControls({
-        isActive: !isActivelyAiming, // Active if not currently aiming with pointer
+        isActive: !uiState.isActivelyAiming, // Use uiState.isActivelyAiming
         currentAngle: currentAim.angle,
         currentPower: currentAim.power,
         handleAimChange: handleAimChange,
@@ -107,7 +112,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
             {/* Tooltip Toggle Button */}
             <button
                 onClick={() => setShowPracticeTooltips(!showPracticeTooltips)}
-                className={`absolute top-2 left-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 hover:bg-white/20 transition-opacity duration-300 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+                className={`absolute top-2 left-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 hover:bg-white/20 transition-opacity duration-300 ${uiState.genericFadingControlsClasses}`}
                 aria-label="Toggle Tooltips"
                 title={showPracticeTooltips ? 'Hide Ability Tooltips' : 'Show Ability Tooltips'}
             >
@@ -117,14 +122,14 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
             {/* ADD Minimalist Top-Right Close Button */}
             <button
                 onClick={onBackToMenu}
-                className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 transition-opacity duration-300 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+                className={`absolute top-2 right-2 z-20 px-2 py-0.5 rounded text-sm font-semibold text-white bg-black/30 transition-opacity duration-300 ${uiState.genericFadingControlsClasses}`}
                 aria-label="Back to Menu"
             >
                 X
             </button>
 
             {/* ADD Minimalist Top-Center Score/Round Display */}
-            <div className={`absolute top-2 left-1/2 transform -translate-x-1/2 z-20 flex items-center space-x-4 px-3 py-1 bg-black/30 rounded transition-opacity duration-300 ${isActivelyAiming ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+            <div className={`absolute top-2 left-1/2 transform -translate-x-1/2 z-20 flex items-center space-x-4 px-3 py-1 bg-black/30 rounded transition-opacity duration-300 ${uiState.genericFadingControlsClasses}`}>
                 <span className="text-sm font-semibold text-yellow-300">Round: {currentRound} / {settings.MAX_ROUNDS}</span>
                 <span className="text-sm font-semibold text-yellow-300">Score: {score[0]} - {score[1]}</span>
             </div>
@@ -132,7 +137,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
             {/* Game Area Container (takes remaining space) - Now takes full height */}
             <div className="relative flex-grow w-full h-full">
                 {/* Player HUDs - Adjusted slightly */}
-                <div className={`absolute top-2 left-2 z-10 pointer-events-auto transition-opacity duration-300 ${isActivelyAiming ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
+                <div className={`absolute top-2 left-2 z-10 pointer-events-auto transition-opacity duration-300 ${uiState.playerHUDsClasses}`}>
                     <PlayerHUD
                         pubkey={currentUser.pubkey} // Player 1 (local user)
                         currentHp={playerStates[0].hp} // Use index 0 state
@@ -141,7 +146,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                         ndk={ndk}
                     />
                 </div>
-                <div className={`absolute top-2 right-2 z-10 pointer-events-auto transition-opacity duration-300 ${isActivelyAiming ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
+                <div className={`absolute top-2 right-2 z-10 pointer-events-auto transition-opacity duration-300 ${uiState.playerHUDsClasses}`}>
                     <PlayerHUD
                         pubkey={opponentPubkey} // Player 2 (use derived opponent pubkey)
                         currentHp={playerStates[1].hp} // Use index 1 state
@@ -155,7 +160,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                 <div 
                     className="absolute inset-0 z-0 w-full h-full"
                     onMouseDown={(e) => {
-                        if (!isActivelyAiming) {
+                        if (!uiState.isActivelyAiming) { // Use uiState.isActivelyAiming
                             const startPoint = { x: e.clientX, y: e.clientY };
                             setDragStartPoint(startPoint);
                             setIsDraggingOnGameArea(true);
@@ -163,7 +168,7 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                         }
                     }}
                     onTouchStart={(e) => {
-                        if (!isActivelyAiming && e.touches[0]) {
+                        if (!uiState.isActivelyAiming && e.touches[0]) { // Use uiState.isActivelyAiming
                             const startPoint = { x: e.touches[0].clientX, y: e.touches[0].clientY };
                             setDragStartPoint(startPoint);
                             setIsDraggingOnGameArea(true);
@@ -200,10 +205,8 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                 </div>
 
                 {/* Bottom Control Area - Aiming (Always active for current player) */} 
-                {/* Container for AimingInterface, visibility controlled by isDraggingOnGameArea */}
-                <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start max-w-xs transition-opacity duration-100 ${
-                    isDraggingOnGameArea ? 'opacity-40 pointer-events-none' : 'opacity-100 pointer-events-auto'
-                }`}>
+                {/* Container for AimingInterface, visibility controlled by isDraggingOnGameArea - Standardized */}
+                <div className={`absolute bottom-4 left-4 z-10 flex flex-col items-start max-w-xs transition-opacity duration-100 opacity-100 pointer-events-none`}>
                     <AimingInterface
                         ref={aimingInterfaceRef} // Add ref
                         currentAngle={currentAim.angle}
@@ -214,12 +217,12 @@ const PracticeScreen: React.FC<PracticeScreenProps> = ({
                             if (!isDraggingOnGameArea) setIsInteractingWithPowerBar(true);
                         }}
                         onPowerInteractionEnd={() => setIsInteractingWithPowerBar(false)} // New
-                        isGameAreaDragging={isDraggingOnGameArea} // New, if using this pattern
+                        isGameAreaDragging={isDraggingOnGameArea} // Pass isGameAreaDragging directly
                     />
                 </div>
 
-                {/* Bottom Control Area - Actions/Fire */} 
-                <div className={`absolute bottom-4 right-4 z-10 flex flex-col items-end transition-opacity duration-100 ${isActivelyAiming ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
+                {/* Bottom Control Area - Actions/Fire - Use uiState class */}
+                <div className={`absolute bottom-4 right-4 z-10 flex flex-col items-end transition-opacity duration-100 ${uiState.actionButtonsAreaClasses}`}>
                     <ActionButtons
                         selectedAbility={selectedAbility}
                         usedAbilities={activePlayerState.usedAbilities}
